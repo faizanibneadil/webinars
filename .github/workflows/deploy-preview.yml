@@ -1,0 +1,65 @@
+name: Deploy preview
+
+# Every push to any branch except main creates or updates its own Preview:
+#   https://<branch>-webinars.<your-subdomain>.workers.dev
+# All Previews share the D1 database "webinars-preview" and R2 bucket "webinars-preview".
+on:
+  push:
+    branches-ignore: [main]
+
+concurrency:
+  # One run at a time per branch, and a newer push cancels an older one.
+  group: deploy-preview-${{ github.ref_name }}
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Make a Preview name from the branch
+        id: name
+        env:
+          BRANCH: ${{ github.ref_name }}
+        run: |
+          set -o pipefail
+          # lowercase letters, numbers and dashes, starting with a letter,
+          # short enough that "<name>-webinars" fits in a 63 character DNS label
+          name=$(echo "$BRANCH" | tr '[:upper:]' '[:lower:]' | sed -E 's/[^a-z0-9]+/-/g; s/^-+//; s/-+$//')
+          case "$name" in [a-z]*) ;; *) name="b-$name" ;; esac
+          name=$(echo "${name:0:50}" | sed -E 's/-+$//')
+          echo "value=$name" >> "$GITHUB_OUTPUT"
+
+      - name: Run Payload migrations on the shared preview database
+        run: pnpm run migrate:preview
+
+      - name: Build
+        run: pnpm exec opennextjs-cloudflare build
+
+      - name: Deploy Preview
+        env:
+          PAYLOAD_SECRET: ${{ secrets.PAYLOAD_SECRET_PREVIEW }}
+          PREVIEW_NAME: ${{ steps.name.outputs.value }}
+        run: |
+          set -o pipefail
+          node -e 'require("fs").writeFileSync(".secrets.json", JSON.stringify({ PAYLOAD_SECRET: process.env.PAYLOAD_SECRET }))'
+          pnpm exec wrangler preview --name "$PREVIEW_NAME" --secrets-file .secrets.json --message "${GITHUB_SHA::7}" | tee preview.log
+          rm -f .secrets.json
+          url=$(grep -oE 'https://[a-zA-Z0-9.-]+\.workers\.dev' preview.log | head -1)
+          echo "### Preview for \`${{ github.ref_name }}\`: ${url:-see the log above}" >> "$GITHUB_STEP_SUMMARY"

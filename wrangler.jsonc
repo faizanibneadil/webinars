@@ -1,7 +1,7 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "main": ".open-next/worker.js",
-  "name": "my-app",
+  "name": "webinars",
   "compatibility_date": "2025-08-15",
   "compatibility_flags": [
     // Enable Node.js API
@@ -15,64 +15,116 @@
     "directory": ".open-next/assets",
     "binding": "ASSETS",
   },
+  // Production is served on the custom domain. devslix.com must be a zone in the
+  // same Cloudflare account; Cloudflare creates the DNS record automatically.
+  "routes": [{ "pattern": "webinars.devslix.com", "custom_domain": true }],
+  "observability": {
+    "enabled": false,
+    "head_sampling_rate": 1,
+    "logs": {
+      "enabled": true,
+      "head_sampling_rate": 1,
+      "invocation_logs": true,
+      "persist": true,
+    },
+    "traces": {
+      "enabled": true,
+      "head_sampling_rate": 1,
+      "persist": true,
+    },
+    "issues": {
+      "enabled": true,
+    },
+  },
+  "workers_dev": true,
+  // Needed so every branch gets its own Preview URL:
+  // <branch>-webinars.<your-subdomain>.workers.dev
+  "preview_urls": true,
+
+  // ─────────────────────────────────────────────────────────────
+  // PRODUCTION (main branch) — deployed by .github/workflows/deploy-production.yml
+  // ─────────────────────────────────────────────────────────────
   "d1_databases": [
     {
       "binding": "D1",
-      "database_id": "DATABASE_ID",
-      "database_name": "my-app",
-      "remote": true,
+      "database_name": "webinars",
+      "database_id": "9c59ece8-792f-447a-8c47-a2646f4dec15",
     },
-  ],
-  "services": [
-    // The service should match the "name" of your worker
-    // {
-    //   "binding": "WORKER_SELF_REFERENCE",
-    //   "service": "my-app"
-    // },
   ],
   "r2_buckets": [
     {
       "binding": "R2",
-      "bucket_name": "my-app",
+      "bucket_name": "webinars",
     },
-    // Create a R2 binding with the binding name "NEXT_INC_CACHE_R2_BUCKET"
-    // {
-    //   "binding": "NEXT_INC_CACHE_R2_BUCKET",
-    //   "bucket_name": "<BUCKET_NAME>",
-    // },
   ],
 
-  // Here's how to configure an additional environment
-  // It can be deployed with `CLOUDFLARE_ENV=staging pnpm run deploy`
-  // "env": {
-  //   "staging": {
-  //     "name": "my-app-staging",
-  //     "d1_databases": [
-  //       {
-  //         "binding": "D1",
-  //         "database_id": "DATABASE_ID",
-  //         "database_name": "my-app-staging",
-  //         "remote": true
-  //       }
-  //     ],
-  //     "services": [
-  //       // The service should match the "name" of your worker
-  //       // {
-  //       //   "binding": "WORKER_SELF_REFERENCE",
-  //       //   "service": "my-app-staging"
-  //       // },
-  //     ],
-  //     "r2_buckets": [
-  //       {
-  //         "binding": "R2",
-  //         "bucket_name": "my-app-staging"
-  //       }
-  //       // Create a R2 binding with the binding name "NEXT_INC_CACHE_R2_BUCKET"
-  //       // {
-  //       //   "binding": "NEXT_INC_CACHE_R2_BUCKET",
-  //       //   "bucket_name": "<BUCKET_NAME>",
-  //       // },
-  //     ]
-  //   }
-  // }
+  // ─────────────────────────────────────────────────────────────
+  // PREVIEWS (every other branch) — deployed by .github/workflows/deploy-preview.yml
+  // All previews share ONE D1 database and ONE R2 bucket.
+  // see https://developers.cloudflare.com/workers/previews/configuration/
+  // ─────────────────────────────────────────────────────────────
+  "previews": {
+    "observability": {
+      "enabled": false,
+      "head_sampling_rate": 1,
+      "logs": {
+        "enabled": true,
+        "head_sampling_rate": 1,
+        "invocation_logs": true,
+        "persist": true,
+      },
+      "traces": {
+        "enabled": true,
+        "head_sampling_rate": 1,
+        "persist": true,
+      },
+      "issues": {
+        "enabled": true,
+      },
+    },
+    "d1_databases": [
+      {
+        "binding": "D1",
+        "database_name": "webinars-preview",
+        "database_id": "8af97601-1cf0-41b9-abc6-2191ee68603d",
+      },
+    ],
+    "r2_buckets": [
+      {
+        "binding": "R2",
+        "bucket_name": "webinars-preview",
+      },
+    ],
+  },
+
+  // CI-only environments, used ONLY to run Payload migrations against the remote
+  // databases (CLOUDFLARE_ENV=migrate-production / migrate-preview). They are never
+  // deployed as Workers. "remote": true lives only here so `next build` and
+  // `pnpm dev` never touch the real databases.
+  "env": {
+    "migrate-production": {
+      "routes": [],
+      "d1_databases": [
+        {
+          "binding": "D1",
+          "database_name": "webinars",
+          "database_id": "9c59ece8-792f-447a-8c47-a2646f4dec15",
+          "remote": true,
+        },
+      ],
+      "r2_buckets": [{ "binding": "R2", "bucket_name": "webinars", "remote": true }],
+    },
+    "migrate-preview": {
+      "routes": [],
+      "d1_databases": [
+        {
+          "binding": "D1",
+          "database_name": "webinars-preview",
+          "database_id": "8af97601-1cf0-41b9-abc6-2191ee68603d",
+          "remote": true,
+        },
+      ],
+      "r2_buckets": [{ "binding": "R2", "bucket_name": "webinars-preview", "remote": true }],
+    },
+  },
 }

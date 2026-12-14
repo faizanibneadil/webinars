@@ -10,7 +10,6 @@ import { r2Storage } from '@payloadcms/storage-r2'
 
 import { Users } from './collections/Users'
 import { Media } from './collections/Media'
-import migrations from './db/migrations'
 
 const filename = fileURLToPath(import.meta.url)
 const dirname = path.dirname(filename)
@@ -50,6 +49,10 @@ export default buildConfig({
     importMap: {
       baseDir: path.resolve(dirname),
     },
+  },
+  auth: {
+    // Cloudflare Workers can't run PBKDF2 with 600,000 iterations (Payload's default)
+    passwordHashIterations: 100000,
   },
   collections: [Users, Media],
   editor: lexicalEditor(),
