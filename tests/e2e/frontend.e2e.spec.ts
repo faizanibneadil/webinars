@@ -16,7 +16,8 @@ test.describe('Frontend', () => {
     await page.getByLabel('Password', { exact: true }).fill('password123')
     await page.getByLabel('Confirm password').fill('password123')
     await page.getByRole('button', { name: 'Create student account' }).click()
-    await expect(page).toHaveURL(/\/student$/)
+    // Sign-up + login hash the password twice, and the first dev compile is slow
+    await expect(page).toHaveURL(/\/student$/, { timeout: 15_000 })
     await expect(page.getByRole('heading', { name: 'Hi E2E' })).toBeVisible()
     await page.getByRole('button', { name: 'Log out' }).click()
     await expect(page).toHaveURL('http://localhost:3000/')

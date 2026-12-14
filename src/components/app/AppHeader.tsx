@@ -20,7 +20,7 @@ export const AppHeader = ({ user, children }: { user: User; children?: React.Rea
       {children ? <nav className="app-nav">{children}</nav> : null}
       <div className="app-user">
         <div className="who">
-          <strong>{user.name || user.username}</strong>
+          <strong title={user.name || user.username}>{user.name || user.username}</strong>
           <span>{roleLabel(user)}</span>
         </div>
         {user.role === 'admin' ? (

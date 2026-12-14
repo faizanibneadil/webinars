@@ -5,6 +5,7 @@ interface __BaseEnv_CloudflareEnv {
   R2: R2Bucket
   D1: D1Database
   ASSETS: Fetcher
+  LOGIN_RATE_LIMIT: RateLimit
 }
 declare namespace Cloudflare {
   interface Env extends __BaseEnv_CloudflareEnv {}

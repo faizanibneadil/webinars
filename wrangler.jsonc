@@ -61,6 +61,11 @@
       "bucket_name": "webinars",
     },
   ],
+  // Per-IP limit on log in and sign-up attempts (custom-worker.ts, src/lib/loginRateLimit.ts):
+  // 10 per minute per IP for each kind
+  "ratelimits": [
+    { "name": "LOGIN_RATE_LIMIT", "namespace_id": "1001", "simple": { "limit": 10, "period": 60 } },
+  ],
 
   // ─────────────────────────────────────────────────────────────
   // PREVIEWS (every other branch) — deployed by .github/workflows/deploy-preview.yml
@@ -98,6 +103,9 @@
         "binding": "R2",
         "bucket_name": "webinars-preview",
       },
+    ],
+    "ratelimits": [
+      { "name": "LOGIN_RATE_LIMIT", "namespace_id": "1002", "simple": { "limit": 10, "period": 60 } },
     ],
   },
 

@@ -51,7 +51,18 @@ const cloudflare =
     ? await getCloudflareContextFromWrangler()
     : await getCloudflareContext({ async: true })
 
+/**
+ * Origins whose browser requests may use the login cookie (CSRF allowlist). Any other Origin
+ * gets no user. Previews (*.workers.dev) are same-origin and pass through custom-worker.ts,
+ * which drops a same-origin Origin header so Payload falls back to Sec-Fetch-Site.
+ */
+const csrfOrigins = [
+  'https://webinars.devslix.com',
+  ...(isProduction ? [] : ['http://localhost:3000', 'http://127.0.0.1:3000']),
+]
+
 export default buildConfig({
+  csrf: csrfOrigins,
   admin: {
     user: Users.slug,
     importMap: {

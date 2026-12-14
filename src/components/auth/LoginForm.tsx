@@ -4,6 +4,7 @@ import Link from 'next/link'
 import React, { useState } from 'react'
 
 import { api, ApiError } from '@/lib/api'
+import { LOGIN_FAILED_MESSAGE } from '@/lib/authRules'
 
 export function LoginForm({ next }: { next: string | null }) {
   const [error, setError] = useState<string | null>(null)
@@ -27,9 +28,10 @@ export function LoginForm({ next }: { next: string | null }) {
       // Full navigation so every server component sees the new cookie
       window.location.assign(next ?? '/dashboard')
     } catch (err) {
+      // 401: wrong username/password. 429: too many attempts (the server's text says what to do).
       setError(
         err instanceof ApiError && err.status === 401
-          ? 'Wrong username or password.'
+          ? LOGIN_FAILED_MESSAGE
           : err instanceof Error
             ? err.message
             : 'Could not log in.',

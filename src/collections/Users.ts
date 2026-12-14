@@ -1,5 +1,6 @@
 import type {
   CollectionAfterChangeHook,
+  CollectionAfterErrorHook,
   CollectionBeforeChangeHook,
   CollectionBeforeDeleteHook,
   CollectionConfig,
@@ -16,7 +17,16 @@ import {
   type Role,
   type TeacherStatus,
 } from '../access'
+import {
+  LOCKED_MESSAGE,
+  LOGIN_FAILED_MESSAGE,
+  NAME_MAX_LENGTH,
+  PASSWORD_MIN_LENGTH,
+  SESSION_SECONDS,
+} from '../lib/authRules'
 import { USERNAME_HINT, USERNAME_PATTERN } from '../lib/username'
+
+const isProduction = process.env.NODE_ENV === 'production'
 
 /**
  * Enforces the role + teacher-approval rules on every create/update.
@@ -72,6 +82,21 @@ const enforceRoles: CollectionBeforeChangeHook = async ({
           req,
         })
       }
+    }
+    // Password length is checked here too, not only in the browser
+    if (typeof data.password === 'string' && data.password.length < PASSWORD_MIN_LENGTH) {
+      throw new ValidationError({
+        collection: 'users',
+        errors: [
+          { path: 'password', message: `Use at least ${PASSWORD_MIN_LENGTH} characters.` },
+        ],
+        req,
+      })
+    }
+    // Email isn't used yet (no verification), so people can't set or reserve one themselves
+    if ('email' in data) {
+      if (originalDoc?.email) data.email = originalDoc.email
+      else delete data.email
     }
     const baseStatus: TeacherStatus = prevStatus ?? 'none'
     // Only a fresh request (none -> pending). Rejected users wait for an admin reset.
@@ -149,6 +174,19 @@ const settleFirstAdmin: CollectionAfterChangeHook = async ({ doc, operation, req
   })
 }
 
+/**
+ * Same answer for a wrong password and an unknown username (Payload's texts differ, which
+ * would let a script check which usernames exist), and a clear text for a locked account.
+ */
+const loginErrors: CollectionAfterErrorHook = ({ error }) => {
+  if (error?.name === 'AuthenticationError') {
+    return { response: { errors: [{ message: LOGIN_FAILED_MESSAGE }] }, status: 401 }
+  }
+  if (error?.name === 'LockedAuth') {
+    return { response: { errors: [{ message: LOCKED_MESSAGE }] }, status: 429 }
+  }
+}
+
 /** A person (logged-in admin) can't delete the last admin. Server code without a user can. */
 const keepLastAdmin: CollectionBeforeDeleteHook = async ({ id, req }) => {
   if (!req.user) return
@@ -185,12 +223,24 @@ export const Users: CollectionConfig = {
       allowEmailLogin: false,
       requireEmail: false,
     },
+    // Payload's per-account lockout (5 wrong passwords -> locked 10 min) let anyone lock a
+    // teacher out right before class. Guessing is limited per IP in the Worker instead
+    // (custom-worker.ts + src/lib/loginRateLimit.ts).
+    maxLoginAttempts: 0,
+    // Stay logged in for 7 days (Payload's default is 2 hours, with no refresh in the UI)
+    tokenExpiration: SESSION_SECONDS,
+    cookies: {
+      // HTTPS only in production (local dev runs on http://localhost)
+      secure: isProduction,
+      sameSite: 'Lax',
+    },
   },
   fields: [
     // Username (and optional email) added by auth
     {
       name: 'name',
       type: 'text',
+      maxLength: NAME_MAX_LENGTH,
     },
     {
       name: 'role',
@@ -233,6 +283,7 @@ export const Users: CollectionConfig = {
   hooks: {
     beforeChange: [enforceRoles],
     afterChange: [settleFirstAdmin],
+    afterError: [loginErrors],
     beforeDelete: [keepLastAdmin],
   },
   versions: false,

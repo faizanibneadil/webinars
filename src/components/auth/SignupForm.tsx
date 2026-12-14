@@ -1,9 +1,10 @@
 'use client'
 
 import Link from 'next/link'
-import React, { useState } from 'react'
+import React, { useEffect, useRef, useState } from 'react'
 
 import { api, ApiError, type FieldErrors } from '@/lib/api'
+import { NAME_MAX_LENGTH, PASSWORD_MIN_LENGTH } from '@/lib/authRules'
 import { USERNAME_HINT, USERNAME_PATTERN } from '@/lib/username'
 
 type As = 'student' | 'teacher'
@@ -13,6 +14,19 @@ export function SignupForm({ initialAs, next }: { initialAs: As; next: string | 
   const [error, setError] = useState<string | null>(null)
   const [fields, setFields] = useState<FieldErrors>({})
   const [pending, setPending] = useState(false)
+  const formRef = useRef<HTMLFormElement>(null)
+  // Bumped on every failed submit so focus moves even when the same errors come back
+  const [attempt, setAttempt] = useState(0)
+
+  // After a failed submit, move focus to the first invalid field (or the error message)
+  useEffect(() => {
+    if (!attempt) return
+    const form = formRef.current
+    const target =
+      form?.querySelector<HTMLElement>('[aria-invalid="true"]') ??
+      form?.querySelector<HTMLElement>('[role="alert"]')
+    target?.focus()
+  }, [attempt])
 
   async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault()
@@ -26,12 +40,18 @@ export function SignupForm({ initialAs, next }: { initialAs: As; next: string | 
 
     const local: FieldErrors = {}
     if (!name) local.name = 'Please enter your name.'
+    else if (name.length > NAME_MAX_LENGTH)
+      local.name = `Use at most ${NAME_MAX_LENGTH} characters.`
     if (!USERNAME_PATTERN.test(username)) local.username = USERNAME_HINT
-    if (password.length < 8) local.password = 'Use at least 8 characters.'
+    if (password.length < PASSWORD_MIN_LENGTH)
+      local.password = `Use at least ${PASSWORD_MIN_LENGTH} characters.`
     if (confirm !== password) local.confirm = 'Passwords do not match.'
     setFields(local)
     setError(null)
-    if (Object.keys(local).length) return
+    if (Object.keys(local).length) {
+      setAttempt((n) => n + 1)
+      return
+    }
 
     setPending(true)
     try {
@@ -57,6 +77,7 @@ export function SignupForm({ initialAs, next }: { initialAs: As; next: string | 
         setError('Could not create your account.')
       }
       setPending(false)
+      setAttempt((n) => n + 1)
       return
     }
 
@@ -79,9 +100,9 @@ export function SignupForm({ initialAs, next }: { initialAs: As; next: string | 
     ) : null
 
   return (
-    <form className="form" onSubmit={onSubmit} noValidate>
+    <form className="form" onSubmit={onSubmit} noValidate ref={formRef}>
       {error ? (
-        <div className="alert alert-error" role="alert">
+        <div className="alert alert-error" role="alert" tabIndex={-1}>
           {error}
         </div>
       ) : null}
@@ -121,7 +142,14 @@ export function SignupForm({ initialAs, next }: { initialAs: As; next: string | 
 
       <div className="field">
         <label htmlFor="name">Full name</label>
-        <input className="input" id="name" name="name" autoComplete="name" {...invalid('name')} />
+        <input
+          className="input"
+          id="name"
+          name="name"
+          autoComplete="name"
+          maxLength={NAME_MAX_LENGTH}
+          {...invalid('name')}
+        />
         {err('name')}
       </div>
       <div className="field">
@@ -147,7 +175,7 @@ export function SignupForm({ initialAs, next }: { initialAs: As; next: string | 
           autoComplete="new-password"
           {...invalid('password')}
         />
-        {err('password') ?? <span className="hint">At least 8 characters.</span>}
+        {err('password') ?? <span className="hint">At least {PASSWORD_MIN_LENGTH} characters.</span>}
       </div>
       <div className="field">
         <label htmlFor="confirm">Confirm password</label>
