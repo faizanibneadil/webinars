@@ -168,22 +168,30 @@ app verifies it with RealtimeKit's public key.
 
 | Route | Who | What |
 | --- | --- | --- |
-| `POST /api/webinars/:id/join` | staff, or students with access | Adds the user to the meeting, returns `{ authToken, role, preset, webinar }`. Staff get `webinar_presenter`, students `webinar_viewer`. Students can only join while the class is `live` (409 `not_started` / `ended` otherwise). |
-| `POST /api/webinars/:id/start` | host, co-hosts, course staff, admin | Opens the meeting, status → `live`. |
-| `POST /api/webinars/:id/end` | staff | Stops recording, closes the meeting (everyone leaves), status → `ended`. |
-| `GET /api/webinars/:id/recording` | staff | `{ recording: { id, status } \| null }` |
+| `POST /api/webinars/:id/join` | staff, or students with access | Adds the user to the meeting, returns `{ authToken, role, preset, webinar }`. Staff get `webinar_presenter` (`webinar_presenter_noboard` when the class has *Whiteboard* off), students `webinar_viewer` (`webinar_viewer_nochat` when *Chat* is off), so RealtimeKit enforces the toggles. Students can only join while the class is `live` (409 `not_started` / `ended` otherwise). |
+| `POST /api/webinars/:id/start` | host, co-hosts, course staff, admin | Opens the meeting, status `scheduled`/`live` → `live`. 409 `draft` (schedule it first), 409 `ended` (send `{ "restart": true }` to open it again), 409 `cancelled`. |
+| `POST /api/webinars/:id/end` | staff | Stops recording, closes the meeting (everyone leaves), status → `ended`. 409 for draft/cancelled. |
+| `GET /api/webinars/:id/recording` | staff | `{ recording: { id, status } \| null, imports: [{ recordingId, status, progress, ... }] }` |
 | `POST /api/webinars/:id/recording` | staff | Body `{ "action": "start" \| "stop" }` (only while live). |
-| `POST /api/webinars/:id/recordings/sync` | staff | Imports finished recordings the webhook missed. |
-| `POST /api/realtimekit/webhook` | RealtimeKit | Signed webhook (see below). |
+| `POST /api/webinars/:id/recordings/sync` | staff | Queues finished recordings the webhook missed (or that failed) and copies in the background. |
+| `POST /api/realtimekit/webhook` | RealtimeKit | Signed webhook (see below), deduplicated by `rtk-uuid`. |
+| `POST /api/realtimekit/cron` | cron trigger / admin | Continues unfinished recording copies, cleans old webhook dedup rows. |
 
 **What happens automatically**
 
 - A webinar saved as `scheduled` or `live` gets a RealtimeKit meeting (`meetingId`, staff-only field).
   If that fails, the meeting is created on the first join/start instead.
-- `meeting.started` webhook: when the webinar's *Auto recording* toggle is on, recording starts.
+- Every webhook delivery is handled once (`rtk-uuid` stored in `webhook-deliveries`, kept 7 days).
+- `meeting.started` webhook: when the webinar's *Auto recording* toggle is on, recording starts,
+  at most once per meeting session, so a retried/replayed event never restarts a recording the
+  teacher stopped.
 - `meeting.participantJoined/Left`: when *Track attendance* is on, attendance rows are written for
-  students (host and co-hosts are not counted). `meeting.ended` closes rows still open.
-- `recording.statusUpdate` (UPLOADED): the file is copied from RealtimeKit into the `webinars` R2 bucket
-  (`recording-<webinarId>-<recordingId>.mp4`) and a `media` entry is created, linked to the webinar,
-  owned by the host, with *Show to students* off. RealtimeKit keeps its copy for 7 days, so
+  students only (host, co-hosts, course staff and admins are not counted). `meeting.ended` closes rows still open.
+- `recording.statusUpdate` (UPLOADED): the webhook only queues a copy job (`recording-imports`) and
+  answers at once. The copy runs in the background of that request (~30 s), and the cron trigger
+  (`custom-worker.ts`, every 15 minutes, up to 12 minutes per run) continues big files: they are
+  copied in 32 MiB parts (R2 multipart upload + HTTP Range), so a stopped copy resumes where it left off.
+  The file lands in the `webinars` R2 bucket (`recording-<webinarId>-<recordingId>.mp4`) and a `media`
+  entry is created, linked to the webinar, owned by the host, with *Show to students* off.
+  RealtimeKit keeps its copy for 7 days (an expired link is refreshed from the API), so
   `recordings/sync` can re-import within that time.

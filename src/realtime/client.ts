@@ -203,11 +203,21 @@ export const stopRecording = (recordingId: string) =>
 export const getRecording = (recordingId: string) => rtk<RtkRecording>(`/recordings/${recordingId}`)
 
 export const listMeetingRecordings = async (meetingId: string): Promise<RtkRecording[]> => {
-  const data = await rtk<RtkRecording[] | { recordings?: RtkRecording[] }>('/recordings', {
-    query: { meeting_id: meetingId, per_page: 100 },
-  })
-  const list = Array.isArray(data) ? data : (data?.recordings ?? [])
-  return list.filter((r) => !r.meeting_id || r.meeting_id === meetingId)
+  const PER_PAGE = 100
+  const all: RtkRecording[] = []
+  const seen = new Set<string>()
+  for (let page = 1; page <= 20; page++) {
+    const data = await rtk<RtkRecording[] | { recordings?: RtkRecording[] }>('/recordings', {
+      query: { meeting_id: meetingId, page_no: page, per_page: PER_PAGE },
+    })
+    const batch = Array.isArray(data) ? data : (data?.recordings ?? [])
+    const fresh = batch.filter((r) => r?.id && !seen.has(r.id))
+    for (const r of fresh) seen.add(r.id)
+    all.push(...fresh)
+    // Stop on a short page, or when the API ignores page_no and repeats the same list
+    if (batch.length < PER_PAGE || !fresh.length) break
+  }
+  return all.filter((r) => !r.meeting_id || r.meeting_id === meetingId)
 }
 
 /* ---------------- presets & webhooks (setup) ---------------- */

@@ -1,6 +1,7 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
-  "main": ".open-next/worker.js",
+  // custom-worker.ts wraps the generated .open-next/worker.js and adds the cron handler
+  "main": "custom-worker.ts",
   "name": "webinars",
   "compatibility_date": "2025-08-15",
   "compatibility_flags": [
@@ -36,6 +37,9 @@
       "enabled": true,
     },
   },
+  // Every 15 minutes: continue big recording copies, clean old webhook dedup rows
+  // (custom-worker.ts -> POST /api/realtimekit/cron). Previews never run crons.
+  "triggers": { "crons": ["*/15 * * * *"] },
   "workers_dev": true,
   // Needed so every branch gets its own Preview URL:
   // <branch>-webinars.<your-subdomain>.workers.dev

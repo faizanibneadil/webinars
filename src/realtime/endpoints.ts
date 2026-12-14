@@ -14,19 +14,32 @@ import {
   stopRecording,
 } from './client'
 import { SKIP_MEETING_HOOK, ensureMeeting, runAppSetup } from './meeting'
-import { PRESENTER_PRESET, VIEWER_PRESET } from './presets'
-import { importRecording } from './recordings'
-import { handleWebhookEvent, verifyWebhookSignature, type WebhookEvent } from './webhook'
+import { presetFor } from './presets'
+import { listImportJobs, processRecordingImports, queueRecordingImport } from './recordings'
+import { runInBackground } from './background'
+import {
+  claimOnce,
+  cleanUpDeliveries,
+  handleWebhookEvent,
+  isClaimed,
+  sha256Hex,
+  verifyWebhookSignature,
+  type WebhookEvent,
+} from './webhook'
 
 // REST API for live classes (all JSON):
 //
 //   POST /api/webinars/:id/join            -> { authToken, role, preset, meetingId?, webinar }
-//   POST /api/webinars/:id/start           staff: status -> live, meeting opened
+//   POST /api/webinars/:id/start           staff: scheduled/live -> live, meeting opened.
+//                                          draft -> 409 (schedule it first); ended -> 409 unless
+//                                          body { restart: true }; cancelled -> 409
 //   POST /api/webinars/:id/end             staff: stops recording, closes meeting, status -> ended
-//   GET  /api/webinars/:id/recording       staff: { recording: { id, status } | null }
+//                                          (cancelled/draft -> 409)
+//   GET  /api/webinars/:id/recording       staff: { recording: { id, status } | null, imports }
 //   POST /api/webinars/:id/recording       staff: body { action: 'start' | 'stop' }
-//   POST /api/webinars/:id/recordings/sync staff: import finished recordings that are missing
-//   POST /api/realtimekit/webhook          RealtimeKit -> app (signature checked)
+//   POST /api/webinars/:id/recordings/sync staff: queue + copy finished recordings that are missing
+//   POST /api/realtimekit/webhook          RealtimeKit -> app (signature checked, deduped by rtk-uuid)
+//   POST /api/realtimekit/cron             cron job (custom-worker.ts) or admin: continue copies
 //   POST /api/realtimekit/setup            admin: create presets + register webhook
 //   GET  /api/realtimekit/status           admin: is RealtimeKit configured?
 
@@ -132,7 +145,8 @@ const join: Endpoint = {
     const start = webinar.startTime ? new Date(webinar.startTime).getTime() : Date.now()
     const classEnd = start + (webinar.duration || 60) * 60_000
     const expiresOn = new Date(Math.max(classEnd + 2 * 3600_000, Date.now() + 3 * 3600_000))
-    const preset = isPresenter ? PRESENTER_PRESET : VIEWER_PRESET
+    // Chat / whiteboard toggles are enforced by the preset (RealtimeKit permissions)
+    const preset = presetFor(isPresenter ? 'presenter' : 'viewer', webinar.features)
     const { token, participantId } = await addParticipant(meetingId, {
       userId: String(user.id),
       name: user.name || user.username || `User ${user.id}`,
@@ -161,7 +175,21 @@ const start: Endpoint = {
     const staff = await requireStaff(req)
     if ('error' in staff) return staff.error
     const { webinar } = staff
-    if (webinar.status === 'cancelled') return fail(409, 'This class was cancelled.')
+    if (webinar.status === 'cancelled')
+      return fail(409, 'This class was cancelled.', { code: 'cancelled' })
+    if (webinar.status === 'draft') {
+      return fail(409, 'This class is still a draft. Schedule it first, then start it.', {
+        code: 'draft',
+      })
+    }
+    if (webinar.status === 'ended') {
+      const body = (await req.json?.().catch(() => ({}))) as { restart?: boolean }
+      if (body?.restart !== true) {
+        return fail(409, 'This class has ended. Send { "restart": true } to open it again.', {
+          code: 'ended',
+        })
+      }
+    }
     if (!isRealtimeConfigured()) {
       return fail(503, 'Live classes are not set up yet. Please contact the admin.', {
         code: 'realtime_not_configured',
@@ -181,6 +209,10 @@ const end: Endpoint = {
     const staff = await requireStaff(req)
     if ('error' in staff) return staff.error
     const { webinar } = staff
+    if (webinar.status === 'cancelled')
+      return fail(409, 'This class was cancelled.', { code: 'cancelled' })
+    if (webinar.status === 'draft')
+      return fail(409, 'This class has not started yet.', { code: 'draft' })
     const warnings: string[] = []
     if (webinar.meetingId && isRealtimeConfigured()) {
       try {
@@ -211,9 +243,13 @@ const recordingStatus: Endpoint = {
     const staff = await requireStaff(req)
     if ('error' in staff) return staff.error
     const { webinar } = staff
-    if (!webinar.meetingId || !isRealtimeConfigured()) return json({ recording: null })
+    const imports = await listImportJobs(req.payload, webinar.id)
+    if (!webinar.meetingId || !isRealtimeConfigured()) return json({ recording: null, imports })
     const active = await getActiveRecording(webinar.meetingId)
-    return json({ recording: active ? { id: active.id, status: active.status } : null })
+    return json({
+      recording: active ? { id: active.id, status: active.status } : null,
+      imports,
+    })
   }),
 }
 
@@ -252,16 +288,24 @@ const syncRecordings: Endpoint = {
     const staff = await requireStaff(req)
     if ('error' in staff) return staff.error
     const { webinar } = staff
-    if (!webinar.meetingId || !isRealtimeConfigured()) return json({ results: [] })
-    const results = []
-    for (const rec of await listMeetingRecordings(webinar.meetingId)) {
-      try {
-        results.push({ id: rec.id, ...(await importRecording(req, webinar, rec)) })
-      } catch (err) {
-        results.push({ id: rec.id, status: 'failed', reason: String(err) })
+    const results: { id: string; status: string; [k: string]: unknown }[] = []
+    if (webinar.meetingId && isRealtimeConfigured()) {
+      for (const rec of await listMeetingRecordings(webinar.meetingId)) {
+        try {
+          results.push({ id: rec.id, ...(await queueRecordingImport(req.payload, webinar, rec)) })
+        } catch (err) {
+          results.push({ id: rec.id, status: 'failed', reason: String(err) })
+        }
       }
     }
-    return json({ results })
+    // Copy in the background (big files continue from the cron job)
+    const mode = await runInBackground(req.payload, `recording sync ${webinar.id}`, () =>
+      processRecordingImports(req.payload, {
+        webinarId: webinar.id,
+        deadline: Date.now() + 20_000,
+      }),
+    )
+    return json({ results, background: mode === 'background' })
   }),
 }
 
@@ -291,6 +335,13 @@ const webhook: Endpoint = {
     }
     if (!ok) return fail(401, 'Invalid signature.')
 
+    // Each delivery has a unique rtk-uuid: a repeated delivery is answered but not handled again
+    const deliveryId = req.headers.get('rtk-uuid')?.trim() || null
+    const deliveryKey = deliveryId ? `delivery:${deliveryId}` : null
+    if (deliveryKey && (await isClaimed(req, deliveryKey))) {
+      return json({ ok: true, result: 'duplicate delivery' })
+    }
+
     let event: WebhookEvent
     try {
       event = JSON.parse(new TextDecoder().decode(body))
@@ -298,7 +349,8 @@ const webhook: Endpoint = {
       return fail(400, 'Invalid JSON.')
     }
     try {
-      const result = await handleWebhookEvent(req, event)
+      const result = await handleWebhookEvent(req, event, `body:${await sha256Hex(body)}`)
+      if (deliveryKey) await claimOnce(req, deliveryKey, event.event).catch(() => false)
       req.payload.logger.info({ msg: 'RealtimeKit webhook', event: event.event, result })
       return json({ ok: true, result })
     } catch (err) {
@@ -341,4 +393,30 @@ const status: Endpoint = {
   },
 }
 
-export const realtimeRootEndpoints: Endpoint[] = [webhook, setup, status]
+/** Secret the cron job sends, derived from PAYLOAD_SECRET (never leaves the Worker). */
+export const cronKey = async (secret = process.env.PAYLOAD_SECRET || '') =>
+  secret ? sha256Hex(`${secret}:realtime-cron`) : null
+
+/** Continues recording copies and removes old webhook dedup rows. */
+const cron: Endpoint = {
+  path: '/realtimekit/cron',
+  method: 'post',
+  handler: async (req) => {
+    const expected = await cronKey()
+    const sent = req.headers.get('x-cron-key')
+    const fromCron = Boolean(expected && sent && sent === expected)
+    if (!fromCron) {
+      const denied = requireAdmin(req)
+      if (denied) return denied
+    }
+    // Cron runs may take up to 15 minutes; an admin request is kept short
+    const budget = fromCron ? 12 * 60_000 : 20_000
+    const results = await processRecordingImports(req.payload, {
+      deadline: Date.now() + budget,
+    })
+    const cleaned = await cleanUpDeliveries(req).catch(() => 0)
+    return json({ ok: true, results, cleaned })
+  },
+}
+
+export const realtimeRootEndpoints: Endpoint[] = [webhook, setup, status, cron]

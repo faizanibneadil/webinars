@@ -1,14 +1,33 @@
 // RealtimeKit presets used by the webinars app.
 //
-//   webinar_presenter  host, co-hosts, course staff, admins: on stage, can accept stage requests
-//   webinar_viewer     students: mic/camera/screen off; can "raise hand" (request the stage).
-//                      The presenter decides what to allow once the request comes in.
+//   webinar_presenter          host, co-hosts, course staff, admins: on stage, can accept
+//                              stage requests, can start plugins (whiteboard)
+//   webinar_presenter_noboard  same, but plugins (whiteboard) off: class has whiteboard disabled
+//   webinar_viewer             students: mic/camera/screen off; can "raise hand" (request the
+//                              stage). The presenter decides what to allow once asked.
+//   webinar_viewer_nochat      same, but cannot send chat messages: class has chat disabled
+//
+// The per-class toggles features.chat / features.whiteboard pick the preset at join time, so
+// RealtimeKit itself enforces them (not only the UI). A token keeps its preset until it
+// expires, so changing a toggle during a live class applies to the next join.
 //
 // Apps created in the Cloudflare dashboard already have presets with these names. The setup
 // endpoint (POST /api/realtimekit/setup) creates them from the definitions below when missing.
 
 export const PRESENTER_PRESET = 'webinar_presenter'
 export const VIEWER_PRESET = 'webinar_viewer'
+export const PRESENTER_NO_BOARD_PRESET = 'webinar_presenter_noboard'
+export const VIEWER_NO_CHAT_PRESET = 'webinar_viewer_nochat'
+
+type Features = { chat?: boolean | null; whiteboard?: boolean | null } | null | undefined
+
+/** Preset for a role, honouring the class's chat / whiteboard toggles (both default on). */
+export const presetFor = (role: 'presenter' | 'viewer', features: Features): string => {
+  if (role === 'presenter') {
+    return features?.whiteboard === false ? PRESENTER_NO_BOARD_PRESET : PRESENTER_PRESET
+  }
+  return features?.chat === false ? VIEWER_NO_CHAT_PRESET : VIEWER_PRESET
+}
 
 type Produce = 'ALLOWED' | 'NOT_ALLOWED' | 'CAN_REQUEST'
 
@@ -37,7 +56,13 @@ const ui = {
   },
 }
 
-const definition = (name: string, presenter: boolean) => {
+const definition = (
+  name: string,
+  presenter: boolean,
+  opts: { chat?: boolean; plugins?: boolean } = {},
+) => {
+  const chat = opts.chat !== false
+  const plugins = presenter && opts.plugins !== false
   const produce: Produce = presenter ? 'ALLOWED' : 'CAN_REQUEST'
   return {
     name,
@@ -77,13 +102,13 @@ const definition = (name: string, presenter: boolean) => {
         screenshare: { can_produce: presenter ? 'ALLOWED' : 'NOT_ALLOWED' },
       },
       chat: {
-        public: { can_send: true, text: true, files: presenter },
-        private: { can_send: true, can_receive: true, text: true, files: presenter },
+        public: { can_send: chat, text: chat, files: chat && presenter },
+        private: { can_send: chat, can_receive: chat, text: chat, files: chat && presenter },
       },
       plugins: {
-        can_start: presenter,
-        can_close: presenter,
-        can_edit_config: presenter,
+        can_start: plugins,
+        can_close: plugins,
+        can_edit_config: plugins,
         config: {},
       },
       polls: { can_create: presenter, can_vote: true, can_view: true },
@@ -99,5 +124,7 @@ const definition = (name: string, presenter: boolean) => {
 
 export const presetDefinitions = [
   definition(PRESENTER_PRESET, true),
+  definition(PRESENTER_NO_BOARD_PRESET, true, { plugins: false }),
   definition(VIEWER_PRESET, false),
+  definition(VIEWER_NO_CHAT_PRESET, false, { chat: false }),
 ]

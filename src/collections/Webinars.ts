@@ -100,7 +100,8 @@ const enforceWebinar: CollectionBeforeChangeHook = async ({
  */
 const cleanUpBeforeDelete: CollectionBeforeDeleteHook = async ({ id, req }) => {
   const { payload } = req
-  for (const collection of ['enrollments', 'attendance'] as const) {
+  // Unfinished recording copies are dropped too (R2 removes unfinished uploads after 7 days)
+  for (const collection of ['enrollments', 'attendance', 'recording-imports'] as const) {
     await payload.delete({
       collection,
       where: { webinar: { equals: id } },

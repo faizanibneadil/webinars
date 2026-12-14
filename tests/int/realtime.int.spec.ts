@@ -4,7 +4,11 @@ import { generateKeyPairSync, createSign } from 'node:crypto'
 
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { realtimeRootEndpoints, webinarEndpoints } from '@/realtime/endpoints'
+import { cronKey, realtimeRootEndpoints, webinarEndpoints } from '@/realtime/endpoints'
+import { listMeetingRecordings } from '@/realtime/client'
+import { presetDefinitions } from '@/realtime/presets'
+import { queueRecordingImport, runImportJob, recordingFilename } from '@/realtime/recordings'
+import { resetWebhookKeyCache } from '@/realtime/webhook'
 import { enforceD1Limits } from '../helpers/d1Limits'
 
 // RealtimeKit integration: the RealtimeKit REST API is mocked (fetch), the webhook signature
@@ -26,11 +30,52 @@ let activeRecording: any = null
 let meetingCounter = 0
 const realFetch = globalThis.fetch
 
+// A "big" recording (3 parts of 5 MiB) served with HTTP Range support
+const MiB = 1024 * 1024
+const BIG = new Uint8Array(11 * MiB + 123).map((_, i) => (i * 31 + 7) % 251)
+let fileRequests: { url: string; range: string | null }[] = []
+let failNext = 0
+let keyUrlCalls = 0
+let manyRecordings = false
+const KEY_URL = 'https://api.realtime.cloudflare.com/.well-known/webhooks.json'
+
+const serveFile = (data: Uint8Array, range: string | null) => {
+  const m = range?.match(/bytes=(\d+)-(\d+)/)
+  if (!m) {
+    return new Response(data.slice(), {
+      headers: { 'content-type': 'video/mp4', 'content-length': String(data.length) },
+    })
+  }
+  const start = Number(m[1])
+  const end = Math.min(Number(m[2]), data.length - 1)
+  return new Response(data.slice(start, end + 1), {
+    status: 206,
+    headers: {
+      'content-type': 'video/mp4',
+      'content-length': String(end - start + 1),
+      'content-range': `bytes ${start}-${end}/${data.length}`,
+    },
+  })
+}
+
 const mockFetch = async (input: any, init: any = {}) => {
   const url = new URL(
     input instanceof URL ? input.href : typeof input === 'string' ? input : input.url,
   )
+  if (url.href === KEY_URL) {
+    keyUrlCalls++
+    return Response.json({
+      data: { publicKey: publicKey.export({ type: 'spki', format: 'pem' }).toString() },
+    })
+  }
   if (url.href.startsWith('https://files.test/')) {
+    const range = new Headers(init.headers).get('range')
+    fileRequests.push({ url: url.href, range })
+    if (failNext > 0) {
+      failNext--
+      return new Response('boom', { status: 500 })
+    }
+    if (url.pathname.startsWith('/big')) return serveFile(BIG, range)
     return new Response(new Uint8Array([1, 2, 3, 4, 5]), {
       headers: { 'content-type': 'video/mp4', 'content-length': '5' },
     })
@@ -62,6 +107,17 @@ const mockFetch = async (input: any, init: any = {}) => {
   if (method === 'PUT' && path.startsWith('/recordings/')) {
     activeRecording = null
     return ok({ id: path.split('/')[2], status: 'UPLOADING' })
+  }
+  if (method === 'GET' && path === '/recordings' && manyRecordings) {
+    const page = Number(url.searchParams.get('page_no') || 1)
+    const count = page === 1 ? 100 : page === 2 ? 1 : 0
+    return ok(
+      Array.from({ length: count }, (_, i) => ({
+        id: `many-${page}-${i}`,
+        status: 'ERRORED',
+        meeting_id: url.searchParams.get('meeting_id'),
+      })),
+    )
   }
   if (method === 'GET' && path === '/recordings') {
     return ok([
@@ -127,11 +183,11 @@ const call = async (
   return { status: res.status, body: (await res.json()) as any }
 }
 
-const webhook = (event: object, signature?: string) => {
+const webhook = (event: object, signature?: string, extra: Record<string, string> = {}) => {
   const raw = JSON.stringify(event)
   return call(realtimeRootEndpoints, '/realtimekit/webhook', 'post', {
     raw,
-    headers: { 'rtk-signature': signature ?? sign(raw) },
+    headers: { 'rtk-signature': signature ?? sign(raw), ...extra },
   })
 }
 
@@ -183,6 +239,20 @@ describe('RealtimeKit integration', () => {
         .delete({ collection: 'webinars', id, overrideAccess: true })
         .catch((): null => null)
     }
+    await payload
+      .delete({
+        collection: 'recording-imports',
+        where: { id: { exists: true } },
+        overrideAccess: true,
+      })
+      .catch((): null => null)
+    await payload
+      .delete({
+        collection: 'webhook-deliveries',
+        where: { id: { exists: true } },
+        overrideAccess: true,
+      })
+      .catch((): null => null)
     await payload
       .delete({
         collection: 'media',
@@ -291,7 +361,10 @@ describe('RealtimeKit integration', () => {
   })
 
   it('webhook: meeting.started starts auto recording', async () => {
-    const res = await webhook({ event: 'meeting.started', meeting: { id: webinar.meetingId } })
+    const res = await webhook({
+      event: 'meeting.started',
+      meeting: { id: webinar.meetingId, sessionId: 'sess-1' },
+    })
     expect(res.body.result).toBe('recording started')
     expect(calls).toContainEqual({
       method: 'POST',
@@ -377,7 +450,8 @@ describe('RealtimeKit integration', () => {
       (await webhook({ ...event, recording: { ...event.recording, status: 'RECORDING' } })).body
         .result,
     ).toMatch(/^skipped/)
-    expect((await webhook(event)).body.result).toBe('imported')
+    // The webhook only queues the copy; it runs after the answer (inline in tests)
+    expect((await webhook(event)).body.result).toBe('queued')
     expect((await webhook(event)).body.result).toBe('exists')
 
     const media = await payload.find({
@@ -431,7 +505,348 @@ describe('RealtimeKit integration', () => {
       user: coHost,
       id: webinar.id,
     })
-    expect(res.body.results[0]).toMatchObject({ id: 'rec-sync', status: 'imported' })
+    expect(res.body.results[0]).toMatchObject({ id: 'rec-sync', status: 'queued' })
+    const media = await payload.count({
+      collection: 'media',
+      where: { recordingId: { equals: 'rec-sync' } },
+      overrideAccess: true,
+    })
+    expect(media.totalDocs).toBe(1)
+    const again = await call(webinarEndpoints, '/:id/recordings/sync', 'post', {
+      user: coHost,
+      id: webinar.id,
+    })
+    expect(again.body.results[0]).toMatchObject({ id: 'rec-sync', status: 'exists' })
+    const st = await call(webinarEndpoints, '/:id/recording', 'get', {
+      user: teacher,
+      id: webinar.id,
+    })
+    expect(st.body.imports).toContainEqual(
+      expect.objectContaining({ recordingId: 'rec-sync', status: 'done', progress: 1 }),
+    )
+  })
+
+  /* ---------- Task 3 QA fixes ---------- */
+
+  it('M1: course staff and admins are not counted as attendance', async () => {
+    const courseTeacher = await makeUser('courseteacher', 'teacher')
+    const courseCo = await makeUser('courseco', 'teacher')
+    const course = await payload.create({
+      collection: 'courses',
+      data: {
+        title: 'Course',
+        teacher: courseTeacher.id,
+        coHosts: [courseCo.id],
+        accessMode: 'all',
+      } as any,
+      overrideAccess: true,
+    })
+    const w = await payload.create({
+      collection: 'webinars',
+      data: {
+        title: 'Course class',
+        startTime: new Date().toISOString(),
+        duration: 60,
+        status: 'scheduled',
+        course: course.id,
+        accessMode: 'course',
+        features: { attendance: true },
+      } as any,
+      user: courseTeacher,
+      overrideAccess: false,
+    })
+    webinars.push(w.id)
+    const fresh = await payload.findByID({ collection: 'webinars', id: w.id, overrideAccess: true })
+    const join = (userId: number, peerId: string) =>
+      webhook({
+        event: 'meeting.participantJoined',
+        meeting: { id: fresh.meetingId },
+        participant: { peerId, customParticipantId: String(userId) },
+      })
+    expect((await join(courseCo.id, 'm1-co')).body.result).toBe('not tracked')
+    expect((await join(courseTeacher.id, 'm1-t')).body.result).toBe('not tracked')
+    expect((await join(admin.id, 'm1-a')).body.result).toBe('not tracked')
+    expect((await join(student.id, 'm1-s')).body.result).toBe('joined')
+    const rows = await payload.find({
+      collection: 'attendance',
+      where: { webinar: { equals: w.id } },
+      overrideAccess: true,
+      depth: 0,
+    })
+    expect(rows.docs.map((r) => r.student)).toEqual([student.id])
+    await payload.delete({ collection: 'webinars', id: w.id, overrideAccess: true })
+    await payload.delete({ collection: 'courses', id: course.id, overrideAccess: true })
+  })
+
+  it('M2: repeated deliveries (rtk-uuid) are handled once', async () => {
+    const event = {
+      event: 'meeting.participantJoined',
+      meeting: { id: webinar.meetingId },
+      participant: { peerId: 'm2-peer', customParticipantId: String(student.id) },
+    }
+    const first = await webhook(event, undefined, { 'rtk-uuid': 'uuid-m2' })
+    expect(first.body.result).toBe('joined')
+    const repeat = await webhook(event, undefined, { 'rtk-uuid': 'uuid-m2' })
+    expect(repeat.body.result).toBe('duplicate delivery')
+  })
+
+  it('M2: a replayed meeting.started never restarts a recording the teacher stopped', async () => {
+    activeRecording = null
+    const started = {
+      event: 'meeting.started',
+      meeting: { id: webinar.meetingId, sessionId: 'sess-2' },
+    }
+    expect((await webhook(started, undefined, { 'rtk-uuid': 'a' })).body.result).toBe(
+      'recording started',
+    )
+    const stop = await call(webinarEndpoints, '/:id/recording', 'post', {
+      user: teacher,
+      id: webinar.id,
+      body: { action: 'stop' },
+    })
+    expect(stop.body.recording.status).toBe('UPLOADING')
+    calls = []
+    // Same session again (retry with a new delivery id, or a replay with no id)
+    expect((await webhook(started, undefined, { 'rtk-uuid': 'b' })).body.result).toBe(
+      'auto recording already handled',
+    )
+    expect((await webhook(started)).body.result).toBe('auto recording already handled')
+    // Old-style payload without session id: a replay of the same body is caught too
+    const noSession = { event: 'meeting.started', meeting: { id: webinar.meetingId, title: 'x' } }
+    expect((await webhook(noSession)).body.result).toBe('recording started')
+    activeRecording = null
+    expect((await webhook(noSession)).body.result).toBe('auto recording already handled')
+    expect(calls.filter((c) => c.method === 'POST' && c.path === '/recordings')).toHaveLength(1)
+    // A new session (class started again later) records again
+    calls = []
+    const next = {
+      event: 'meeting.started',
+      meeting: { id: webinar.meetingId, sessionId: 'sess-3' },
+    }
+    expect((await webhook(next)).body.result).toBe('recording started')
+    activeRecording = null
+  })
+
+  it('M3: big recordings are copied in parts, resumable, one run at a time', async () => {
+    process.env.RECORDING_PART_SIZE = String(5 * MiB)
+    try {
+      const rec = {
+        id: 'rec-big',
+        status: 'UPLOADED' as const,
+        download_url: 'https://files.test/big.mp4',
+        file_size: BIG.length,
+        recording_duration: 600,
+      }
+      const queued = await queueRecordingImport(payload, webinar, rec)
+      expect(queued.status).toBe('queued')
+      const jobId = (queued as any).jobId
+
+      // Two runs at once: only one gets the job
+      fileRequests = []
+      const [a, b] = await Promise.all([
+        runImportJob(payload, jobId, Date.now()),
+        runImportJob(payload, jobId, Date.now()),
+      ])
+      expect([a.status, b.status].sort()).toEqual(['busy', 'partial'])
+      // Deadline already passed: only the first part was copied
+      expect(fileRequests).toHaveLength(1)
+      expect(fileRequests[0].range).toBe(`bytes=0-${5 * MiB - 1}`)
+
+      // A download error keeps the job pending for the next run
+      failNext = 1
+      expect((await runImportJob(payload, jobId, Date.now() + 60_000)).status).toBe('retry')
+      let job: any = await payload.findByID({
+        collection: 'recording-imports',
+        id: jobId,
+        overrideAccess: true,
+      })
+      expect(job).toMatchObject({ status: 'pending', attempts: 1, nextPart: 2 })
+
+      // Next run continues at part 2 and finishes
+      fileRequests = []
+      const done = await runImportJob(payload, jobId, Date.now() + 60_000)
+      expect(done.status).toBe('imported')
+      expect(fileRequests.map((r) => r.range)).toEqual([
+        `bytes=${5 * MiB}-${10 * MiB - 1}`,
+        `bytes=${10 * MiB}-${BIG.length - 1}`,
+      ])
+      const r2 = (payload.config.custom as any).r2
+      const obj = await r2.get(recordingFilename(webinar.id, 'rec-big'))
+      const copied = new Uint8Array(await obj.arrayBuffer())
+      expect(copied.length).toBe(BIG.length)
+      expect(Buffer.from(copied).equals(Buffer.from(BIG))).toBe(true)
+      job = await payload.findByID({
+        collection: 'recording-imports',
+        id: jobId,
+        overrideAccess: true,
+        depth: 0,
+      })
+      expect(job.status).toBe('done')
+      expect(job.media).toBe(done.mediaId)
+      const media = await payload.findByID({
+        collection: 'media',
+        id: done.mediaId!,
+        overrideAccess: true,
+        depth: 0,
+      })
+      expect(media).toMatchObject({
+        filesize: BIG.length,
+        recordingId: 'rec-big',
+        showToStudents: false,
+      })
+
+      // Done: a later run or webhook does nothing
+      expect((await runImportJob(payload, jobId, Date.now() + 60_000)).status).toBe('busy')
+      expect((await queueRecordingImport(payload, webinar, rec)).status).toBe('exists')
+    } finally {
+      delete process.env.RECORDING_PART_SIZE
+    }
+  })
+
+  it('M3: webhook answers before the copy; failed copy is retried later, no half media', async () => {
+    failNext = 1
+    const event = {
+      event: 'recording.statusUpdate',
+      recording: {
+        id: 'rec-retry',
+        status: 'UPLOADED',
+        downloadUrl: 'https://files.test/c.mp4',
+        fileSize: '5',
+        meetingId: webinar.meetingId,
+      },
+      meeting: { id: webinar.meetingId },
+    }
+    const res = await webhook(event)
+    expect(res.status).toBe(200)
+    expect(res.body.result).toBe('queued')
+    expect(
+      (
+        await payload.count({
+          collection: 'media',
+          where: { recordingId: { equals: 'rec-retry' } },
+          overrideAccess: true,
+        })
+      ).totalDocs,
+    ).toBe(0)
+    // The cron run picks it up (only with the right key, or an admin)
+    expect((await call(realtimeRootEndpoints, '/realtimekit/cron', 'post', {})).status).toBe(401)
+    expect(
+      (await call(realtimeRootEndpoints, '/realtimekit/cron', 'post', { user: teacher })).status,
+    ).toBe(403)
+    expect(
+      (
+        await call(realtimeRootEndpoints, '/realtimekit/cron', 'post', {
+          headers: { 'x-cron-key': 'wrong' },
+        })
+      ).status,
+    ).toBe(401)
+    const cron = await call(realtimeRootEndpoints, '/realtimekit/cron', 'post', {
+      headers: { 'x-cron-key': (await cronKey())! },
+    })
+    expect(cron.status).toBe(200)
+    expect(cron.body.results).toContainEqual(
+      expect.objectContaining({ recordingId: 'rec-retry', status: 'imported' }),
+    )
+  })
+
+  it('L4: the webhook key is fetched once and cached', async () => {
+    const pem = process.env.REALTIMEKIT_WEBHOOK_PUBLIC_KEY
+    delete process.env.REALTIMEKIT_WEBHOOK_PUBLIC_KEY
+    resetWebhookKeyCache()
+    keyUrlCalls = 0
+    try {
+      const e = { event: 'meeting.unknownEvent', meeting: { id: webinar.meetingId } }
+      expect((await webhook(e)).status).toBe(200)
+      expect((await webhook(e)).status).toBe(200)
+      expect((await webhook(e, 'AAAA')).status).toBe(401)
+      expect(keyUrlCalls).toBe(1)
+    } finally {
+      process.env.REALTIMEKIT_WEBHOOK_PUBLIC_KEY = pem
+      resetWebhookKeyCache()
+    }
+  })
+
+  it('L5: recordings list is read page by page', async () => {
+    manyRecordings = true
+    try {
+      const list = await listMeetingRecordings('m-many')
+      expect(list).toHaveLength(101)
+      expect(calls.filter((c) => c.path === '/recordings')).toHaveLength(2)
+    } finally {
+      manyRecordings = false
+    }
+  })
+
+  it('L1-L3, L6: status rules for start/end; chat and whiteboard toggles pick the preset', async () => {
+    const w = await payload.create({
+      collection: 'webinars',
+      data: {
+        title: 'Rules',
+        startTime: new Date().toISOString(),
+        duration: 30,
+        status: 'draft',
+        accessMode: 'all',
+        features: { chat: false, whiteboard: false },
+      } as any,
+      user: teacher,
+      overrideAccess: false,
+    })
+    webinars.push(w.id)
+    const start = (body?: object) =>
+      call(webinarEndpoints, '/:id/start', 'post', { user: teacher, id: w.id, body })
+    const end = () => call(webinarEndpoints, '/:id/end', 'post', { user: teacher, id: w.id })
+
+    const draft = await start()
+    expect(draft.status).toBe(409)
+    expect(draft.body.code).toBe('draft')
+    expect((await end()).status).toBe(409)
+
+    await payload.update({
+      collection: 'webinars',
+      id: w.id,
+      data: { status: 'scheduled' },
+      overrideAccess: true,
+    })
+    expect((await start()).status).toBe(200)
+
+    // L6: chat off -> viewer preset without chat; whiteboard off -> presenter without plugins
+    const viewer = await call(webinarEndpoints, '/:id/join', 'post', { user: student, id: w.id })
+    expect(viewer.body.preset).toBe('webinar_viewer_nochat')
+    const presenter = await call(webinarEndpoints, '/:id/join', 'post', { user: teacher, id: w.id })
+    expect(presenter.body.preset).toBe('webinar_presenter_noboard')
+
+    expect((await end()).body.webinar.status).toBe('ended')
+    const ended = await start()
+    expect(ended.status).toBe(409)
+    expect(ended.body.code).toBe('ended')
+    const restarted = await start({ restart: true })
+    expect(restarted.status).toBe(200)
+    expect(restarted.body.webinar.status).toBe('live')
+
+    await payload.update({
+      collection: 'webinars',
+      id: w.id,
+      data: { status: 'cancelled' },
+      overrideAccess: true,
+    })
+    const cancelledEnd = await end()
+    expect(cancelledEnd.status).toBe(409)
+    expect(cancelledEnd.body.code).toBe('cancelled')
+    const after = await payload.findByID({ collection: 'webinars', id: w.id, overrideAccess: true })
+    expect(after.status).toBe('cancelled')
+
+    const byName = Object.fromEntries(presetDefinitions.map((p) => [p.name, p]))
+    expect(Object.keys(byName).sort()).toEqual([
+      'webinar_presenter',
+      'webinar_presenter_noboard',
+      'webinar_viewer',
+      'webinar_viewer_nochat',
+    ])
+    expect(byName.webinar_viewer_nochat.permissions.chat.public.can_send).toBe(false)
+    expect(byName.webinar_viewer_nochat.permissions.chat.private.can_send).toBe(false)
+    expect(byName.webinar_viewer.permissions.chat.public.can_send).toBe(true)
+    expect(byName.webinar_presenter_noboard.permissions.plugins.can_start).toBe(false)
+    expect(byName.webinar_presenter.permissions.plugins.can_start).toBe(true)
   })
 
   it('end: closes meeting, stops recording, status ended; students can no longer join', async () => {

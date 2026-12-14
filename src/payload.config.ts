@@ -14,6 +14,7 @@ import { Courses } from './collections/Courses'
 import { Webinars } from './collections/Webinars'
 import { Enrollments } from './collections/Enrollments'
 import { Attendance } from './collections/Attendance'
+import { RecordingImports, WebhookDeliveries } from './collections/RealtimeJobs'
 import { realtimeRootEndpoints } from './realtime/endpoints'
 
 const filename = fileURLToPath(import.meta.url)
@@ -61,10 +62,20 @@ export default buildConfig({
     // Cloudflare Workers can't run PBKDF2 with 600,000 iterations (Payload's default)
     passwordHashIterations: 100000,
   },
-  collections: [Users, Media, Courses, Webinars, Enrollments, Attendance],
+  collections: [
+    Users,
+    Media,
+    Courses,
+    Webinars,
+    Enrollments,
+    Attendance,
+    WebhookDeliveries,
+    RecordingImports,
+  ],
   endpoints: realtimeRootEndpoints,
-  // Server-only: the R2 bucket, used to copy class recordings in (src/realtime/recordings.ts)
-  custom: { r2: cloudflare.env.R2 },
+  // Server-only: the R2 bucket (class recording copies) and the D1 binding (atomic job locks,
+  // cleanup) used by src/realtime/
+  custom: { r2: cloudflare.env.R2, d1: cloudflare.env.D1 },
   editor: lexicalEditor(),
   secret: process.env.PAYLOAD_SECRET || '',
   typescript: {

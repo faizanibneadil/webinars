@@ -162,6 +162,8 @@ export interface Config {
     webinars: Webinar;
     enrollments: Enrollment;
     attendance: Attendance;
+    'webhook-deliveries': WebhookDelivery;
+    'recording-imports': RecordingImport;
     'payload-kv': PayloadKv;
     'payload-locked-documents': PayloadLockedDocument;
     'payload-preferences': PayloadPreference;
@@ -176,6 +178,8 @@ export interface Config {
     webinars: WebinarsSelect<false> | WebinarsSelect<true>;
     enrollments: EnrollmentsSelect<false> | EnrollmentsSelect<true>;
     attendance: AttendanceSelect<false> | AttendanceSelect<true>;
+    'webhook-deliveries': WebhookDeliveriesSelect<false> | WebhookDeliveriesSelect<true>;
+    'recording-imports': RecordingImportsSelect<false> | RecordingImportsSelect<true>;
     'payload-kv': PayloadKvSelect<false> | PayloadKvSelect<true>;
     'payload-locked-documents': PayloadLockedDocumentsSelect<false> | PayloadLockedDocumentsSelect<true>;
     'payload-preferences': PayloadPreferencesSelect<false> | PayloadPreferencesSelect<true>;
@@ -459,6 +463,65 @@ export interface Attendance {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "webhook-deliveries".
+ */
+export interface WebhookDelivery {
+  id: number;
+  key: string;
+  event?: string | null;
+  createdBy?: {
+    relationTo: 'users';
+    value: number | User;
+  } | null;
+  updatedBy?: {
+    relationTo: 'users';
+    value: number | User;
+  } | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "recording-imports".
+ */
+export interface RecordingImport {
+  id: number;
+  recordingId: string;
+  webinar: number | Webinar;
+  status: 'pending' | 'done' | 'failed';
+  downloadUrl?: string | null;
+  fileSize?: number | null;
+  recordingDuration?: number | null;
+  startedTime?: string | null;
+  uploadId?: string | null;
+  parts?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  nextPart?: number | null;
+  partSize?: number | null;
+  attempts?: number | null;
+  lastError?: string | null;
+  lockedUntil?: number | null;
+  media?: (number | null) | Media;
+  createdBy?: {
+    relationTo: 'users';
+    value: number | User;
+  } | null;
+  updatedBy?: {
+    relationTo: 'users';
+    value: number | User;
+  } | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "payload-kv".
  */
 export interface PayloadKv {
@@ -504,6 +567,14 @@ export interface PayloadLockedDocument {
     | ({
         relationTo: 'attendance';
         value: number | Attendance;
+      } | null)
+    | ({
+        relationTo: 'webhook-deliveries';
+        value: number | WebhookDelivery;
+      } | null)
+    | ({
+        relationTo: 'recording-imports';
+        value: number | RecordingImport;
       } | null);
   globalSlug?: string | null;
   user: {
@@ -716,6 +787,43 @@ export interface AttendanceSelect<T extends boolean = true> {
   joinedAt?: T;
   leftAt?: T;
   peerId?: T;
+  createdBy?: T;
+  updatedBy?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "webhook-deliveries_select".
+ */
+export interface WebhookDeliveriesSelect<T extends boolean = true> {
+  key?: T;
+  event?: T;
+  createdBy?: T;
+  updatedBy?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "recording-imports_select".
+ */
+export interface RecordingImportsSelect<T extends boolean = true> {
+  recordingId?: T;
+  webinar?: T;
+  status?: T;
+  downloadUrl?: T;
+  fileSize?: T;
+  recordingDuration?: T;
+  startedTime?: T;
+  uploadId?: T;
+  parts?: T;
+  nextPart?: T;
+  partSize?: T;
+  attempts?: T;
+  lastError?: T;
+  lockedUntil?: T;
+  media?: T;
   createdBy?: T;
   updatedBy?: T;
   updatedAt?: T;
