@@ -46,6 +46,13 @@ export const Attendance: CollectionConfig = {
       type: 'date',
       admin: { date: { pickerAppearance: 'dayAndTime' } },
     },
+    {
+      name: 'peerId',
+      type: 'text',
+      index: true,
+      // RealtimeKit session peer id, used to match join/leave webhooks
+      admin: { readOnly: true, position: 'sidebar' },
+    },
   ],
   versions: false,
 }

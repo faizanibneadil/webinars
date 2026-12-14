@@ -146,6 +146,30 @@ export const Media: CollectionConfig = {
         description: 'Anyone can see it (e.g. course/webinar thumbnails). Never for recordings.',
       },
     },
+    {
+      name: 'recordingId',
+      label: 'RealtimeKit recording ID',
+      type: 'text',
+      index: true,
+      // Set by the recording webhook (server code) only
+      access: { create: () => false, update: () => false },
+      admin: {
+        position: 'sidebar',
+        readOnly: true,
+        condition: (data) => Boolean(data?.recordingId),
+      },
+    },
+    {
+      name: 'recordingDuration',
+      label: 'Recording length (seconds)',
+      type: 'number',
+      access: { create: () => false, update: () => false },
+      admin: {
+        position: 'sidebar',
+        readOnly: true,
+        condition: (data) => Boolean(data?.recordingId),
+      },
+    },
   ],
   upload: {
     // These are not supported on Workers yet due to lack of sharp

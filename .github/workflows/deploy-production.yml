@@ -42,9 +42,19 @@ jobs:
         env:
           PAYLOAD_SECRET: ${{ secrets.PAYLOAD_SECRET_PRODUCTION }}
           OPEN_NEXT_DEPLOY: 'true'
+          # RealtimeKit (live classes). Optional: without them the app runs, but joining a
+          # class answers "not set up yet". See README "RealtimeKit setup".
+          REALTIMEKIT_APP_ID: ${{ secrets.REALTIMEKIT_APP_ID }}
+          REALTIMEKIT_API_TOKEN: ${{ secrets.REALTIMEKIT_API_TOKEN }}
+          REALTIMEKIT_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
           set -o pipefail
-          node -e 'require("fs").writeFileSync(".secrets.json", JSON.stringify({ PAYLOAD_SECRET: process.env.PAYLOAD_SECRET }))'
+          node -e '
+            const keys = ["PAYLOAD_SECRET", "REALTIMEKIT_APP_ID", "REALTIMEKIT_API_TOKEN", "REALTIMEKIT_ACCOUNT_ID"];
+            const secrets = Object.fromEntries(keys.filter((k) => process.env[k]).map((k) => [k, process.env[k]]));
+            if (!secrets.REALTIMEKIT_APP_ID || !secrets.REALTIMEKIT_API_TOKEN) console.log("::warning::RealtimeKit secrets missing: live classes stay disabled");
+            require("fs").writeFileSync(".secrets.json", JSON.stringify(secrets));
+          '
           pnpm exec wrangler deploy --secrets-file .secrets.json --message "${GITHUB_SHA::7}" | tee deploy.log
           rm -f .secrets.json
           echo "### Production deployed: https://webinars.devslix.com" >> "$GITHUB_STEP_SUMMARY"

@@ -289,6 +289,8 @@ export interface Media {
    * Anyone can see it (e.g. course/webinar thumbnails). Never for recordings.
    */
   isPublic?: boolean | null;
+  recordingId?: string | null;
+  recordingDuration?: number | null;
   prefix?: string | null;
   _objectKey?: string | null;
   createdBy?: {
@@ -443,6 +445,7 @@ export interface Attendance {
   webinar: number | Webinar;
   joinedAt: string;
   leftAt?: string | null;
+  peerId?: string | null;
   createdBy?: {
     relationTo: 'users';
     value: number | User;
@@ -610,6 +613,8 @@ export interface MediaSelect<T extends boolean = true> {
   webinar?: T;
   showToStudents?: T;
   isPublic?: T;
+  recordingId?: T;
+  recordingDuration?: T;
   prefix?: T;
   _objectKey?: T;
   createdBy?: T;
@@ -710,6 +715,7 @@ export interface AttendanceSelect<T extends boolean = true> {
   webinar?: T;
   joinedAt?: T;
   leftAt?: T;
+  peerId?: T;
   createdBy?: T;
   updatedBy?: T;
   updatedAt?: T;

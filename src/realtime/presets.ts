@@ -1,0 +1,103 @@
+// RealtimeKit presets used by the webinars app.
+//
+//   webinar_presenter  host, co-hosts, course staff, admins: on stage, can accept stage requests
+//   webinar_viewer     students: mic/camera/screen off; can "raise hand" (request the stage).
+//                      The presenter decides what to allow once the request comes in.
+//
+// Apps created in the Cloudflare dashboard already have presets with these names. The setup
+// endpoint (POST /api/realtimekit/setup) creates them from the definitions below when missing.
+
+export const PRESENTER_PRESET = 'webinar_presenter'
+export const VIEWER_PRESET = 'webinar_viewer'
+
+type Produce = 'ALLOWED' | 'NOT_ALLOWED' | 'CAN_REQUEST'
+
+const ui = {
+  design_tokens: {
+    border_radius: 'rounded',
+    border_width: 'thin',
+    spacing_base: 4,
+    theme: 'dark',
+    colors: {
+      background: {
+        600: '#222222',
+        700: '#1f1f1f',
+        800: '#1b1b1b',
+        900: '#181818',
+        1000: '#141414',
+      },
+      brand: { 300: '#844d1c', 400: '#9d5b22', 500: '#b56927', 600: '#d37c30', 700: '#d9904f' },
+      danger: '#FF2D2D',
+      success: '#62A504',
+      text: '#EEEEEE',
+      text_on_brand: '#EEEEEE',
+      video_bg: '#191919',
+      warning: '#FFCD07',
+    },
+  },
+}
+
+const definition = (name: string, presenter: boolean) => {
+  const produce: Produce = presenter ? 'ALLOWED' : 'CAN_REQUEST'
+  return {
+    name,
+    config: {
+      view_type: 'WEBINAR',
+      max_screenshare_count: 1,
+      max_video_streams: { desktop: 9, mobile: 4 },
+      media: {
+        video: { quality: 'hd', frame_rate: 24, simulcast: true },
+        screenshare: { quality: 'hd', frame_rate: 5 },
+      },
+    },
+    permissions: {
+      stage_enabled: true,
+      stage_access: produce,
+      accept_stage_requests: presenter,
+      can_accept_production_requests: presenter,
+      accept_waiting_requests: presenter,
+      can_change_participant_permissions: presenter,
+      can_edit_display_name: false,
+      can_livestream: false,
+      can_record: presenter,
+      can_spotlight: presenter,
+      disable_participant_audio: presenter,
+      disable_participant_screensharing: presenter,
+      disable_participant_video: presenter,
+      hidden_participant: false,
+      kick_participant: presenter,
+      pin_participant: presenter,
+      show_participant_list: true,
+      is_recorder: false,
+      recorder_type: 'NONE',
+      waiting_room_type: 'SKIP',
+      media: {
+        audio: { can_produce: produce },
+        video: { can_produce: produce },
+        screenshare: { can_produce: presenter ? 'ALLOWED' : 'NOT_ALLOWED' },
+      },
+      chat: {
+        public: { can_send: true, text: true, files: presenter },
+        private: { can_send: true, can_receive: true, text: true, files: presenter },
+      },
+      plugins: {
+        can_start: presenter,
+        can_close: presenter,
+        can_edit_config: presenter,
+        config: {},
+      },
+      polls: { can_create: presenter, can_vote: true, can_view: true },
+      connected_meetings: {
+        can_alter_connected_meetings: false,
+        can_switch_connected_meetings: false,
+        can_switch_to_parent_meeting: false,
+      },
+    },
+    ui,
+  }
+}
+
+export const presetDefinitions = [
+  definition(PRESENTER_PRESET, true),
+  definition(VIEWER_PRESET, false),
+]

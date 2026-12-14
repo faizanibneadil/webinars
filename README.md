@@ -134,3 +134,56 @@ Required GitHub repository secrets: `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_
 
 Because all Previews share one database, a migration added on one branch is applied to
 the shared preview database and every other Preview sees it too.
+
+## RealtimeKit (live classes) setup
+
+Live classes use [Cloudflare RealtimeKit](https://developers.cloudflare.com/realtime/realtimekit/).
+All server code is in `src/realtime/`. Without the settings below the app still works; joining a
+class answers `503 realtime_not_configured`.
+
+**One-time setup**
+
+1. Cloudflare dashboard → **Realtime → RealtimeKit** → create an app (e.g. `webinars`). Copy its **App ID**.
+   Apps made in the dashboard already include the `webinar_presenter` and `webinar_viewer` presets.
+2. Create an API token (My Profile → API Tokens) with the **Realtime** (or Realtime Admin) permission
+   for this account.
+3. GitHub repo → Settings → Secrets → Actions, add:
+   - `REALTIMEKIT_APP_ID` = the App ID
+   - `REALTIMEKIT_API_TOKEN` = the token
+   (`CLOUDFLARE_ACCOUNT_ID` is reused as the RealtimeKit account id.)
+4. Re-run the **Deploy production** workflow. The deploy passes these to the Worker as secrets.
+5. The first meeting created in production registers the webhook automatically
+   (`https://webinars.devslix.com/api/realtimekit/webhook`) and creates missing presets.
+   To do it right away, an admin can `POST /api/realtimekit/setup` (logged in); `GET /api/realtimekit/status`
+   shows whether the settings are present.
+
+No webhook secret is needed: RealtimeKit signs every webhook with RSA-SHA256 (`rtk-signature`) and the
+app verifies it with RealtimeKit's public key.
+
+**Optional env vars:** `REALTIMEKIT_ACCOUNT_ID` (overrides the account id), `PUBLIC_SERVER_URL`
+(base URL for the webhook), `REALTIMEKIT_WEBHOOK_PUBLIC_KEY` (PEM, overrides the fetched key; used in tests),
+`REALTIMEKIT_AUTO_SETUP=false` (turn off the automatic webhook/preset setup).
+
+**API** (JSON, logged-in user cookie or JWT)
+
+| Route | Who | What |
+| --- | --- | --- |
+| `POST /api/webinars/:id/join` | staff, or students with access | Adds the user to the meeting, returns `{ authToken, role, preset, webinar }`. Staff get `webinar_presenter`, students `webinar_viewer`. Students can only join while the class is `live` (409 `not_started` / `ended` otherwise). |
+| `POST /api/webinars/:id/start` | host, co-hosts, course staff, admin | Opens the meeting, status → `live`. |
+| `POST /api/webinars/:id/end` | staff | Stops recording, closes the meeting (everyone leaves), status → `ended`. |
+| `GET /api/webinars/:id/recording` | staff | `{ recording: { id, status } \| null }` |
+| `POST /api/webinars/:id/recording` | staff | Body `{ "action": "start" \| "stop" }` (only while live). |
+| `POST /api/webinars/:id/recordings/sync` | staff | Imports finished recordings the webhook missed. |
+| `POST /api/realtimekit/webhook` | RealtimeKit | Signed webhook (see below). |
+
+**What happens automatically**
+
+- A webinar saved as `scheduled` or `live` gets a RealtimeKit meeting (`meetingId`, staff-only field).
+  If that fails, the meeting is created on the first join/start instead.
+- `meeting.started` webhook: when the webinar's *Auto recording* toggle is on, recording starts.
+- `meeting.participantJoined/Left`: when *Track attendance* is on, attendance rows are written for
+  students (host and co-hosts are not counted). `meeting.ended` closes rows still open.
+- `recording.statusUpdate` (UPLOADED): the file is copied from RealtimeKit into the `webinars` R2 bucket
+  (`recording-<webinarId>-<recordingId>.mp4`) and a `media` entry is created, linked to the webinar,
+  owned by the host, with *Show to students* off. RealtimeKit keeps its copy for 7 days, so
+  `recordings/sync` can re-import within that time.

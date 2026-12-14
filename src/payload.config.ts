@@ -14,6 +14,7 @@ import { Courses } from './collections/Courses'
 import { Webinars } from './collections/Webinars'
 import { Enrollments } from './collections/Enrollments'
 import { Attendance } from './collections/Attendance'
+import { realtimeRootEndpoints } from './realtime/endpoints'
 
 const filename = fileURLToPath(import.meta.url)
 const dirname = path.dirname(filename)
@@ -61,6 +62,9 @@ export default buildConfig({
     passwordHashIterations: 100000,
   },
   collections: [Users, Media, Courses, Webinars, Enrollments, Attendance],
+  endpoints: realtimeRootEndpoints,
+  // Server-only: the R2 bucket, used to copy class recordings in (src/realtime/recordings.ts)
+  custom: { r2: cloudflare.env.R2 },
   editor: lexicalEditor(),
   secret: process.env.PAYLOAD_SECRET || '',
   typescript: {

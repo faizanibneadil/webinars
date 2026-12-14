@@ -1,5 +1,7 @@
 import type {
   Access,
+  CollectionAfterChangeHook,
+  CollectionAfterDeleteHook,
   CollectionBeforeChangeHook,
   CollectionBeforeDeleteHook,
   CollectionBeforeValidateHook,
@@ -16,6 +18,9 @@ import {
   webinarVisibleWhere,
 } from '../access/webinars'
 import { accessModeField, assertTeachers, fail, selectedStudentsField, toIds } from './shared'
+import { isRealtimeConfigured, setMeetingStatus } from '../realtime/client'
+import { webinarEndpoints } from '../realtime/endpoints'
+import { SKIP_MEETING_HOOK, ensureMeeting } from '../realtime/meeting'
 
 // A webinar is one live class. It can stand alone or be one class of a course.
 // Use `canAccessWebinar` / `canManageWebinar` from src/access/webinars.ts in API routes.
@@ -111,6 +116,35 @@ const cleanUpBeforeDelete: CollectionBeforeDeleteHook = async ({ id, req }) => {
     overrideAccess: true,
     depth: 0,
   })
+}
+
+/**
+ * Once a webinar is scheduled (or live), create its RealtimeKit meeting.
+ * Never blocks saving: if RealtimeKit is not set up or fails, the meeting is created later
+ * on the first join/start instead.
+ */
+const createMeetingWhenScheduled: CollectionAfterChangeHook = async ({ doc, req, context }) => {
+  if (context?.[SKIP_MEETING_HOOK] || doc.meetingId) return doc
+  if (doc.status !== 'scheduled' && doc.status !== 'live') return doc
+  if (!isRealtimeConfigured()) return doc
+  try {
+    const meetingId = await ensureMeeting(req, doc)
+    return { ...doc, meetingId }
+  } catch (err) {
+    req.payload.logger.error({ err: String(err), webinar: doc.id, msg: 'Could not create meeting' })
+    return doc
+  }
+}
+
+/** Close the RealtimeKit meeting of a deleted webinar so nobody can keep using it. */
+const closeMeetingAfterDelete: CollectionAfterDeleteHook = async ({ doc, req }) => {
+  if (!doc?.meetingId || !isRealtimeConfigured()) return
+  await setMeetingStatus(doc.meetingId, 'INACTIVE').catch((err) =>
+    req.payload.logger.warn({
+      err: String(err),
+      msg: 'Could not close meeting of deleted webinar',
+    }),
+  )
 }
 
 export const Webinars: CollectionConfig = {
@@ -216,6 +250,9 @@ export const Webinars: CollectionConfig = {
     beforeValidate: [defaults],
     beforeChange: [enforceWebinar],
     beforeDelete: [cleanUpBeforeDelete],
+    afterChange: [createMeetingWhenScheduled],
+    afterDelete: [closeMeetingAfterDelete],
   },
+  endpoints: webinarEndpoints,
   versions: false,
 }
