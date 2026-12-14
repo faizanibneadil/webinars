@@ -3,11 +3,17 @@ import type { CollectionConfig } from 'payload'
 export const Users: CollectionConfig = {
   slug: 'users',
   admin: {
-    useAsTitle: 'email',
+    useAsTitle: 'username',
   },
-  auth: true,
+  auth: {
+    // Log in with username + password only; email login is turned off
+    loginWithUsername: {
+      allowEmailLogin: false,
+      requireEmail: false,
+    },
+  },
   fields: [
-    // Email added by default
+    // Username (and optional email) added by auth
     // Add more fields as needed
   ],
   versions: false,
