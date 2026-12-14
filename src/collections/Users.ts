@@ -16,6 +16,7 @@ import {
   type Role,
   type TeacherStatus,
 } from '../access'
+import { USERNAME_HINT, USERNAME_PATTERN } from '../lib/username'
 
 /**
  * Enforces the role + teacher-approval rules on every create/update.
@@ -61,6 +62,17 @@ const enforceRoles: CollectionBeforeChangeHook = async ({
   const actsAsAdmin = checkIsAdmin(req.user) || context?.allowRoleChange === true
 
   if (!actsAsAdmin) {
+    // Public sign-up / self edit: keep usernames simple (admins may pick anything)
+    if (typeof data.username === 'string' && data.username !== originalDoc?.username) {
+      const username = data.username.trim().toLowerCase()
+      if (!USERNAME_PATTERN.test(username)) {
+        throw new ValidationError({
+          collection: 'users',
+          errors: [{ path: 'username', message: USERNAME_HINT }],
+          req,
+        })
+      }
+    }
     const baseStatus: TeacherStatus = prevStatus ?? 'none'
     // Only a fresh request (none -> pending). Rejected users wait for an admin reset.
     const wantsTeacher = data.teacherStatus === 'pending' && baseStatus === 'none'

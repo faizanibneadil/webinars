@@ -1,0 +1,82 @@
+'use client'
+
+import Link from 'next/link'
+import React, { useState } from 'react'
+
+import { api, ApiError } from '@/lib/api'
+
+export function LoginForm({ next }: { next: string | null }) {
+  const [error, setError] = useState<string | null>(null)
+  const [pending, setPending] = useState(false)
+
+  async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault()
+    const form = new FormData(e.currentTarget)
+    setPending(true)
+    setError(null)
+    try {
+      await api('/users/login', {
+        method: 'POST',
+        body: {
+          username: String(form.get('username') ?? '')
+            .trim()
+            .toLowerCase(),
+          password: String(form.get('password') ?? ''),
+        },
+      })
+      // Full navigation so every server component sees the new cookie
+      window.location.assign(next ?? '/dashboard')
+    } catch (err) {
+      setError(
+        err instanceof ApiError && err.status === 401
+          ? 'Wrong username or password.'
+          : err instanceof Error
+            ? err.message
+            : 'Could not log in.',
+      )
+      setPending(false)
+    }
+  }
+
+  return (
+    <form className="form" onSubmit={onSubmit} noValidate={false}>
+      {error ? (
+        <div className="alert alert-error" role="alert">
+          {error}
+        </div>
+      ) : null}
+      <div className="field">
+        <label htmlFor="username">Username</label>
+        <input
+          className="input"
+          id="username"
+          name="username"
+          autoComplete="username"
+          autoCapitalize="none"
+          spellCheck={false}
+          required
+        />
+      </div>
+      <div className="field">
+        <label htmlFor="password">Password</label>
+        <input
+          className="input"
+          id="password"
+          name="password"
+          type="password"
+          autoComplete="current-password"
+          required
+        />
+      </div>
+      <button className="btn btn-primary btn-block" type="submit" disabled={pending}>
+        {pending ? 'Logging in…' : 'Log in'}
+      </button>
+      <p className="small muted">
+        New here?{' '}
+        <Link className="link" href={next ? `/signup?next=${encodeURIComponent(next)}` : '/signup'}>
+          Create an account
+        </Link>
+      </p>
+    </form>
+  )
+}
