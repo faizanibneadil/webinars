@@ -1,0 +1,193 @@
+import type {
+  Access,
+  CollectionBeforeChangeHook,
+  CollectionBeforeValidateHook,
+  CollectionConfig,
+} from 'payload'
+
+import { checkCanTeach, checkIsAdmin, isAdminOrApprovedTeacher } from '../access'
+import {
+  canManageCourse,
+  getAccessScope,
+  relId,
+  webinarStaffWhere,
+  webinarVisibleWhere,
+} from '../access/webinars'
+import { accessModeField, assertTeachers, fail, selectedStudentsField, toIds } from './shared'
+
+// A webinar is one live class. It can stand alone or be one class of a course.
+// Use `canAccessWebinar` / `canManageWebinar` from src/access/webinars.ts in API routes.
+
+const read: Access = async ({ req }) => {
+  if (!req.user) return false
+  if (checkIsAdmin(req.user)) return true
+  return webinarVisibleWhere(await getAccessScope(req, Number(req.user.id)))
+}
+
+/** Host, co-hosts and course staff can edit. */
+const update: Access = async ({ req }) => {
+  if (!req.user) return false
+  if (checkIsAdmin(req.user)) return true
+  if (!checkCanTeach(req.user)) return false
+  return webinarStaffWhere(await getAccessScope(req, Number(req.user.id)))
+}
+
+/** Only the host (or an admin) can delete. */
+const remove: Access = ({ req: { user } }) => {
+  if (!user) return false
+  if (checkIsAdmin(user)) return true
+  if (!checkCanTeach(user)) return false
+  return { host: { equals: user.id } }
+}
+
+/** Default access mode: "same as the course" for course classes, otherwise "all". */
+const defaults: CollectionBeforeValidateHook = ({ data, operation, originalDoc }) => {
+  if (!data) return data
+  const course = data.course !== undefined ? data.course : originalDoc?.course
+  if (operation === 'create' && !data.accessMode) data.accessMode = course ? 'course' : 'all'
+  return data
+}
+
+const enforceWebinar: CollectionBeforeChangeHook = async ({
+  data,
+  originalDoc,
+  operation,
+  req,
+}) => {
+  const isAdmin = checkIsAdmin(req.user)
+
+  // Host = creator; only admins can choose or change the host
+  if (operation === 'create') {
+    if (!(isAdmin && data.host) && req.user) data.host = req.user.id
+  } else if (!isAdmin && originalDoc) {
+    data.host = relId(originalDoc.host)
+  }
+  const host = relId(data.host ?? originalDoc?.host)
+  if (host) await assertTeachers(req, 'webinars', 'host', [host])
+
+  if (data.coHosts !== undefined) {
+    const coHosts = toIds(data.coHosts).filter((id) => id !== host)
+    data.coHosts = coHosts
+    await assertTeachers(req, 'webinars', 'coHosts', coHosts)
+  }
+
+  // A teacher can only put a class into a course they run
+  const course = relId(data.course !== undefined ? data.course : originalDoc?.course)
+  const courseChanged = data.course !== undefined && course !== relId(originalDoc?.course)
+  if (course && courseChanged && !isAdmin && req.user) {
+    if (!(await canManageCourse(req, course))) {
+      fail(req, 'webinars', 'course', 'You can only add classes to a course you teach.')
+    }
+  }
+
+  const accessMode = data.accessMode ?? originalDoc?.accessMode
+  if (accessMode === 'course' && !course) {
+    fail(req, 'webinars', 'accessMode', '"Same as the course" needs a course.')
+  }
+  return data
+}
+
+export const Webinars: CollectionConfig = {
+  slug: 'webinars',
+  admin: {
+    useAsTitle: 'title',
+    defaultColumns: ['title', 'startTime', 'status', 'host', 'course'],
+  },
+  access: {
+    read,
+    create: isAdminOrApprovedTeacher,
+    update,
+    delete: remove,
+  },
+  fields: [
+    { name: 'title', type: 'text', required: true },
+    { name: 'description', type: 'textarea' },
+    { name: 'thumbnail', type: 'upload', relationTo: 'media' },
+    { name: 'topic', type: 'text' },
+    {
+      type: 'row',
+      fields: [
+        {
+          name: 'startTime',
+          label: 'Start time',
+          type: 'date',
+          required: true,
+          index: true,
+          admin: { date: { pickerAppearance: 'dayAndTime' } },
+        },
+        {
+          name: 'duration',
+          label: 'Duration (minutes)',
+          type: 'number',
+          required: true,
+          defaultValue: 60,
+          min: 5,
+          max: 600,
+        },
+      ],
+    },
+    {
+      name: 'status',
+      type: 'select',
+      required: true,
+      defaultValue: 'draft',
+      index: true,
+      options: [
+        { label: 'Draft', value: 'draft' },
+        { label: 'Scheduled', value: 'scheduled' },
+        { label: 'Live', value: 'live' },
+        { label: 'Ended', value: 'ended' },
+        { label: 'Cancelled', value: 'cancelled' },
+      ],
+      admin: { position: 'sidebar', description: 'Students cannot see drafts.' },
+    },
+    {
+      name: 'host',
+      type: 'relationship',
+      relationTo: 'users',
+      index: true,
+      admin: { position: 'sidebar', description: 'Set to the creator automatically.' },
+    },
+    {
+      name: 'coHosts',
+      label: 'Co-hosts',
+      type: 'relationship',
+      relationTo: 'users',
+      hasMany: true,
+      admin: { position: 'sidebar', description: 'Other approved teachers who present.' },
+    },
+    {
+      name: 'course',
+      type: 'relationship',
+      relationTo: 'courses',
+      index: true,
+      admin: { position: 'sidebar', description: 'Optional: make this a class of a course.' },
+    },
+    accessModeField(true),
+    selectedStudentsField,
+    {
+      name: 'meetingId',
+      label: 'RealtimeKit meeting ID',
+      type: 'text',
+      index: true,
+      // Filled by server code (overrideAccess) when the meeting is created
+      access: { create: () => false, update: () => false },
+      admin: { position: 'sidebar', readOnly: true },
+    },
+    {
+      name: 'features',
+      type: 'group',
+      fields: [
+        { name: 'whiteboard', type: 'checkbox', defaultValue: true },
+        { name: 'autoRecording', label: 'Auto recording', type: 'checkbox', defaultValue: false },
+        { name: 'chat', type: 'checkbox', defaultValue: true },
+        { name: 'attendance', label: 'Track attendance', type: 'checkbox', defaultValue: false },
+      ],
+    },
+  ],
+  hooks: {
+    beforeValidate: [defaults],
+    beforeChange: [enforceWebinar],
+  },
+  versions: false,
+}

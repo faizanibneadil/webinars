@@ -108,8 +108,9 @@ describe('user roles + teacher approval', () => {
     const users = await payload.find({ collection: 'users', user: u, overrideAccess: false })
     expect(users.docs.map((d) => d.id)).toEqual([u.id])
 
-    // Anonymous visitors cannot list media at all
-    await expect(payload.find({ collection: 'media', overrideAccess: false })).rejects.toThrow()
+    // Anonymous visitors only see files marked as public images (thumbnails)
+    const anon = await payload.find({ collection: 'media', overrideAccess: false, limit: 0 })
+    expect(anon.docs.every((d) => d.isPublic === true)).toBe(true)
     // Students only see their own uploads (none here)
     const media = await payload.find({ collection: 'media', user: u, overrideAccess: false })
     expect(media.totalDocs).toBe(0)

@@ -10,12 +10,18 @@ import { r2Storage } from '@payloadcms/storage-r2'
 
 import { Users } from './collections/Users'
 import { Media } from './collections/Media'
+import { Courses } from './collections/Courses'
+import { Webinars } from './collections/Webinars'
+import { Enrollments } from './collections/Enrollments'
+import { Attendance } from './collections/Attendance'
 
 const filename = fileURLToPath(import.meta.url)
 const dirname = path.dirname(filename)
 const realpath = (value: string) => (fs.existsSync(value) ? fs.realpathSync(value) : undefined)
 
-const isCLI = process.argv.some((value) => realpath(value)?.endsWith(path.join('payload', 'bin.js')))
+const isCLI = process.argv.some((value) =>
+  realpath(value)?.endsWith(path.join('payload', 'bin.js')),
+)
 const isProduction = process.env.NODE_ENV === 'production'
 
 const createLog =
@@ -54,7 +60,7 @@ export default buildConfig({
     // Cloudflare Workers can't run PBKDF2 with 600,000 iterations (Payload's default)
     passwordHashIterations: 100000,
   },
-  collections: [Users, Media],
+  collections: [Users, Media, Courses, Webinars, Enrollments, Attendance],
   editor: lexicalEditor(),
   secret: process.env.PAYLOAD_SECRET || '',
   typescript: {

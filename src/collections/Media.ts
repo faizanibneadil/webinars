@@ -1,20 +1,77 @@
-import type { CollectionConfig } from 'payload'
+import type { Access, CollectionBeforeChangeHook, CollectionConfig, Where } from 'payload'
 
-import { isAdminField, isAdminOrApprovedTeacher, isAdminOrOwner } from '../access'
+import { checkIsAdmin, isAdminField, isAdminOrApprovedTeacher, isAdminOrOwner } from '../access'
+import {
+  canManageWebinar,
+  getAccessibleWebinarIds,
+  getAccessScope,
+  getStaffWebinarIds,
+  relId,
+} from '../access/webinars'
+import { fail } from './shared'
 
-// Media holds uploads, including class recordings. Files are NOT public:
-// only admins and the uploader (owner) can read them for now.
-// Student access to recordings (via `showToStudents`) is added with the webinars task.
+// Media holds uploads, including class recordings. Files are NOT public by default.
+// Who can read a file:
+//   - admins, and the uploader (owner)
+//   - staff (host, co-hosts, course staff) of the linked webinar
+//   - students with access to the linked webinar, only when "Show to students" is on
+//   - anyone, for files marked "Public image" (thumbnails); never for webinar recordings
+const read: Access = async ({ req }) => {
+  if (!req.user) return { isPublic: { equals: true } }
+  if (checkIsAdmin(req.user)) return true
+  const scope = await getAccessScope(req, Number(req.user.id))
+  const [staffIds, accessIds] = await Promise.all([
+    getStaffWebinarIds(req, scope),
+    getAccessibleWebinarIds(req, scope),
+  ])
+  const parts: Where[] = [{ isPublic: { equals: true } }, { owner: { equals: req.user.id } }]
+  if (staffIds.length) parts.push({ webinar: { in: staffIds } })
+  if (accessIds.length) {
+    parts.push({ and: [{ showToStudents: { equals: true } }, { webinar: { in: accessIds } }] })
+  }
+  return { or: parts }
+}
+
+/** Owner, or staff of the linked webinar (e.g. to toggle "Show to students") */
+const update: Access = async ({ req }) => {
+  if (!req.user) return false
+  if (checkIsAdmin(req.user)) return true
+  const scope = await getAccessScope(req, Number(req.user.id))
+  const staffIds = await getStaffWebinarIds(req, scope)
+  return {
+    or: [
+      { owner: { equals: req.user.id } },
+      ...(staffIds.length ? [{ webinar: { in: staffIds } }] : []),
+    ],
+  }
+}
+
+const enforceMedia: CollectionBeforeChangeHook = async ({ data, originalDoc, req }) => {
+  const webinar = relId(data.webinar !== undefined ? data.webinar : originalDoc?.webinar)
+  const changed = data.webinar !== undefined && webinar !== relId(originalDoc?.webinar)
+  if (webinar && changed && req.user && !checkIsAdmin(req.user)) {
+    if (!(await canManageWebinar(req, webinar))) {
+      fail(req, 'media', 'webinar', 'You can only link files to a webinar you run.')
+    }
+  }
+  // Recordings are never public
+  if (webinar) data.isPublic = false
+  return data
+}
+
 export const Media: CollectionConfig = {
   slug: 'media',
   access: {
-    read: isAdminOrOwner('owner'),
+    read,
     create: isAdminOrApprovedTeacher,
-    update: isAdminOrOwner('owner'),
+    update,
     delete: isAdminOrOwner('owner'),
   },
   admin: {
-    defaultColumns: ['filename', 'alt', 'owner', 'showToStudents', 'createdAt'],
+    defaultColumns: ['filename', 'alt', 'owner', 'webinar', 'showToStudents', 'createdAt'],
+  },
+  hooks: {
+    beforeChange: [enforceMedia],
   },
   fields: [
     {
@@ -47,6 +104,16 @@ export const Media: CollectionConfig = {
       },
     },
     {
+      name: 'webinar',
+      type: 'relationship',
+      relationTo: 'webinars',
+      index: true,
+      admin: {
+        position: 'sidebar',
+        description: 'For class recordings: the webinar this file belongs to.',
+      },
+    },
+    {
       name: 'showToStudents',
       label: 'Show to students',
       type: 'checkbox',
@@ -54,6 +121,17 @@ export const Media: CollectionConfig = {
       admin: {
         position: 'sidebar',
         description: 'Allow students of the linked webinar to watch/download this recording.',
+      },
+    },
+    {
+      name: 'isPublic',
+      label: 'Public image',
+      type: 'checkbox',
+      defaultValue: false,
+      index: true,
+      admin: {
+        position: 'sidebar',
+        description: 'Anyone can see it (e.g. course/webinar thumbnails). Never for recordings.',
       },
     },
   ],

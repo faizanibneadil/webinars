@@ -158,6 +158,10 @@ export interface Config {
   collections: {
     users: User;
     media: Media;
+    courses: Course;
+    webinars: Webinar;
+    enrollments: Enrollment;
+    attendance: Attendance;
     'payload-kv': PayloadKv;
     'payload-locked-documents': PayloadLockedDocument;
     'payload-preferences': PayloadPreference;
@@ -168,6 +172,10 @@ export interface Config {
   collectionsSelect: {
     users: UsersSelect<false> | UsersSelect<true>;
     media: MediaSelect<false> | MediaSelect<true>;
+    courses: CoursesSelect<false> | CoursesSelect<true>;
+    webinars: WebinarsSelect<false> | WebinarsSelect<true>;
+    enrollments: EnrollmentsSelect<false> | EnrollmentsSelect<true>;
+    attendance: AttendanceSelect<false> | AttendanceSelect<true>;
     'payload-kv': PayloadKvSelect<false> | PayloadKvSelect<true>;
     'payload-locked-documents': PayloadLockedDocumentsSelect<false> | PayloadLockedDocumentsSelect<true>;
     'payload-preferences': PayloadPreferencesSelect<false> | PayloadPreferencesSelect<true>;
@@ -270,9 +278,17 @@ export interface Media {
    */
   owner?: (number | null) | User;
   /**
+   * For class recordings: the webinar this file belongs to.
+   */
+  webinar?: (number | null) | Webinar;
+  /**
    * Allow students of the linked webinar to watch/download this recording.
    */
   showToStudents?: boolean | null;
+  /**
+   * Anyone can see it (e.g. course/webinar thumbnails). Never for recordings.
+   */
+  isPublic?: boolean | null;
   prefix?: string | null;
   _objectKey?: string | null;
   createdBy?: {
@@ -308,6 +324,138 @@ export interface Media {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "webinars".
+ */
+export interface Webinar {
+  id: number;
+  title: string;
+  description?: string | null;
+  thumbnail?: (number | null) | Media;
+  topic?: string | null;
+  startTime: string;
+  duration: number;
+  /**
+   * Students cannot see drafts.
+   */
+  status: 'draft' | 'scheduled' | 'live' | 'ended' | 'cancelled';
+  /**
+   * Set to the creator automatically.
+   */
+  host?: (number | null) | User;
+  /**
+   * Other approved teachers who present.
+   */
+  coHosts?: (number | User)[] | null;
+  /**
+   * Optional: make this a class of a course.
+   */
+  course?: (number | null) | Course;
+  /**
+   * When the class belongs to a course, "Same as the course" lets everyone with course access join.
+   */
+  accessMode: 'all' | 'selected' | 'enrollment' | 'course';
+  /**
+   * Only used when "Who can join" is "Only selected students".
+   */
+  selectedStudents?: (number | User)[] | null;
+  meetingId?: string | null;
+  features?: {
+    whiteboard?: boolean | null;
+    autoRecording?: boolean | null;
+    chat?: boolean | null;
+    attendance?: boolean | null;
+  };
+  createdBy?: {
+    relationTo: 'users';
+    value: number | User;
+  } | null;
+  updatedBy?: {
+    relationTo: 'users';
+    value: number | User;
+  } | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "courses".
+ */
+export interface Course {
+  id: number;
+  title: string;
+  description?: string | null;
+  thumbnail?: (number | null) | Media;
+  /**
+   * Set to the creator automatically.
+   */
+  teacher?: (number | null) | User;
+  /**
+   * Other approved teachers who help run this course.
+   */
+  coHosts?: (number | User)[] | null;
+  accessMode: 'all' | 'selected' | 'enrollment';
+  /**
+   * Only used when "Who can join" is "Only selected students".
+   */
+  selectedStudents?: (number | User)[] | null;
+  createdBy?: {
+    relationTo: 'users';
+    value: number | User;
+  } | null;
+  updatedBy?: {
+    relationTo: 'users';
+    value: number | User;
+  } | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "enrollments".
+ */
+export interface Enrollment {
+  id: number;
+  /**
+   * Set to the requesting student automatically.
+   */
+  student?: (number | null) | User;
+  course?: (number | null) | Course;
+  webinar?: (number | null) | Webinar;
+  status: 'pending' | 'approved' | 'rejected';
+  createdBy?: {
+    relationTo: 'users';
+    value: number | User;
+  } | null;
+  updatedBy?: {
+    relationTo: 'users';
+    value: number | User;
+  } | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "attendance".
+ */
+export interface Attendance {
+  id: number;
+  student: number | User;
+  webinar: number | Webinar;
+  joinedAt: string;
+  leftAt?: string | null;
+  createdBy?: {
+    relationTo: 'users';
+    value: number | User;
+  } | null;
+  updatedBy?: {
+    relationTo: 'users';
+    value: number | User;
+  } | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "payload-kv".
  */
 export interface PayloadKv {
@@ -337,6 +485,22 @@ export interface PayloadLockedDocument {
     | ({
         relationTo: 'media';
         value: number | Media;
+      } | null)
+    | ({
+        relationTo: 'courses';
+        value: number | Course;
+      } | null)
+    | ({
+        relationTo: 'webinars';
+        value: number | Webinar;
+      } | null)
+    | ({
+        relationTo: 'enrollments';
+        value: number | Enrollment;
+      } | null)
+    | ({
+        relationTo: 'attendance';
+        value: number | Attendance;
       } | null);
   globalSlug?: string | null;
   user: {
@@ -443,7 +607,9 @@ export interface UsersSelect<T extends boolean = true> {
 export interface MediaSelect<T extends boolean = true> {
   alt?: T;
   owner?: T;
+  webinar?: T;
   showToStudents?: T;
+  isPublic?: T;
   prefix?: T;
   _objectKey?: T;
   createdBy?: T;
@@ -472,6 +638,82 @@ export interface MediaSelect<T extends boolean = true> {
         _objectKey?: T;
         _stored?: T;
       };
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "courses_select".
+ */
+export interface CoursesSelect<T extends boolean = true> {
+  title?: T;
+  description?: T;
+  thumbnail?: T;
+  teacher?: T;
+  coHosts?: T;
+  accessMode?: T;
+  selectedStudents?: T;
+  createdBy?: T;
+  updatedBy?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "webinars_select".
+ */
+export interface WebinarsSelect<T extends boolean = true> {
+  title?: T;
+  description?: T;
+  thumbnail?: T;
+  topic?: T;
+  startTime?: T;
+  duration?: T;
+  status?: T;
+  host?: T;
+  coHosts?: T;
+  course?: T;
+  accessMode?: T;
+  selectedStudents?: T;
+  meetingId?: T;
+  features?:
+    | T
+    | {
+        whiteboard?: T;
+        autoRecording?: T;
+        chat?: T;
+        attendance?: T;
+      };
+  createdBy?: T;
+  updatedBy?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "enrollments_select".
+ */
+export interface EnrollmentsSelect<T extends boolean = true> {
+  student?: T;
+  course?: T;
+  webinar?: T;
+  status?: T;
+  createdBy?: T;
+  updatedBy?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "attendance_select".
+ */
+export interface AttendanceSelect<T extends boolean = true> {
+  student?: T;
+  webinar?: T;
+  joinedAt?: T;
+  leftAt?: T;
+  createdBy?: T;
+  updatedBy?: T;
+  updatedAt?: T;
+  createdAt?: T;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -556,7 +798,7 @@ export interface CollectionsWidget {
 export interface CollectionQueryWidget {
   data?: {
     title?: string | null;
-    relatedCollection: 'users' | 'media';
+    relatedCollection: 'users' | 'media' | 'courses' | 'webinars' | 'enrollments' | 'attendance';
     where?:
       | {
           [k: string]: unknown;
@@ -578,7 +820,7 @@ export interface CollectionQueryWidget {
  */
 export interface ActivityWidget {
   data?: {
-    excludedCollections?: ('users' | 'media')[] | null;
+    excludedCollections?: ('users' | 'media' | 'courses' | 'webinars' | 'enrollments' | 'attendance')[] | null;
   };
   width: 'small' | 'medium' | 'large' | 'x-large' | 'full';
 }
