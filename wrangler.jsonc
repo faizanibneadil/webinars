@@ -18,6 +18,24 @@
   // Production is served on the custom domain. devslix.com must be a zone in the
   // same Cloudflare account; Cloudflare creates the DNS record automatically.
   "routes": [{ "pattern": "webinars.devslix.com", "custom_domain": true }],
+  "observability": {
+    "enabled": false,
+    "head_sampling_rate": 1,
+    "logs": {
+      "enabled": true,
+      "head_sampling_rate": 1,
+      "invocation_logs": true,
+      "persist": true,
+    },
+    "traces": {
+      "enabled": true,
+      "head_sampling_rate": 1,
+      "persist": true,
+    },
+    "issues": {
+      "enabled": true,
+    },
+  },
   "workers_dev": true,
   // Needed so every branch gets its own Preview URL:
   // <branch>-webinars.<your-subdomain>.workers.dev
@@ -46,6 +64,24 @@
   // see https://developers.cloudflare.com/workers/previews/configuration/
   // ─────────────────────────────────────────────────────────────
   "previews": {
+    "observability": {
+      "enabled": false,
+      "head_sampling_rate": 1,
+      "logs": {
+        "enabled": true,
+        "head_sampling_rate": 1,
+        "invocation_logs": true,
+        "persist": true,
+      },
+      "traces": {
+        "enabled": true,
+        "head_sampling_rate": 1,
+        "persist": true,
+      },
+      "issues": {
+        "enabled": true,
+      },
+    },
     "d1_databases": [
       {
         "binding": "D1",
