@@ -118,3 +118,19 @@ The Workers Free plan has a [CPU time limit of 10 ms per HTTP request](https://d
 
 If you have any issues or questions, reach out to us on [Discord](https://discord.com/invite/payload) or start a [GitHub discussion](https://github.com/payloadcms/payload/discussions).
 # webinars
+
+## CI/CD (GitHub Actions → Cloudflare)
+
+| Branch | Workflow | URL | D1 | R2 |
+| --- | --- | --- | --- | --- |
+| `main` | `deploy-production.yml` | https://webinars.devslix.com | `webinars` | `webinars` |
+| any other branch | `deploy-preview.yml` | `https://<branch>-webinars.<subdomain>.workers.dev` | `webinars-preview` (shared) | `webinars-preview` (shared) |
+
+Both workflows run Payload migrations first, then build with OpenNext and deploy.
+Deleting a branch removes its Preview (`delete-preview.yml`).
+
+Required GitHub repository secrets: `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`,
+`PAYLOAD_SECRET_PRODUCTION`, `PAYLOAD_SECRET_PREVIEW`.
+
+Because all Previews share one database, a migration added on one branch is applied to
+the shared preview database and every other Preview sees it too.
