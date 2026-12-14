@@ -50,6 +50,10 @@ export default buildConfig({
       baseDir: path.resolve(dirname),
     },
   },
+  auth: {
+    // Cloudflare Workers can't run PBKDF2 with 600,000 iterations (Payload's default)
+    passwordHashIterations: 100000,
+  },
   collections: [Users, Media],
   editor: lexicalEditor(),
   secret: process.env.PAYLOAD_SECRET || '',
