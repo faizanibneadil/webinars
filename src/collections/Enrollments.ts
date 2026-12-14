@@ -23,7 +23,7 @@ import { fail } from './shared'
 // Students create it (always pending); the course/webinar staff approve or reject it.
 
 const staffWhere = async (req: Parameters<Access>[0]['req']): Promise<Where[]> => {
-  const scope = await getAccessScope(req, Number(req.user!.id))
+  const scope = await getAccessScope(req, req.user!)
   const webinarIds = await getStaffWebinarIds(req, scope)
   const parts: Where[] = []
   if (scope.staffCourseIds.length) parts.push({ course: { in: scope.staffCourseIds } })
@@ -76,7 +76,7 @@ const enforceEnrollment: CollectionBeforeChangeHook = async ({
       // A student asking for themselves: only pending, only for enrollment-mode targets they can see
       data.student = req.user.id
       data.status = 'pending'
-      const scope = await getAccessScope(req, Number(req.user.id))
+      const scope = await getAccessScope(req, req.user)
       const open = course
         ? await req.payload.count({
             collection: 'courses',

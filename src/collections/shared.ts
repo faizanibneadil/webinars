@@ -1,7 +1,7 @@
 import type { Field, PayloadRequest } from 'payload'
 import { ValidationError } from 'payload'
 
-import { relId } from '../access/webinars'
+import { isStaffOfDoc, relId } from '../access/webinars'
 
 export const accessModeField = (withCourse: boolean, defaultValue?: string): Field => ({
   name: 'accessMode',
@@ -23,7 +23,8 @@ export const accessModeField = (withCourse: boolean, defaultValue?: string): Fie
   },
 })
 
-export const selectedStudentsField: Field = {
+/** Hand-picked students. Only staff (and admins) can read who was picked. */
+export const selectedStudentsField = (kind: 'course' | 'webinar'): Field => ({
   name: 'selectedStudents',
   label: 'Selected students',
   type: 'relationship',
@@ -33,7 +34,8 @@ export const selectedStudentsField: Field = {
     condition: (data) => data?.accessMode === 'selected',
     description: 'Only used when "Who can join" is "Only selected students".',
   },
-}
+  access: { read: isStaffOfDoc(kind) },
+})
 
 export const toIds = (value: unknown): number[] =>
   Array.isArray(value) ? (value.map(relId).filter((v) => v !== null) as number[]) : []

@@ -1,6 +1,7 @@
 import type {
   Access,
   CollectionBeforeChangeHook,
+  CollectionBeforeDeleteHook,
   CollectionBeforeValidateHook,
   CollectionConfig,
 } from 'payload'
@@ -9,6 +10,7 @@ import { checkCanTeach, checkIsAdmin, isAdminOrApprovedTeacher } from '../access
 import {
   canManageCourse,
   getAccessScope,
+  isStaffOfDoc,
   relId,
   webinarStaffWhere,
   webinarVisibleWhere,
@@ -21,7 +23,7 @@ import { accessModeField, assertTeachers, fail, selectedStudentsField, toIds } f
 const read: Access = async ({ req }) => {
   if (!req.user) return false
   if (checkIsAdmin(req.user)) return true
-  return webinarVisibleWhere(await getAccessScope(req, Number(req.user.id)))
+  return webinarVisibleWhere(await getAccessScope(req, req.user))
 }
 
 /** Host, co-hosts and course staff can edit. */
@@ -29,7 +31,7 @@ const update: Access = async ({ req }) => {
   if (!req.user) return false
   if (checkIsAdmin(req.user)) return true
   if (!checkCanTeach(req.user)) return false
-  return webinarStaffWhere(await getAccessScope(req, Number(req.user.id)))
+  return webinarStaffWhere(await getAccessScope(req, req.user)) ?? false
 }
 
 /** Only the host (or an admin) can delete. */
@@ -85,6 +87,30 @@ const enforceWebinar: CollectionBeforeChangeHook = async ({
     fail(req, 'webinars', 'accessMode', '"Same as the course" needs a course.')
   }
   return data
+}
+
+/**
+ * Before a webinar is deleted: its enrollments and attendance go with it, and its
+ * recordings are kept but unlinked (still private: only the owner and admins see them).
+ */
+const cleanUpBeforeDelete: CollectionBeforeDeleteHook = async ({ id, req }) => {
+  const { payload } = req
+  for (const collection of ['enrollments', 'attendance'] as const) {
+    await payload.delete({
+      collection,
+      where: { webinar: { equals: id } },
+      overrideAccess: true,
+      req,
+    })
+  }
+  // No user on purpose: this is a system change, not the deleting user's media edit
+  await payload.update({
+    collection: 'media',
+    where: { webinar: { equals: id } },
+    data: { webinar: null, isPublic: false, showToStudents: false },
+    overrideAccess: true,
+    depth: 0,
+  })
 }
 
 export const Webinars: CollectionConfig = {
@@ -164,14 +190,15 @@ export const Webinars: CollectionConfig = {
       admin: { position: 'sidebar', description: 'Optional: make this a class of a course.' },
     },
     accessModeField(true),
-    selectedStudentsField,
+    selectedStudentsField('webinar'),
     {
       name: 'meetingId',
       label: 'RealtimeKit meeting ID',
       type: 'text',
       index: true,
       // Filled by server code (overrideAccess) when the meeting is created
-      access: { create: () => false, update: () => false },
+      // Only staff can read it; students join through the server's token API, never by this id
+      access: { create: () => false, update: () => false, read: isStaffOfDoc('webinar') },
       admin: { position: 'sidebar', readOnly: true },
     },
     {
@@ -188,6 +215,7 @@ export const Webinars: CollectionConfig = {
   hooks: {
     beforeValidate: [defaults],
     beforeChange: [enforceWebinar],
+    beforeDelete: [cleanUpBeforeDelete],
   },
   versions: false,
 }

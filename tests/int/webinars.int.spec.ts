@@ -4,6 +4,7 @@ import config from '@/payload.config'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
 import { canAccessWebinar, canManageWebinar } from '@/access/webinars'
+import { enforceD1Limits } from '../helpers/d1Limits'
 
 let payload: Payload
 const prefix = `web_${Date.now()}_`
@@ -55,6 +56,7 @@ describe('courses, webinars, enrollments, attendance', () => {
 
   beforeAll(async () => {
     payload = await getPayload({ config: await config })
+    enforceD1Limits(payload)
     admin = await makeUser('admin', 'admin')
     teacher = await makeUser('teacher', 'teacher')
     teacher2 = await makeUser('teacher2', 'teacher')

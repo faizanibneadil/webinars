@@ -9,7 +9,7 @@ import { getAccessScope, getStaffWebinarIds } from '../access/webinars'
 const read: Access = async ({ req }) => {
   if (!req.user) return false
   if (checkIsAdmin(req.user)) return true
-  const scope = await getAccessScope(req, Number(req.user.id))
+  const scope = await getAccessScope(req, req.user)
   const webinarIds = await getStaffWebinarIds(req, scope)
   return {
     or: [

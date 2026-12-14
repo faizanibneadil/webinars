@@ -1,6 +1,6 @@
-import type { PayloadRequest, Where } from 'payload'
+import type { FieldAccess, PayloadRequest, Where } from 'payload'
 
-import { checkIsAdmin } from './index'
+import { checkCanTeach, checkIsAdmin } from './index'
 
 // Access rules for courses, webinars, enrollments, attendance and recordings.
 //
@@ -16,11 +16,18 @@ import { checkIsAdmin } from './index'
 //   course     -> everyone with access to the webinar's course
 // A student gets access to a course when its mode is all, selected (and picked),
 // or enrollment (and approved).
+//
+// Staff rights (host, co-host, course teacher) only count while the user is still an
+// admin or an approved teacher. A teacher who is rejected or turned back into a student
+// keeps only student access. The role is read fresh from the database, never from a
+// possibly stale user object.
 
 type Id = number
 
 export type AccessScope = {
   userId: Id
+  /** Admin or approved teacher right now (staff rights only count when true) */
+  canTeach: boolean
   /** Courses this user teaches or co-hosts */
   staffCourseIds: Id[]
   /** Courses this user may attend (includes staff courses) */
@@ -41,13 +48,31 @@ const or = (...parts: (Where | null)[]): Where | false => {
   return list.length === 1 ? list[0] : { or: list }
 }
 
+type MaybeUser = { id: number | string } | null | undefined
+
 /** Loads the ids a user's access depends on. Cached on the request. */
-export const getAccessScope = async (req: PayloadRequest, userId: Id): Promise<AccessScope> => {
+export const getAccessScope = async (
+  req: PayloadRequest,
+  user: { id: number | string },
+): Promise<AccessScope> => {
+  const userId = Number(user.id)
   const cacheKey = `__accessScope_${userId}`
   const cached = req.context?.[cacheKey] as AccessScope | undefined
   if (cached) return cached
 
   const { payload } = req
+  const current = await payload
+    .findByID({
+      collection: 'users',
+      id: userId,
+      depth: 0,
+      overrideAccess: true,
+      select: { role: true, teacherStatus: true },
+      req,
+    })
+    .catch((): null => null)
+  const canTeach = checkCanTeach(current)
+
   const enrollments = await payload.find({
     collection: 'enrollments',
     where: { and: [{ student: { equals: userId } }, { status: { equals: 'approved' } }] },
@@ -66,17 +91,22 @@ export const getAccessScope = async (req: PayloadRequest, userId: Id): Promise<A
     if (webinar) enrolledWebinarIds.push(webinar)
   }
 
-  const staffCourses = await payload.find({
-    collection: 'courses',
-    where: { or: [{ teacher: { equals: userId } }, { coHosts: { in: [userId] } }] },
-    depth: 0,
-    limit: 0,
-    pagination: false,
-    overrideAccess: true,
-    select: {},
-    req,
-  })
-  const staffCourseIds = ids(staffCourses.docs)
+  const staffCourseIds = canTeach
+    ? ids(
+        (
+          await payload.find({
+            collection: 'courses',
+            where: { or: [{ teacher: { equals: userId } }, { coHosts: { in: [userId] } }] },
+            depth: 0,
+            limit: 0,
+            pagination: false,
+            overrideAccess: true,
+            select: {},
+            req,
+          })
+        ).docs,
+      )
+    : []
 
   const accessible = await payload.find({
     collection: 'courses',
@@ -96,7 +126,13 @@ export const getAccessScope = async (req: PayloadRequest, userId: Id): Promise<A
   })
   const accessibleCourseIds = [...new Set([...staffCourseIds, ...ids(accessible.docs)])]
 
-  const scope: AccessScope = { userId, staffCourseIds, accessibleCourseIds, enrolledWebinarIds }
+  const scope: AccessScope = {
+    userId,
+    canTeach,
+    staffCourseIds,
+    accessibleCourseIds,
+    enrolledWebinarIds,
+  }
   if (req.context) req.context[cacheKey] = scope
   return scope
 }
@@ -120,26 +156,29 @@ export const relId = (value: unknown): Id | null => {
 
 /* ---------------- Where builders ---------------- */
 
-/** Courses the user teaches or co-hosts */
-export const courseStaffWhere = (userId: Id): Where => ({
-  or: [{ teacher: { equals: userId } }, { coHosts: { in: [userId] } }],
-})
+/** Courses the user teaches or co-hosts (null when the user cannot teach right now) */
+export const courseStaffWhere = (scope: AccessScope): Where | null =>
+  scope.canTeach
+    ? { or: [{ teacher: { equals: scope.userId } }, { coHosts: { in: [scope.userId] } }] }
+    : null
 
 /** Courses a user may see (to attend, or to ask to enroll) */
 export const courseVisibleWhere = (scope: AccessScope): Where =>
   or(
-    courseStaffWhere(scope.userId),
+    courseStaffWhere(scope),
     { accessMode: { in: ['all', 'enrollment'] } },
     { and: [{ accessMode: { equals: 'selected' } }, { selectedStudents: { in: [scope.userId] } }] },
   ) as Where
 
-/** Webinars the user hosts, co-hosts, or that belong to a course they run */
-export const webinarStaffWhere = (scope: AccessScope): Where =>
-  or(
-    { host: { equals: scope.userId } },
-    { coHosts: { in: [scope.userId] } },
-    inIds('course', scope.staffCourseIds),
-  ) as Where
+/** Webinars the user hosts, co-hosts, or that belong to a course they run (null: none) */
+export const webinarStaffWhere = (scope: AccessScope): Where | null =>
+  scope.canTeach
+    ? (or(
+        { host: { equals: scope.userId } },
+        { coHosts: { in: [scope.userId] } },
+        inIds('course', scope.staffCourseIds),
+      ) as Where)
+    : null
 
 const notDraft: Where = { status: { not_equals: 'draft' } }
 
@@ -162,7 +201,7 @@ export const webinarAccessWhere = (scope: AccessScope): Where => {
         }
       : null,
   ) as Where
-  return { or: [webinarStaffWhere(scope), { and: [notDraft, studentRules] }] }
+  return or(webinarStaffWhere(scope), { and: [notDraft, studentRules] }) as Where
 }
 
 /** Webinars the user may see in lists: the ones they can join, plus ones open for enrollment */
@@ -172,7 +211,8 @@ export const webinarVisibleWhere = (scope: AccessScope): Where => ({
 
 /* ---------------- id lists (for rules on other collections) ---------------- */
 
-const findWebinarIds = async (req: PayloadRequest, where: Where): Promise<Id[]> => {
+const findWebinarIds = async (req: PayloadRequest, where: Where | null): Promise<Id[]> => {
+  if (!where) return []
   const res = await req.payload.find({
     collection: 'webinars',
     where,
@@ -194,13 +234,12 @@ export const getAccessibleWebinarIds = (req: PayloadRequest, scope: AccessScope)
 
 /* ---------------- yes/no checks for API routes (Task 3+) ---------------- */
 
-type MaybeUser = { id: number | string } | null | undefined
-
 const matchesWebinar = async (
   req: PayloadRequest,
   webinarId: number | string,
-  where: Where,
+  where: Where | null,
 ): Promise<boolean> => {
+  if (!where) return false
   const { totalDocs } = await req.payload.count({
     collection: 'webinars',
     where: { and: [{ id: { equals: Number(webinarId) } }, where] },
@@ -222,7 +261,7 @@ export const canAccessWebinar = async (
 ): Promise<boolean> => {
   if (!user) return false
   if (checkIsAdmin(user)) return true
-  const scope = await getAccessScope(req, Number(user.id))
+  const scope = await getAccessScope(req, user)
   return matchesWebinar(req, webinarId, webinarAccessWhere(scope))
 }
 
@@ -237,7 +276,7 @@ export const canManageWebinar = async (
 ): Promise<boolean> => {
   if (!user) return false
   if (checkIsAdmin(user)) return true
-  const scope = await getAccessScope(req, Number(user.id))
+  const scope = await getAccessScope(req, user)
   return matchesWebinar(req, webinarId, webinarStaffWhere(scope))
 }
 
@@ -249,6 +288,31 @@ export const canManageCourse = async (
 ): Promise<boolean> => {
   if (!user) return false
   if (checkIsAdmin(user)) return true
-  const scope = await getAccessScope(req, Number(user.id))
+  const scope = await getAccessScope(req, user)
   return scope.staffCourseIds.includes(Number(courseId))
 }
+
+/* ---------------- field access: staff-only fields ---------------- */
+
+/**
+ * Read access for fields only staff should see (selected students, meeting id).
+ * Works from the doc itself plus the cached scope, so it adds no query per doc.
+ */
+export const isStaffOfDoc =
+  (kind: 'course' | 'webinar'): FieldAccess =>
+  async ({ req, doc }) => {
+    const user = req.user
+    if (!user) return false
+    if (checkIsAdmin(user)) return true
+    if (!doc) return checkCanTeach(user)
+    const scope = await getAccessScope(req, user)
+    if (!scope.canTeach) return false
+    const me = scope.userId
+    const coHosts = Array.isArray(doc.coHosts) ? doc.coHosts.map(relId) : []
+    if (coHosts.includes(me)) return true
+    if (kind === 'course') {
+      return relId(doc.teacher) === me || scope.staffCourseIds.includes(Number(doc.id))
+    }
+    const course = relId(doc.course)
+    return relId(doc.host) === me || (course !== null && scope.staffCourseIds.includes(course))
+  }

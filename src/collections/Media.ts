@@ -19,7 +19,7 @@ import { fail } from './shared'
 const read: Access = async ({ req }) => {
   if (!req.user) return { isPublic: { equals: true } }
   if (checkIsAdmin(req.user)) return true
-  const scope = await getAccessScope(req, Number(req.user.id))
+  const scope = await getAccessScope(req, req.user)
   const [staffIds, accessIds] = await Promise.all([
     getStaffWebinarIds(req, scope),
     getAccessibleWebinarIds(req, scope),
@@ -36,7 +36,7 @@ const read: Access = async ({ req }) => {
 const update: Access = async ({ req }) => {
   if (!req.user) return false
   if (checkIsAdmin(req.user)) return true
-  const scope = await getAccessScope(req, Number(req.user.id))
+  const scope = await getAccessScope(req, req.user)
   const staffIds = await getStaffWebinarIds(req, scope)
   return {
     or: [
@@ -46,10 +46,22 @@ const update: Access = async ({ req }) => {
   }
 }
 
-const enforceMedia: CollectionBeforeChangeHook = async ({ data, originalDoc, req }) => {
+const enforceMedia: CollectionBeforeChangeHook = async ({ data, operation, originalDoc, req }) => {
+  const isAdmin = checkIsAdmin(req.user)
+  if (operation === 'update' && originalDoc && req.user && !isAdmin) {
+    const isOwner = relId(originalDoc.owner) === Number(req.user.id)
+    if (!isOwner) {
+      // Webinar staff who don't own the file may only change "Show to students" (and alt text)
+      data.webinar = relId(originalDoc.webinar)
+      data.isPublic = Boolean(originalDoc.isPublic)
+    }
+    // Once a file was a class recording, only an admin can make it public
+    if (relId(originalDoc.webinar)) data.isPublic = false
+  }
+
   const webinar = relId(data.webinar !== undefined ? data.webinar : originalDoc?.webinar)
   const changed = data.webinar !== undefined && webinar !== relId(originalDoc?.webinar)
-  if (webinar && changed && req.user && !checkIsAdmin(req.user)) {
+  if (webinar && changed && req.user && !isAdmin) {
     if (!(await canManageWebinar(req, webinar))) {
       fail(req, 'media', 'webinar', 'You can only link files to a webinar you run.')
     }

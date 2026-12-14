@@ -1,20 +1,27 @@
-import type { Access, CollectionBeforeChangeHook, CollectionConfig } from 'payload'
+import type {
+  Access,
+  CollectionBeforeChangeHook,
+  CollectionBeforeDeleteHook,
+  CollectionConfig,
+} from 'payload'
+import { APIError } from 'payload'
 
 import { checkCanTeach, checkIsAdmin, isAdminOrApprovedTeacher } from '../access'
 import { courseStaffWhere, courseVisibleWhere, getAccessScope, relId } from '../access/webinars'
-import { accessModeField, assertTeachers, selectedStudentsField, toIds } from './shared'
+import { accessModeField, assertTeachers, fail, selectedStudentsField, toIds } from './shared'
 
 const read: Access = async ({ req }) => {
   if (!req.user) return false
   if (checkIsAdmin(req.user)) return true
-  return courseVisibleWhere(await getAccessScope(req, Number(req.user.id)))
+  return courseVisibleWhere(await getAccessScope(req, req.user))
 }
 
-const update: Access = ({ req: { user } }) => {
+const update: Access = async ({ req }) => {
+  const { user } = req
   if (!user) return false
   if (checkIsAdmin(user)) return true
   if (!checkCanTeach(user)) return false
-  return courseStaffWhere(Number(user.id))
+  return courseStaffWhere(await getAccessScope(req, user)) ?? false
 }
 
 const remove: Access = ({ req: { user } }) => {
@@ -40,6 +47,34 @@ const enforceCourse: CollectionBeforeChangeHook = async ({ data, originalDoc, op
     await assertTeachers(req, 'courses', 'coHosts', coHosts)
   }
   return data
+}
+
+/**
+ * A course with classes can't be deleted: the classes would lose their access rules.
+ * Otherwise its enrollments are removed with it.
+ */
+const blockDeleteWithClasses: CollectionBeforeDeleteHook = async ({ id, req }) => {
+  const { totalDocs } = await req.payload.count({
+    collection: 'webinars',
+    where: { course: { equals: id } },
+    overrideAccess: true,
+    req,
+  })
+  if (totalDocs) {
+    throw new APIError(
+      `This course still has ${totalDocs} class(es). Delete them or move them out of the course first.`,
+      400,
+      undefined,
+      true,
+    )
+  }
+  // Its enrollments mean nothing any more (done before the delete, while they still point here)
+  await req.payload.delete({
+    collection: 'enrollments',
+    where: { course: { equals: id } },
+    overrideAccess: true,
+    req,
+  })
 }
 
 export const Courses: CollectionConfig = {
@@ -77,10 +112,11 @@ export const Courses: CollectionConfig = {
       },
     },
     accessModeField(false, 'all'),
-    selectedStudentsField,
+    selectedStudentsField('course'),
   ],
   hooks: {
     beforeChange: [enforceCourse],
+    beforeDelete: [blockDeleteWithClasses],
   },
   versions: false,
 }

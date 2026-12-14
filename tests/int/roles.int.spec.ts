@@ -1,5 +1,6 @@
 import { getPayload, Payload } from 'payload'
 import config from '@/payload.config'
+import { enforceD1Limits } from '../helpers/d1Limits'
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
@@ -23,6 +24,7 @@ describe('user roles + teacher approval', () => {
 
   beforeAll(async () => {
     payload = await getPayload({ config: await config })
+    enforceD1Limits(payload)
     admin = await payload.create({
       collection: 'users',
       data: {
@@ -260,7 +262,12 @@ describe('user roles + teacher approval', () => {
     it('an admin can be demoted when another admin exists', async () => {
       const second = await payload.create({
         collection: 'users',
-        data: { username: prefix + 'admin2', password: 'secret123', role: 'admin', teacherStatus: 'none' },
+        data: {
+          username: prefix + 'admin2',
+          password: 'secret123',
+          role: 'admin',
+          teacherStatus: 'none',
+        },
         user: admin,
         overrideAccess: false,
       })

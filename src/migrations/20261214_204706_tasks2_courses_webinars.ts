@@ -160,14 +160,10 @@ export async function up({ db, payload, req }: MigrateUpArgs): Promise<void> {
 }
 
 export async function down({ db, payload, req }: MigrateDownArgs): Promise<void> {
-  await db.run(sql`DROP TABLE \`courses\`;`)
-  await db.run(sql`DROP TABLE \`courses_rels\`;`)
-  await db.run(sql`DROP TABLE \`webinars\`;`)
-  await db.run(sql`DROP TABLE \`webinars_rels\`;`)
-  await db.run(sql`DROP TABLE \`enrollments\`;`)
-  await db.run(sql`DROP TABLE \`enrollments_rels\`;`)
-  await db.run(sql`DROP TABLE \`attendance\`;`)
-  await db.run(sql`DROP TABLE \`attendance_rels\`;`)
+  // Order matters: D1 keeps foreign keys on, so first rebuild the tables that point at the
+  // new tables (media, _media_v, payload_locked_documents_rels), then drop the new tables,
+  // children before parents.
+  await db.run(sql`PRAGMA defer_foreign_keys=ON;`)
   await db.run(sql`PRAGMA foreign_keys=OFF;`)
   await db.run(sql`CREATE TABLE \`__new_media\` (
   	\`id\` integer PRIMARY KEY NOT NULL,
@@ -202,7 +198,6 @@ export async function down({ db, payload, req }: MigrateDownArgs): Promise<void>
   await db.run(sql`INSERT INTO \`__new_media\`("id", "alt", "owner_id", "show_to_students", "prefix", "_objectkey", "updated_at", "created_at", "url", "thumbnail_u_r_l", "filename", "mime_type", "filesize", "width", "height", "_stored", "_transforms", "original_filename", "original_url", "original_mime_type", "original_filesize", "original_width", "original_height", "original_prefix", "original__objectkey", "original__stored") SELECT "id", "alt", "owner_id", "show_to_students", "prefix", "_objectkey", "updated_at", "created_at", "url", "thumbnail_u_r_l", "filename", "mime_type", "filesize", "width", "height", "_stored", "_transforms", "original_filename", "original_url", "original_mime_type", "original_filesize", "original_width", "original_height", "original_prefix", "original__objectkey", "original__stored" FROM \`media\`;`)
   await db.run(sql`DROP TABLE \`media\`;`)
   await db.run(sql`ALTER TABLE \`__new_media\` RENAME TO \`media\`;`)
-  await db.run(sql`PRAGMA foreign_keys=ON;`)
   await db.run(sql`CREATE INDEX \`media_owner_idx\` ON \`media\` (\`owner_id\`);`)
   await db.run(sql`CREATE INDEX \`media_updated_at_idx\` ON \`media\` (\`updated_at\`);`)
   await db.run(sql`CREATE INDEX \`media_created_at_idx\` ON \`media\` (\`created_at\`);`)
@@ -273,4 +268,13 @@ export async function down({ db, payload, req }: MigrateDownArgs): Promise<void>
   await db.run(sql`CREATE INDEX \`payload_locked_documents_rels_path_idx\` ON \`payload_locked_documents_rels\` (\`path\`);`)
   await db.run(sql`CREATE INDEX \`payload_locked_documents_rels_users_id_idx\` ON \`payload_locked_documents_rels\` (\`users_id\`);`)
   await db.run(sql`CREATE INDEX \`payload_locked_documents_rels_media_id_idx\` ON \`payload_locked_documents_rels\` (\`media_id\`);`)
+  await db.run(sql`DROP TABLE \`attendance_rels\`;`)
+  await db.run(sql`DROP TABLE \`attendance\`;`)
+  await db.run(sql`DROP TABLE \`enrollments_rels\`;`)
+  await db.run(sql`DROP TABLE \`enrollments\`;`)
+  await db.run(sql`DROP TABLE \`webinars_rels\`;`)
+  await db.run(sql`DROP TABLE \`webinars\`;`)
+  await db.run(sql`DROP TABLE \`courses_rels\`;`)
+  await db.run(sql`DROP TABLE \`courses\`;`)
+  await db.run(sql`PRAGMA foreign_keys=ON;`)
 }
