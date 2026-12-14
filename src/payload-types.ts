@@ -216,6 +216,12 @@ export interface UserAuthOperations {
  */
 export interface User {
   id: number;
+  name?: string | null;
+  role: 'admin' | 'teacher' | 'student';
+  /**
+   * Approve to make this user a teacher. Reject to keep them a student.
+   */
+  teacherStatus: 'none' | 'pending' | 'approved' | 'rejected';
   createdBy?: {
     relationTo: 'users';
     value: number | User;
@@ -259,6 +265,14 @@ export interface User {
 export interface Media {
   id: number;
   alt: string;
+  /**
+   * Who uploaded this file. Set automatically.
+   */
+  owner?: (number | null) | User;
+  /**
+   * Allow students of the linked webinar to watch/download this recording.
+   */
+  showToStudents?: boolean | null;
   prefix?: string | null;
   _objectKey?: string | null;
   createdBy?: {
@@ -393,6 +407,9 @@ export interface PayloadLlmInstruction {
  * via the `definition` "users_select".
  */
 export interface UsersSelect<T extends boolean = true> {
+  name?: T;
+  role?: T;
+  teacherStatus?: T;
   createdBy?: T;
   updatedBy?: T;
   updatedAt?: T;
@@ -425,6 +442,8 @@ export interface UsersSelect<T extends boolean = true> {
  */
 export interface MediaSelect<T extends boolean = true> {
   alt?: T;
+  owner?: T;
+  showToStudents?: T;
   prefix?: T;
   _objectKey?: T;
   createdBy?: T;

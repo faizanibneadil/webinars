@@ -26,8 +26,10 @@ export async function seedTestUser(): Promise<void> {
   // Create fresh test user
   await payload.create({
     collection: 'users',
-    data: testUser,
+    data: { ...testUser, role: 'admin', teacherStatus: 'none' },
     overrideAccess: true,
+    // Lets the users hook accept the admin role without a logged-in admin
+    context: { allowRoleChange: true },
   })
 }
 
