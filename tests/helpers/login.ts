@@ -26,6 +26,7 @@ export async function login({
 
   await page.waitForURL(`${serverURL}/admin`)
 
-  const dashboardArtifact = page.locator('span[title="Dashboard"]')
+  // Payload v4 dashboard greets the user
+  const dashboardArtifact = page.getByRole('heading', { level: 1, name: /^Welcome/ })
   await expect(dashboardArtifact).toBeVisible()
 }

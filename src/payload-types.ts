@@ -219,7 +219,7 @@ export interface User {
   name?: string | null;
   role: 'admin' | 'teacher' | 'student';
   /**
-   * Approve to make this user a teacher. Reject to keep them a student.
+   * Approve to make this user a teacher. Reject to keep them a student. A rejected user can only ask again after you set this back to "Not requested".
    */
   teacherStatus: 'none' | 'pending' | 'approved' | 'rejected';
   createdBy?: {
