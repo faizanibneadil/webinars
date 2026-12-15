@@ -3,6 +3,7 @@ import type { PayloadRequest } from 'payload'
 import type { Webinar } from '../payload-types'
 import {
   createMeeting,
+  diagnoseCredentials,
   createPreset,
   createWebhook,
   isRealtimeConfigured,
@@ -149,7 +150,11 @@ export const ensureAppSetup = async (req: PayloadRequest) => {
 
 const SETUP_REPORT_KEY = 'realtimekit:setup-report'
 
-export type StoredSetupReport = SetupReport & { checkedAt: string; error?: string }
+export type StoredSetupReport = SetupReport & {
+  checkedAt: string
+  error?: string
+  diagnosis?: unknown
+}
 
 /**
  * Runs the setup as a health check (presets, webhook, API token) and keeps the latest result
@@ -166,6 +171,7 @@ export const checkAndStoreSetup = async (req: PayloadRequest): Promise<StoredSet
       webhook: { url: null, status: 'failed' },
       checkedAt: new Date().toISOString(),
       error: String(err).slice(0, 500),
+      diagnosis: await diagnoseCredentials().catch((e: unknown) => String(e)),
     }
   }
   // Delete + create keeps createdAt fresh (old dedup rows are removed by createdAt)
@@ -206,7 +212,8 @@ export const setupProblem = (r: StoredSetupReport | null): string | null => {
   if (!r || !r.configured) return null
   if (r.error) return r.error
   const bad = r.presets.filter((p) => p.status === 'failed')
-  if (bad.length) return `Presets could not be created: ${bad.map((p) => `${p.name} (${p.error})`).join('; ')}`
+  if (bad.length)
+    return `Presets could not be created: ${bad.map((p) => `${p.name} (${p.error})`).join('; ')}`
   if (r.webhook.status === 'failed') return `Webhook could not be registered: ${r.webhook.error}`
   return null
 }

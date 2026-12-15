@@ -10,9 +10,14 @@
 export type RealtimeSettings = { accountId: string; appId: string; apiToken: string }
 
 export const getRealtimeSettings = (): RealtimeSettings | null => {
-  const accountId = process.env.REALTIMEKIT_ACCOUNT_ID || process.env.CLOUDFLARE_ACCOUNT_ID || ''
-  const appId = process.env.REALTIMEKIT_APP_ID || ''
-  const apiToken = process.env.REALTIMEKIT_API_TOKEN || ''
+  // Trim: secrets pasted into GitHub often carry a newline or a "Bearer " prefix
+  const accountId = (
+    process.env.REALTIMEKIT_ACCOUNT_ID ||
+    process.env.CLOUDFLARE_ACCOUNT_ID ||
+    ''
+  ).trim()
+  const appId = (process.env.REALTIMEKIT_APP_ID || '').trim()
+  const apiToken = (process.env.REALTIMEKIT_API_TOKEN || '').trim().replace(/^Bearer\s+/i, '')
   if (!accountId || !appId || !apiToken) return null
   return { accountId, appId, apiToken }
 }
@@ -68,8 +73,12 @@ export const rtk = async <T = any>(
   }
   if (!res.ok || json.success === false) {
     const err = json.error
+    const cfErrors = (json as { errors?: { code?: number; message?: string }[] }).errors
     const msg =
-      (typeof err === 'string' ? err : err?.message) || text.slice(0, 300) || res.statusText
+      (typeof err === 'string' ? err : err?.message) ||
+      cfErrors?.map((e) => `${e.message} (code ${e.code})`).join('; ') ||
+      text.slice(0, 300) ||
+      res.statusText
     throw new RealtimeError(
       `RealtimeKit ${init.method ?? 'GET'} ${path} failed (${res.status}): ${msg}`,
       res.status,
@@ -260,3 +269,30 @@ export const listWebhooks = async (): Promise<RtkWebhook[]> => {
 
 export const createWebhook = (url: string, events: string[]) =>
   rtk<RtkWebhook>('/webhooks', { body: { name: 'webinars app', url, events, enabled: true } })
+
+/**
+ * Explains an authentication failure without revealing secrets: is the token itself valid
+ * (as a user token or an account token), and do the ids look right?
+ */
+export const diagnoseCredentials = async () => {
+  const s = getRealtimeSettings()
+  if (!s) return { configured: false }
+  const check = async (url: string) => {
+    try {
+      const res = await fetch(url, { headers: { Authorization: `Bearer ${s.apiToken}` } })
+      const j = (await res.json().catch(() => ({}))) as { result?: { status?: string } }
+      return { http: res.status, status: j.result?.status ?? null }
+    } catch (err) {
+      return { http: 0, status: String(err).slice(0, 100) }
+    }
+  }
+  const base = 'https://api.cloudflare.com/client/v4'
+  return {
+    configured: true,
+    userToken: await check(`${base}/user/tokens/verify`),
+    accountToken: await check(`${base}/accounts/${s.accountId}/tokens/verify`),
+    accountIdLooksRight: /^[0-9a-f]{32}$/.test(s.accountId),
+    appIdLooksLikeUuid: /^[0-9a-f-]{36}$/i.test(s.appId),
+    tokenLength: s.apiToken.length,
+  }
+}
