@@ -20,7 +20,8 @@ export const requireTeacher = async (path: string): Promise<TeacherGate> => {
   if (checkCanTeach(user)) return { ok: true, user }
   if (user.teacherStatus === 'pending') return { ok: false, user, reason: 'pending' }
   // Role "teacher" is only set on approval, so a non-approved teacher had access taken away
-  if (user.role === 'teacher') return { ok: false, user, reason: 'revoked' }
+  if (user.role === 'teacher' || user.teacherStatus === 'removed')
+    return { ok: false, user, reason: 'revoked' }
   if (user.teacherStatus === 'rejected') return { ok: false, user, reason: 'rejected' }
   redirect(homePathFor(user))
 }

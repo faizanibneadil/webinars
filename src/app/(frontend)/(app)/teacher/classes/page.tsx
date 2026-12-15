@@ -6,7 +6,8 @@ import React from 'react'
 import { ClassRow } from '@/components/teacher/ClassRow'
 import { GateView } from '@/components/teacher/GateView'
 import { IconLive } from '@/components/ui/icons'
-import { getMyWebinars, requireTeacher } from '@/lib/teacher'
+import { checkIsAdmin } from '@/access'
+import { getMyWebinars, getPeople, personLabel, relId, requireTeacher } from '@/lib/teacher'
 
 export const metadata: Metadata = { title: 'Classes' }
 export const dynamic = 'force-dynamic'
@@ -53,13 +54,20 @@ export default async function ClassesPage({
   const tab: Tab = TABS.some((t) => t.key === show) ? (show as Tab) : 'upcoming'
   const f = filters[tab]
   const classes = await getMyWebinars(gate.user, { extra: f.where, sort: f.sort })
+  // Admins see every teacher's classes, so each row names its host
+  const isAdmin = checkIsAdmin(gate.user)
+  const hosts = isAdmin ? await getPeople(classes.map((w) => relId(w.host))) : null
 
   return (
     <>
       <div className="page-head">
         <div>
           <h1>Classes</h1>
-          <p>Every class you host, co-host or run through a course.</p>
+          <p>
+            {isAdmin
+              ? 'Every class in the school, from every teacher.'
+              : 'Every class you host, co-host or run through a course.'}
+          </p>
         </div>
         <Link className="btn btn-primary" href="/teacher/classes/new">
           New class
@@ -79,7 +87,11 @@ export default async function ClassesPage({
       {classes.length ? (
         <ul className="rows">
           {classes.map((w) => (
-            <ClassRow key={w.id} webinar={w} />
+            <ClassRow
+              key={w.id}
+              webinar={w}
+              host={hosts ? personLabel(hosts.get(relId(w.host) ?? -1)) : undefined}
+            />
           ))}
         </ul>
       ) : (

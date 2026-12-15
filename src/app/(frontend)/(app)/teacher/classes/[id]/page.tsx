@@ -11,6 +11,7 @@ import { LetBackIn } from '@/components/teacher/LetBackIn'
 import { LocalTime } from '@/components/teacher/LocalTime'
 import { RecordingsPanel } from '@/components/teacher/RecordingsPanel'
 import { StatusPill } from '@/components/teacher/StatusPill'
+import { displayStatus } from '@/lib/studentData'
 import { isRealtimeConfigured } from '@/realtime/client'
 import { listImportJobs } from '@/realtime/recordings'
 import {
@@ -146,7 +147,7 @@ export default async function ClassPage({ params }: { params: Promise<{ id: stri
       <div className="page-head">
         <div>
           <div style={{ marginBottom: '0.6rem' }}>
-            <StatusPill status={w.status} />
+            <StatusPill status={displayStatus(w)} />
           </div>
           <h1>{w.title}</h1>
           <p>

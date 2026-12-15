@@ -78,7 +78,10 @@ const enforceWebinar: CollectionBeforeChangeHook = async ({
     data.host = relId(originalDoc.host)
   }
   const host = relId(data.host ?? originalDoc?.host)
-  if (host) await assertTeachers(req, 'webinars', 'host', [host])
+  // Checked when the host is set or changed. A class whose host later lost teacher access
+  // must still be editable (cancel it, move it, or hand it to another teacher).
+  if (host && (operation === 'create' || host !== relId(originalDoc?.host)))
+    await assertTeachers(req, 'webinars', 'host', [host])
 
   if (data.coHosts !== undefined) {
     const coHosts = toIds(data.coHosts).filter((id) => id !== host)

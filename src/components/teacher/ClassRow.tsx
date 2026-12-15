@@ -2,6 +2,7 @@ import Link from 'next/link'
 import React from 'react'
 
 import { IconLive } from '@/components/ui/icons'
+import { displayStatus } from '@/lib/studentData'
 import { mediaUrl } from '@/lib/teacher'
 import type { Webinar } from '@/payload-types'
 
@@ -42,7 +43,7 @@ export function ClassRow({
           </p>
         </div>
         <div className="side">
-          <StatusPill status={webinar.status} />
+          <StatusPill status={displayStatus(webinar)} />
         </div>
       </Link>
     </li>

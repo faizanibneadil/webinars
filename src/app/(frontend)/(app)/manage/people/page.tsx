@@ -1,14 +1,16 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
+import { redirect } from 'next/navigation'
 import type { Where } from 'payload'
 import React from 'react'
 
 import { TeacherApproval } from '@/components/admin/TeacherApproval'
 import { LocalTime } from '@/components/teacher/LocalTime'
 import { IconCheck } from '@/components/ui/icons'
-import { requireAdmin } from '@/lib/admin'
+import { countActiveHostedClasses, requireAdmin } from '@/lib/admin'
 import { matchesSearch, searchWhere } from '@/lib/studentData'
 import { getPayloadClient } from '@/lib/teacher'
+import type { User } from '@/payload-types'
 
 export const metadata: Metadata = { title: 'People' }
 export const dynamic = 'force-dynamic'
@@ -40,17 +42,29 @@ export default async function PeoplePage({
   ) as Where[]
 
   const payload = await getPayloadClient()
-  const res = await payload.find({
-    collection: 'users',
-    where: parts.length ? { and: parts } : undefined,
-    sort: '-createdAt',
-    limit: PAGE_SIZE,
-    page,
-    depth: 0,
-    user,
-    overrideAccess: false,
-  })
-  const people = res.docs.filter((u) => matchesSearch(u, q, fields))
+  const where = parts.length ? { and: parts } : undefined
+  const common = { collection: 'users', where, sort: '-createdAt', depth: 0, user } as const
+  // `%` and `_` can't be searched literally in the database, so matchesSearch() filters
+  // those searches here. Filter the whole list first, then page it, so counts stay right.
+  const literal = /[%_\\]/.test(q)
+  let people: User[]
+  let total: number
+  if (literal) {
+    const all = await payload.find({
+      ...common,
+      limit: 5000,
+      pagination: false,
+      overrideAccess: false,
+    })
+    const matched = all.docs.filter((u) => matchesSearch(u, q, fields))
+    total = matched.length
+    people = matched.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE)
+  } else {
+    const res = await payload.find({ ...common, limit: PAGE_SIZE, page, overrideAccess: false })
+    total = res.totalDocs
+    people = res.docs
+  }
+  const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE))
 
   const href = (next: { role?: Tab; page?: number }) => {
     const params = new URLSearchParams()
@@ -62,14 +76,20 @@ export default async function PeoplePage({
     return s ? `/manage/people?${s}` : '/manage/people'
   }
 
+  const activeClasses = await countActiveHostedClasses(
+    people.filter((u) => u.teacherStatus === 'approved').map((u) => u.id),
+  )
+
+  // Past the last page (an old link, or a list that got shorter): go to the last page
+  if (page > totalPages) redirect(href({ page: totalPages }))
+
   return (
     <>
       <div className="page-head">
         <div>
           <h1>People</h1>
           <p>
-            Everyone with an account. {res.totalDocs === 1 ? '1 person' : `${res.totalDocs} people`}{' '}
-            match.
+            Everyone with an account. {total === 1 ? '1 person matches.' : `${total} people match.`}
           </p>
         </div>
       </div>
@@ -123,8 +143,15 @@ export default async function PeoplePage({
                   <span className="status status-pending">Wants to teach</span>
                 ) : u.teacherStatus === 'rejected' ? (
                   <span className="status status-rejected">Teacher request rejected</span>
+                ) : u.teacherStatus === 'removed' ? (
+                  <span className="status status-removed">Teacher access removed</span>
                 ) : null}
-                <TeacherApproval id={u.id} status={u.teacherStatus} role={u.role} />
+                <TeacherApproval
+                  id={u.id}
+                  status={u.teacherStatus}
+                  role={u.role}
+                  activeClasses={activeClasses.get(u.id) ?? 0}
+                />
                 {/* Payload admin has its own root layout: full page load */}
                 <a className="link small" href={`/admin/collections/users/${u.id}`}>
                   Edit
@@ -140,17 +167,17 @@ export default async function PeoplePage({
         </section>
       )}
 
-      {res.totalPages > 1 ? (
+      {totalPages > 1 ? (
         <nav className="inline-actions" aria-label="Pages" style={{ marginTop: '1.5rem' }}>
-          {res.hasPrevPage ? (
+          {page > 1 ? (
             <Link className="btn btn-ghost btn-sm" href={href({ page: page - 1 })}>
               Previous
             </Link>
           ) : null}
           <span className="small muted" style={{ alignSelf: 'center' }}>
-            Page {res.page} of {res.totalPages}
+            Page {page} of {totalPages}
           </span>
-          {res.hasNextPage ? (
+          {page < totalPages ? (
             <Link className="btn btn-ghost btn-sm" href={href({ page: page + 1 })}>
               Next
             </Link>

@@ -1,7 +1,7 @@
 'use client'
 
 import { useRouter } from 'next/navigation'
-import React, { useState } from 'react'
+import React, { useState, useSyncExternalStore } from 'react'
 
 import { ApiError, api } from '@/lib/api'
 
@@ -28,6 +28,8 @@ export type WebinarFormValues = {
 type CourseOption = { id: number; title: string }
 
 /** ISO -> value for <input type="datetime-local"> in the browser's time zone */
+const noopSubscribe = () => () => {}
+
 const toLocalInput = (iso: string | null) => {
   if (!iso) return ''
   const d = new Date(iso)
@@ -64,10 +66,21 @@ export function WebinarForm({
   const router = useRouter()
   const isEdit = Boolean(initial.id)
   const [v, setV] = useState(initial)
-  const [startLocal, setStartLocal] = useState(toLocalInput(initial.startTime))
+  // The server renders in UTC and the browser in its own time zone, so the start time
+  // (and the earliest allowed time) are only filled in once the page runs in the browser
+  const inBrowser = useSyncExternalStore(
+    noopSubscribe,
+    () => true,
+    () => false,
+  )
+  const [editedStart, setStartLocal] = useState<string | null>(null)
+  const startLocal = editedStart ?? (inBrowser ? toLocalInput(initial.startTime) : '')
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [formError, setFormError] = useState<string | null>(null)
   const [saving, setSaving] = useState<string | null>(null)
+  // Computed once in the browser (re-renders don't move it forward)
+  const [mountedAt] = useState(() => new Date().toISOString())
+  const minStart = !isEdit && inBrowser ? toLocalInput(mountedAt) : undefined
 
   const set = <K extends keyof WebinarFormValues>(key: K, value: WebinarFormValues[K]) =>
     setV((prev) => ({ ...prev, [key]: value }))
@@ -212,7 +225,7 @@ export function WebinarForm({
               type="datetime-local"
               value={startLocal}
               aria-invalid={errors.startTime ? true : undefined}
-              min={isEdit ? undefined : toLocalInput(new Date().toISOString())}
+              min={minStart}
               onChange={(e) => setStartLocal(e.target.value)}
             />
             <span className="hint">In your own time zone.</span>

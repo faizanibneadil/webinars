@@ -24,6 +24,7 @@ import {
   PASSWORD_MIN_LENGTH,
   SESSION_SECONDS,
 } from '../lib/authRules'
+import { removeTeacherEndpoint } from '../endpoints/removeTeacher'
 import { USERNAME_HINT, USERNAME_PATTERN } from '../lib/username'
 
 const isProduction = process.env.NODE_ENV === 'production'
@@ -87,9 +88,7 @@ const enforceRoles: CollectionBeforeChangeHook = async ({
     if (typeof data.password === 'string' && data.password.length < PASSWORD_MIN_LENGTH) {
       throw new ValidationError({
         collection: 'users',
-        errors: [
-          { path: 'password', message: `Use at least ${PASSWORD_MIN_LENGTH} characters.` },
-        ],
+        errors: [{ path: 'password', message: `Use at least ${PASSWORD_MIN_LENGTH} characters.` }],
         req,
       })
     }
@@ -99,10 +98,14 @@ const enforceRoles: CollectionBeforeChangeHook = async ({
       else delete data.email
     }
     const baseStatus: TeacherStatus = prevStatus ?? 'none'
-    // Only a fresh request (none -> pending). Rejected users wait for an admin reset.
+    // Only a fresh request (none -> pending). Rejected/removed users wait for an admin reset.
     const wantsTeacher = data.teacherStatus === 'pending' && baseStatus === 'none'
     data.role = prevRole ?? 'student'
     data.teacherStatus = wantsTeacher ? 'pending' : baseStatus
+    // The request time is set here only (people can't move themselves in the queue)
+    data.teacherRequestedAt = wantsTeacher
+      ? new Date().toISOString()
+      : (originalDoc?.teacherRequestedAt ?? null)
     return data
   }
 
@@ -123,16 +126,24 @@ const enforceRoles: CollectionBeforeChangeHook = async ({
     }
   }
 
-  if (role === 'admin') return data
+  if (role !== 'admin') {
+    const statusChanged = data.teacherStatus !== undefined && status !== prevStatus
+    const roleChanged = data.role !== undefined && role !== prevRole
 
-  const statusChanged = data.teacherStatus !== undefined && status !== prevStatus
-  const roleChanged = data.role !== undefined && role !== prevRole
+    if (roleChanged && (operation === 'create' ? role === 'teacher' : true)) {
+      if (role === 'teacher') data.teacherStatus = 'approved'
+      // A teacher turned back into a student had their access removed
+      else if (status === 'approved')
+        data.teacherStatus = prevRole === 'teacher' ? 'removed' : 'none'
+    } else if (statusChanged) {
+      data.role = status === 'approved' ? 'teacher' : 'student'
+    }
+  }
 
-  if (roleChanged && (operation === 'create' ? role === 'teacher' : true)) {
-    if (role === 'teacher') data.teacherStatus = 'approved'
-    else if (status === 'approved') data.teacherStatus = 'none'
-  } else if (statusChanged) {
-    data.role = status === 'approved' ? 'teacher' : 'student'
+  // Keep the request time in step with the status: set when someone starts waiting
+  const finalStatus: TeacherStatus = data.teacherStatus ?? prevStatus ?? 'none'
+  if (finalStatus === 'pending' && prevStatus !== 'pending' && !data.teacherRequestedAt) {
+    data.teacherRequestedAt = new Date().toISOString()
   }
   return data
 }
@@ -272,14 +283,28 @@ export const Users: CollectionConfig = {
         { label: 'Pending approval', value: 'pending' },
         { label: 'Approved', value: 'approved' },
         { label: 'Rejected', value: 'rejected' },
+        { label: 'Access removed', value: 'removed' },
       ],
       admin: {
         position: 'sidebar',
         description:
-          'Approve to make this user a teacher. Reject to keep them a student. A rejected user can only ask again after you set this back to "Not requested".',
+          'Approve to make this user a teacher. Reject to keep them a student. A rejected or removed user can only ask again after you set this back to "Not requested".',
+      },
+    },
+    {
+      name: 'teacherRequestedAt',
+      label: 'Asked to teach at',
+      type: 'date',
+      index: true,
+      admin: {
+        position: 'sidebar',
+        readOnly: true,
+        date: { pickerAppearance: 'dayAndTime' },
+        description: 'Set when the person asks for teacher access. Orders the waiting list.',
       },
     },
   ],
+  endpoints: [removeTeacherEndpoint],
   hooks: {
     beforeChange: [enforceRoles],
     afterChange: [settleFirstAdmin],

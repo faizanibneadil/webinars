@@ -2,11 +2,11 @@ import type { Access, FieldAccess, PayloadRequest, Where } from 'payload'
 
 // Shared access-control helpers. Roles live on the `users` collection:
 //   role:          'admin' | 'teacher' | 'student'
-//   teacherStatus: 'none' | 'pending' | 'approved' | 'rejected'
+//   teacherStatus: 'none' | 'pending' | 'approved' | 'rejected' | 'removed'
 // A teacher only gets teacher powers once an admin has approved them.
 
 export type Role = 'admin' | 'teacher' | 'student'
-export type TeacherStatus = 'none' | 'pending' | 'approved' | 'rejected'
+export type TeacherStatus = 'none' | 'pending' | 'approved' | 'rejected' | 'removed'
 
 type RoleUser = { id: number | string; role?: Role | null; teacherStatus?: TeacherStatus | null }
 

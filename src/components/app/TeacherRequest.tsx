@@ -39,6 +39,18 @@ export function TeacherRequest({ userId, status }: Props) {
     )
   }
 
+  if (status === 'removed') {
+    return (
+      <section className="panel stack">
+        <h2 style={{ fontSize: '1.25rem' }}>Teacher access</h2>
+        <div className="alert alert-info">
+          Your teacher access was removed by the admin, so you are a student again. Please contact
+          the admin if you want to teach again.
+        </div>
+      </section>
+    )
+  }
+
   if (status === 'rejected') {
     return (
       <section className="panel stack">

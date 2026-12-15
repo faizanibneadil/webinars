@@ -9,6 +9,8 @@ const labels: Record<string, string> = {
   pending: 'Waiting',
   approved: 'Approved',
   rejected: 'Rejected',
+  removed: 'Access removed',
+  missed: 'Start time passed',
 }
 
 export const StatusPill = ({ status }: { status: string }) => (

@@ -225,25 +225,34 @@ const end: Endpoint = {
       return fail(409, 'This class has not started yet. Cancel it instead.', {
         code: 'not_started',
       })
-    const warnings: string[] = []
-    if (webinar.meetingId && isRealtimeConfigured()) {
-      try {
-        const active = await getActiveRecording(webinar.meetingId)
-        if (active) await stopRecording(active.id)
-      } catch (err) {
-        warnings.push(`Could not stop recording: ${String(err)}`)
-      }
-      try {
-        // Removes everyone and blocks new joins; start() opens it again
-        await setMeetingStatus(webinar.meetingId, 'INACTIVE')
-      } catch (err) {
-        warnings.push(`Could not close meeting: ${String(err)}`)
-      }
-    }
-    for (const w of warnings) req.payload.logger.warn(w)
-    const updated = await setStatus(req, webinar.id, 'ended')
+    const { updated, warnings } = await endWebinar(req, webinar)
     return json({ ok: true, webinar: publicWebinar(updated as Webinar), warnings })
   }),
+}
+
+/**
+ * Stops the recording, closes the meeting (removes everyone) and marks the class ended.
+ * Also used when an admin removes a teacher and ends their live classes.
+ */
+export const endWebinar = async (req: PayloadRequest, webinar: Webinar) => {
+  const warnings: string[] = []
+  if (webinar.meetingId && isRealtimeConfigured()) {
+    try {
+      const active = await getActiveRecording(webinar.meetingId)
+      if (active) await stopRecording(active.id)
+    } catch (err) {
+      warnings.push(`Could not stop recording: ${String(err)}`)
+    }
+    try {
+      // Removes everyone and blocks new joins; start() opens it again
+      await setMeetingStatus(webinar.meetingId, 'INACTIVE')
+    } catch (err) {
+      warnings.push(`Could not close meeting: ${String(err)}`)
+    }
+  }
+  for (const w of warnings) req.payload.logger.warn(w)
+  const updated = await setStatus(req, webinar.id, 'ended')
+  return { updated, warnings }
 }
 
 /* ---------------- remove a student from the room ---------------- */

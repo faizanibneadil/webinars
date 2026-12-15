@@ -1410,9 +1410,16 @@ select.input {
   color: var(--success);
 }
 
-.status-rejected {
+.status-rejected,
+.status-removed {
   background: var(--danger-bg);
   color: var(--danger);
+}
+
+/* Scheduled class whose start time went by without the teacher starting it */
+.status-missed {
+  background: var(--warning-bg);
+  color: var(--warning);
 }
 
 /* Overview: next class on the board */
@@ -1810,7 +1817,11 @@ select.input {
 
 .tabs {
   display: inline-flex;
-  flex-wrap: wrap;
+  /* One line; scrolls sideways on narrow phones instead of wrapping */
+  flex-wrap: nowrap;
+  max-width: 100%;
+  overflow-x: auto;
+  scrollbar-width: none;
   gap: 2px;
   padding: 4px;
   margin-bottom: 1.25rem;
@@ -1820,6 +1831,8 @@ select.input {
 }
 
 .tabs a {
+  flex: none;
+  white-space: nowrap;
   min-height: 38px;
   display: inline-grid;
   place-items: center;
@@ -1832,6 +1845,12 @@ select.input {
   transition:
     background-color 160ms var(--ease),
     color 160ms var(--ease);
+}
+
+@media (max-width: 480px) {
+  .tabs a {
+    padding: 0.3rem 0.7rem;
+  }
 }
 
 .tabs a:hover {

@@ -231,9 +231,13 @@ export interface User {
   name?: string | null;
   role: 'admin' | 'teacher' | 'student';
   /**
-   * Approve to make this user a teacher. Reject to keep them a student. A rejected user can only ask again after you set this back to "Not requested".
+   * Approve to make this user a teacher. Reject to keep them a student. A rejected or removed user can only ask again after you set this back to "Not requested".
    */
-  teacherStatus: 'none' | 'pending' | 'approved' | 'rejected';
+  teacherStatus: 'none' | 'pending' | 'approved' | 'rejected' | 'removed';
+  /**
+   * Set when the person asks for teacher access. Orders the waiting list.
+   */
+  teacherRequestedAt?: string | null;
   createdBy?: {
     relationTo: 'users';
     value: number | User;
@@ -650,6 +654,7 @@ export interface UsersSelect<T extends boolean = true> {
   name?: T;
   role?: T;
   teacherStatus?: T;
+  teacherRequestedAt?: T;
   createdBy?: T;
   updatedBy?: T;
   updatedAt?: T;

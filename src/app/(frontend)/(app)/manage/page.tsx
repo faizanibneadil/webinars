@@ -23,7 +23,8 @@ export default async function AdminHome() {
       payload.find({
         collection: 'users',
         where: { teacherStatus: { equals: 'pending' } },
-        sort: 'createdAt',
+        // Same order as /manage/teachers
+        sort: ['teacherRequestedAt', 'createdAt'],
         limit: 5,
         depth: 0,
         ...as,
@@ -107,7 +108,7 @@ export default async function AdminHome() {
                   <div>
                     <h3>{u.name || u.username}</h3>
                     <p className="meta">
-                      @{u.username} · asked <LocalTime iso={u.updatedAt} />
+                      @{u.username} · asked <LocalTime iso={u.teacherRequestedAt || u.createdAt} />
                     </p>
                   </div>
                   <div className="side">

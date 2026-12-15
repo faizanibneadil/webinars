@@ -73,6 +73,16 @@ export const enrollState = (
 export const isLongPast = (w: Pick<Webinar, 'startTime' | 'duration'>, now = Date.now()) =>
   new Date(w.startTime).getTime() + (w.duration || 60) * 60_000 < now - 6 * 3600_000
 
+/** Scheduled, and its start time went by more than 15 minutes ago without the teacher starting it. */
+export const isStartMissed = (
+  w: Pick<Webinar, 'status' | 'startTime'>,
+  now = Date.now(),
+): boolean => w.status === 'scheduled' && new Date(w.startTime).getTime() < now - 15 * 60_000
+
+/** Status to show on a class: "missed" for a scheduled class whose start went by. */
+export const displayStatus = (w: Pick<Webinar, 'status' | 'startTime'>): string =>
+  isStartMissed(w) ? 'missed' : w.status
+
 /** Still worth showing under "coming up": live, or scheduled and not long past. */
 export const isUpcoming = (w: Pick<Webinar, 'status' | 'startTime' | 'duration'>) =>
   w.status === 'live' || (w.status === 'scheduled' && !isLongPast(w))

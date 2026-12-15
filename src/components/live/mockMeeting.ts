@@ -57,8 +57,17 @@ class MockMap<T extends { id: string }> extends Emitter {
 
 const palette = ['#1f7a5a', '#7a4b1f', '#3b4f9a', '#8a2f5b', '#2f6f8a']
 
-/** A video track that paints a coloured card with the person's name. */
-const canvasTrack = (label: string, color: string, screen = false): MediaStreamTrack | null => {
+/**
+ * A video track that paints a coloured card with the person's name. `selfView` paints it
+ * flipped, because the room mirrors your own camera (like a real mirror), so the name
+ * still reads the right way round on your own tile.
+ */
+const canvasTrack = (
+  label: string,
+  color: string,
+  screen = false,
+  selfView = false,
+): MediaStreamTrack | null => {
   if (typeof document === 'undefined') return null
   const canvas = document.createElement('canvas')
   canvas.width = screen ? 1280 : 640
@@ -72,7 +81,9 @@ const canvasTrack = (label: string, color: string, screen = false): MediaStreamT
     ctx.fillRect(0, 0, canvas.width, canvas.height)
     ctx.fillStyle = 'rgba(255,255,255,0.9)'
     ctx.font = `600 ${screen ? 48 : 34}px sans-serif`
+    if (selfView) ctx.setTransform(-1, 0, 0, 1, canvas.width, 0)
     ctx.fillText(screen ? `${label}: shared screen` : label, 32, canvas.height / 2)
+    ctx.setTransform(1, 0, 0, 1, 0, 0)
     ctx.fillStyle = '#ffc83d'
     ctx.fillRect((t * 4) % canvas.width, canvas.height - 18, 80, 8)
   }
@@ -199,7 +210,7 @@ class MockSelf extends Emitter {
   async enableVideo() {
     if (!this.canProduce()) throw new Error('Not on stage')
     this.videoEnabled = true
-    this.videoTrack = canvasTrack(`${this.name} (you)`, '#24553f')
+    this.videoTrack = canvasTrack(`${this.name} (you)`, '#24553f', false, true)
     this.emit('videoUpdate', { videoEnabled: true, videoTrack: this.videoTrack })
   }
   async disableVideo() {
