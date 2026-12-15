@@ -259,6 +259,7 @@ export const Users: CollectionConfig = {
       required: true,
       defaultValue: 'student',
       saveToJWT: true,
+      index: true,
       options: [
         { label: 'Admin', value: 'admin' },
         { label: 'Teacher', value: 'teacher' },
@@ -278,6 +279,7 @@ export const Users: CollectionConfig = {
       required: true,
       defaultValue: 'none',
       saveToJWT: true,
+      index: true,
       options: [
         { label: 'Not requested', value: 'none' },
         { label: 'Pending approval', value: 'pending' },

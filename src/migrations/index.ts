@@ -9,6 +9,7 @@ import * as migration_20261214_234850_task4_qa_fixes from './20261214_234850_tas
 import * as migration_20261215_013409_task6_qa_fixes from './20261215_013409_task6_qa_fixes'
 import * as migration_20261215_053002_task8_qa_fixes from './20261215_053002_task8_qa_fixes'
 import * as migration_20261215_172442_w3_realtime from './20261215_172442_w3_realtime'
+import * as migration_20261215_215511_perf_indexes from './20261215_215511_perf_indexes'
 
 export const migrations = [
   {
@@ -65,5 +66,10 @@ export const migrations = [
     up: migration_20261215_172442_w3_realtime.up,
     down: migration_20261215_172442_w3_realtime.down,
     name: '20261215_172442_w3_realtime',
+  },
+  {
+    up: migration_20261215_215511_perf_indexes.up,
+    down: migration_20261215_215511_perf_indexes.down,
+    name: '20261215_215511_perf_indexes',
   },
 ]

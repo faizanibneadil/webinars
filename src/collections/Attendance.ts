@@ -25,6 +25,8 @@ export const Attendance: CollectionConfig = {
     update: isAdmin,
     delete: isAdmin,
   },
+  // Webhooks look up a student's open row in a class (leftAt not set yet)
+  indexes: [{ fields: ['webinar', 'student', 'leftAt'] }],
   fields: [
     { name: 'student', type: 'relationship', relationTo: 'users', required: true, index: true },
     { name: 'webinar', type: 'relationship', relationTo: 'webinars', required: true, index: true },

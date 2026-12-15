@@ -11,6 +11,8 @@ export const accessModeField = (withCourse: boolean, defaultValue?: string): Fie
   type: 'select',
   required: true,
   defaultValue,
+  // Every access rule filters on it
+  index: true,
   options: [
     { label: 'All logged-in students', value: 'all' },
     { label: 'Only selected students', value: 'selected' },

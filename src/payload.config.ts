@@ -18,6 +18,7 @@ import { RecordingImports, WebhookDeliveries } from './collections/RealtimeJobs'
 import { RealtimeParticipants } from './collections/RealtimeParticipants'
 import { realtimeRootEndpoints } from './realtime/endpoints'
 import { directoryEndpoint } from './endpoints/directory'
+import { relsIndexes } from './db/indexes'
 
 const filename = fileURLToPath(import.meta.url)
 const dirname = path.dirname(filename)
@@ -97,6 +98,7 @@ export default buildConfig({
   },
   db: sqliteD1Adapter({
     binding: cloudflare.env.D1,
+    afterSchemaInit: [relsIndexes],
   }),
   logger: isProduction ? cloudflareLogger : undefined,
   storage: [
