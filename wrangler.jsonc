@@ -3,7 +3,7 @@
   // custom-worker.ts wraps the generated .open-next/worker.js and adds the cron handler
   "main": "custom-worker.ts",
   "name": "webinars",
-  "compatibility_date": "2025-08-15",
+  "compatibility_date": "2026-12-01",
   "compatibility_flags": [
     // Enable Node.js API
     // see https://developers.cloudflare.com/workers/configuration/compatibility-flags/#nodejs-compatibility-flag
@@ -19,8 +19,13 @@
   // Production is served on the custom domain. devslix.com must be a zone in the
   // same Cloudflare account; Cloudflare creates the DNS record automatically.
   "routes": [{ "pattern": "webinars.devslix.com", "custom_domain": true }],
+  // Run the Worker next to the D1 database (pages make several queries per request; a
+  // Worker in the visitor's colo pays a long round trip for each). Static assets are
+  // still served from the edge by the assets binding.
+  "placement": { "mode": "smart" },
+  // Wall time, CPU time and D1 timings per request in the dashboard
   "observability": {
-    "enabled": false,
+    "enabled": true,
     "head_sampling_rate": 1,
     "logs": {
       "enabled": true,
@@ -74,7 +79,7 @@
   // ─────────────────────────────────────────────────────────────
   "previews": {
     "observability": {
-      "enabled": false,
+      "enabled": true,
       "head_sampling_rate": 1,
       "logs": {
         "enabled": true,
