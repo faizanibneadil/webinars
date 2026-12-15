@@ -1,0 +1,277 @@
+import { getPayload, Payload } from 'payload'
+import config from '@/payload.config'
+
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+
+import {
+  canJoinClass,
+  coursePreview,
+  enrollState,
+  findClasses,
+  findCourses,
+  findMyAttendance,
+  findMyUpcoming,
+  findRecordings,
+  getMyEnrollments,
+  hasCourseAccess,
+  searchWhere,
+} from '@/lib/studentData'
+
+// Task 6: data helpers behind the student pages (/student).
+
+let payload: Payload
+const prefix = `t6_${Date.now()}_`
+const users: number[] = []
+const cleanup: { collection: any; id: number }[] = []
+
+const makeUser = async (name: string, role: 'teacher' | 'student') => {
+  const doc = await payload.create({
+    collection: 'users',
+    data: {
+      username: prefix + name,
+      password: 'secret123',
+      name: `${prefix}${name}`,
+      role,
+      teacherStatus: role === 'teacher' ? 'approved' : 'none',
+    } as any,
+    overrideAccess: true,
+    context: { allowRoleChange: true },
+  })
+  users.push(doc.id)
+  return doc
+}
+const track = <T extends { id: number }>(collection: string, doc: T): T => {
+  cleanup.push({ collection, id: doc.id })
+  return doc
+}
+const inHours = (h: number) => new Date(Date.now() + h * 3600_000).toISOString()
+
+describe('student pages data', () => {
+  let teacher: any, s1: any, s2: any
+  let openClass: any, enrollClass: any, pickedClass: any, draftClass: any
+  let course: any, courseClass: any, endedClass: any
+
+  beforeAll(async () => {
+    payload = await getPayload({ config: await config })
+    teacher = await makeUser('teacher', 'teacher')
+    s1 = await makeUser('s1', 'student')
+    s2 = await makeUser('s2', 'student')
+    const mk = (data: Record<string, unknown>) =>
+      payload
+        .create({
+          collection: 'webinars',
+          data: { duration: 60, startTime: inHours(2), status: 'scheduled', ...data } as any,
+          overrideAccess: true,
+        })
+        .then((d) => track('webinars', d))
+    openClass = await mk({ title: `${prefix}Open algebra`, accessMode: 'all', host: teacher.id })
+    enrollClass = await mk({
+      title: `${prefix}Enroll physics`,
+      accessMode: 'enrollment',
+      host: teacher.id,
+    })
+    pickedClass = await mk({
+      title: `${prefix}Picked chemistry`,
+      accessMode: 'selected',
+      selectedStudents: [s2.id],
+      host: teacher.id,
+    })
+    draftClass = await mk({
+      title: `${prefix}Draft`,
+      accessMode: 'all',
+      status: 'draft',
+      host: teacher.id,
+    })
+    endedClass = await mk({
+      title: `${prefix}Ended`,
+      accessMode: 'all',
+      status: 'ended',
+      host: teacher.id,
+      features: { attendance: true },
+    })
+    course = track(
+      'courses',
+      await payload.create({
+        collection: 'courses',
+        data: { title: `${prefix}Course`, accessMode: 'enrollment', teacher: teacher.id } as any,
+        overrideAccess: true,
+      }),
+    )
+    courseClass = await mk({
+      title: `${prefix}Course class 1`,
+      course: course.id,
+      accessMode: 'course',
+      host: teacher.id,
+    })
+  })
+
+  afterAll(async () => {
+    for (const c of cleanup.reverse()) {
+      await payload
+        .delete({ collection: c.collection, id: c.id, overrideAccess: true })
+        .catch(() => {})
+    }
+    for (const id of users) {
+      await payload.delete({ collection: 'users', id, overrideAccess: true }).catch(() => {})
+    }
+  })
+
+  it('lists visible classes, never drafts or classes picked for someone else', async () => {
+    const list = await findClasses(payload, s1, { where: searchWhere(prefix, ['title']) })
+    const ids = list.map((w) => w.id)
+    expect(ids).toContain(openClass.id)
+    expect(ids).toContain(enrollClass.id) // visible so the student can ask to join
+    expect(ids).not.toContain(pickedClass.id)
+    expect(ids).not.toContain(draftClass.id)
+    expect(ids).not.toContain(courseClass.id) // course needs approval first
+
+    const s2ids = (await findClasses(payload, s2, { where: searchWhere(prefix, ['title']) })).map(
+      (w) => w.id,
+    )
+    expect(s2ids).toContain(pickedClass.id)
+  })
+
+  it('search matches title words', async () => {
+    const list = await findClasses(payload, s1, { where: searchWhere(`${prefix}Open`, ['title']) })
+    expect(list.map((w) => w.id)).toEqual([openClass.id])
+  })
+
+  it('join needs an approved enrollment for enrollment classes', async () => {
+    let mine = await getMyEnrollments(payload, s1)
+    expect(canJoinClass(openClass, mine)).toBe(true)
+    expect(canJoinClass(enrollClass, mine)).toBe(false)
+    expect(enrollState('webinar', enrollClass, mine)).toBe('none')
+    expect(enrollState('webinar', openClass, mine)).toBeNull()
+
+    const upcoming = (await findMyUpcoming(payload, s1, mine)).map((w) => w.id)
+    expect(upcoming).toContain(openClass.id)
+    expect(upcoming).not.toContain(enrollClass.id)
+    expect(upcoming).not.toContain(endedClass.id)
+
+    // Student asks (as the page does, through the API with their own access)
+    const req = track(
+      'enrollments',
+      await payload.create({
+        collection: 'enrollments',
+        data: { webinar: enrollClass.id } as any,
+        user: s1,
+        overrideAccess: false,
+      }),
+    )
+    mine = await getMyEnrollments(payload, s1)
+    expect(enrollState('webinar', enrollClass, mine)).toMatchObject({ status: 'pending' })
+    expect(canJoinClass(enrollClass, mine)).toBe(false)
+
+    // A pending request can be taken back by the student
+    await payload.delete({ collection: 'enrollments', id: req.id, user: s1, overrideAccess: false })
+    mine = await getMyEnrollments(payload, s1)
+    expect(enrollState('webinar', enrollClass, mine)).toBe('none')
+
+    // Approved by the teacher -> joinable and in "coming up"
+    const again = track(
+      'enrollments',
+      await payload.create({
+        collection: 'enrollments',
+        data: { webinar: enrollClass.id } as any,
+        user: s1,
+        overrideAccess: false,
+      }),
+    )
+    await payload.update({
+      collection: 'enrollments',
+      id: again.id,
+      data: { status: 'approved' },
+      user: teacher,
+      overrideAccess: false,
+    })
+    mine = await getMyEnrollments(payload, s1)
+    expect(canJoinClass(enrollClass, mine)).toBe(true)
+    expect((await findMyUpcoming(payload, s1, mine)).map((w) => w.id)).toContain(enrollClass.id)
+  })
+
+  it('course preview shows class titles before approval, access after', async () => {
+    const [c] = await findCourses(payload, s1, { where: { id: { equals: course.id } } })
+    expect(c?.id).toBe(course.id)
+    let mine = await getMyEnrollments(payload, s1)
+    expect(hasCourseAccess(c, mine)).toBe(false)
+    const preview = await coursePreview(payload, course.id)
+    expect(preview.map((p) => p.id)).toEqual([courseClass.id])
+    expect(Object.keys(preview[0]).sort()).toEqual(
+      ['duration', 'id', 'startTime', 'status', 'title'].sort(),
+    )
+
+    const e = track(
+      'enrollments',
+      await payload.create({
+        collection: 'enrollments',
+        data: { course: course.id } as any,
+        user: s1,
+        overrideAccess: false,
+      }),
+    )
+    await payload.update({
+      collection: 'enrollments',
+      id: e.id,
+      data: { status: 'approved' },
+      user: teacher,
+      overrideAccess: false,
+    })
+    mine = await getMyEnrollments(payload, s1)
+    expect(hasCourseAccess(c, mine)).toBe(true)
+    const list = await findClasses(payload, s1, { where: { course: { equals: course.id } } })
+    expect(list.map((w) => w.id)).toEqual([courseClass.id])
+  })
+
+  it('recordings: only shared ones of classes the student can join', async () => {
+    const mkRec = (webinar: number, showToStudents: boolean) =>
+      payload
+        .create({
+          collection: 'media',
+          data: { alt: `${prefix}rec`, webinar, showToStudents, owner: teacher.id } as any,
+          file: {
+            data: Buffer.from('fake video'),
+            mimetype: 'video/mp4',
+            name: `${prefix}${webinar}-${showToStudents}.mp4`,
+            size: 10,
+          },
+          overrideAccess: true,
+        })
+        .then((d) => track('media', d))
+    const shared = await mkRec(endedClass.id, true)
+    const hidden = await mkRec(endedClass.id, false)
+    const otherStudents = await mkRec(pickedClass.id, true)
+
+    const s1recs = (await findRecordings(payload, s1)).map((m) => m.id)
+    expect(s1recs).toContain(shared.id)
+    expect(s1recs).not.toContain(hidden.id)
+    expect(s1recs).not.toContain(otherStudents.id)
+    expect((await findRecordings(payload, s1, { id: otherStudents.id })).length).toBe(0)
+    expect((await findRecordings(payload, s2, { id: otherStudents.id })).length).toBe(1)
+  })
+
+  it('attendance: own rows only, summed per class', async () => {
+    const t0 = Date.now() - 3 * 3600_000
+    for (const [student, from, to] of [
+      [s1.id, 0, 20],
+      [s1.id, 30, 45],
+      [s2.id, 0, 60],
+    ] as const) {
+      track(
+        'attendance',
+        await payload.create({
+          collection: 'attendance',
+          data: {
+            student,
+            webinar: endedClass.id,
+            joinedAt: new Date(t0 + from * 60_000).toISOString(),
+            leftAt: new Date(t0 + to * 60_000).toISOString(),
+          },
+          overrideAccess: true,
+        }),
+      )
+    }
+    const lines = await findMyAttendance(payload, s1)
+    const line = lines.find((l) => l.webinar.id === endedClass.id)
+    expect(line).toMatchObject({ minutes: 35, joins: 2, inClass: false })
+  })
+})

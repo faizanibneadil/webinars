@@ -12,7 +12,10 @@ export const dynamic = 'force-dynamic'
 export default async function LiveClassPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params
   const user = await requireUser(`/live/${id}`)
-  const back = user.role === 'student' ? '/student' : `/teacher/classes/${encodeURIComponent(id)}`
+  const back =
+    user.role === 'student'
+      ? `/student/classes/${encodeURIComponent(id)}`
+      : `/teacher/classes/${encodeURIComponent(id)}`
   return (
     <section className="panel empty" style={{ maxWidth: 640, marginInline: 'auto' }}>
       <IconLive />

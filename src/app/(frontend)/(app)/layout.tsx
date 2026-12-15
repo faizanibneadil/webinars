@@ -2,6 +2,7 @@ import React from 'react'
 
 import { checkCanTeach } from '@/access'
 import { AppHeader } from '@/components/app/AppHeader'
+import { StudentNav } from '@/components/student/StudentNav'
 import { TeacherNav } from '@/components/teacher/TeacherNav'
 import { getSessionUser } from '@/lib/session'
 import { countWaitingRequests } from '@/lib/teacher'
@@ -16,6 +17,8 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   if (checkCanTeach(user)) {
     const totalDocs = await countWaitingRequests(user).catch(() => 0)
     nav = <TeacherNav pending={totalDocs} />
+  } else if (user.role === 'student') {
+    nav = <StudentNav />
   }
 
   return (
