@@ -1,8 +1,7 @@
 'use client'
 
-import { type MutableRefObject, useCallback, useEffect, useRef, useState } from 'react'
+import { type MutableRefObject, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
-import type { Person } from './people'
 import { allowanceText, errorText, readAllowance, sameAllowance, waitFor } from './roomUtils'
 import type { ToastFn } from './Toasts'
 import type { StageAllowance } from './types'
@@ -14,7 +13,10 @@ import {
   MSG_STAGE_ALLOW,
   isPresenterPreset,
 } from './types'
-import { type Meeting, useMeetingEvent } from './useMeeting'
+import { type Meeting, useMeetingEvent, useMeetingObject, useStagePeople } from './useMeeting'
+
+/** Broadcast target: the teachers only (both presenter presets). */
+export const PRESENTERS = { presetNames: ['webinar_presenter', 'webinar_presenter_noboard'] }
 
 /**
  * What students may use on stage (mic, camera or both), kept in step between teachers with
@@ -26,19 +28,14 @@ export function useStageAllowance({
   presenter,
   toast,
   endedRef,
-  people,
-  me,
   myStage,
-  tick,
 }: {
   meeting: Meeting
   presenter: boolean
   toast: ToastFn
   endedRef: MutableRefObject<boolean>
-  people: Person[]
-  me: Person
+  /** Your stage status */
   myStage: string
-  tick: number
 }) {
   const [allowance, setAllowance] = useState<StageAllowance>(DEFAULT_ALLOWANCE)
   const [allowances, setAllowances] = useState<Record<string, StageAllowance>>({})
@@ -129,11 +126,12 @@ export function useStageAllowance({
     ),
   )
 
-  // A teacher who joins (or reloads) asks the other teachers what they allowed
+  // A teacher who joins (or reloads) asks the other teachers what they allowed.
+  // Only teachers need it: students never get these messages (300 students x every reload).
   useEffect(() => {
     if (!presenter) return
     void meeting.participants
-      .broadcastMessage(MSG_ALLOW_SYNC, { at: Date.now() })
+      .broadcastMessage(MSG_ALLOW_SYNC, { at: Date.now() }, PRESENTERS)
       .catch((): undefined => undefined)
   }, [meeting, presenter])
 
@@ -184,27 +182,48 @@ export function useStageAllowance({
     onStageRef.current = onStage
   }, [allowance, meeting, myStage, presenter, toast])
 
-  // Teachers: RealtimeKit lets a student on stage send both mic and camera, so the lead teacher
-  // (one per room, so teachers don't fight) turns off whatever that student was not allowed.
-  // A short grace period lets a new allowance reach every teacher first.
-  const enforceTimers = useRef(new Map<string, number>())
+  return { allowance, allowances, allowancesRef, setAllowances, requestedAtRef, leavingRef }
+}
+
+/**
+ * Teachers: RealtimeKit lets a student on stage send both mic and camera, so the lead teacher
+ * (one per room, so teachers don't fight) turns off whatever that student was not allowed.
+ * A short grace period lets a new allowance reach every teacher first.
+ * Rendered as its own (empty) component so stage changes re-render only it, not the room.
+ * Runs only when someone on stage changes (stage status, mic, camera), never on viewers.
+ */
+export function TeacherEnforcer({
+  allowances,
+  allowancesRef,
+}: {
+  allowances: Record<string, StageAllowance>
+  allowancesRef: MutableRefObject<Record<string, StageAllowance>>
+}): null {
+  const meeting = useMeetingObject()
+  const stage = useStagePeople(meeting)
+  // The lead teacher: the lowest peer id among the teachers (all teachers are on stage)
+  const lead = useMemo(
+    () =>
+      stage
+        .filter((p) => p.presenter)
+        .map((p) => p.peerId)
+        .sort()[0],
+    [stage],
+  )
+  const selfPeer = stage.find((p) => p.isSelf)?.peerId
+  const timers = useRef(new Map<string, number>())
   useEffect(() => {
-    if (!presenter) return
-    const teacherPeers = people
-      .filter((p) => p.presenter)
-      .map((p) => p.peerId)
-      .sort()
-    if (teacherPeers[0] !== me.peerId) return
-    for (const p of people) {
-      if (p.presenter || p.isSelf || !p.onStage || !p.remote) continue
+    if (!selfPeer || lead !== selfPeer) return
+    for (const p of stage) {
+      if (p.presenter || p.isSelf || !p.remote) continue
       const allowed = allowances[p.userId] ?? DEFAULT_ALLOWANCE
       for (const kind of ['audio', 'video'] as const) {
         const key = `${p.peerId}:${kind}`
-        if (!p[kind] || allowed[kind] || enforceTimers.current.has(key)) continue
+        if (!p[kind] || allowed[kind] || timers.current.has(key)) continue
         const remote = p.remote
         const userId = p.userId
         const timer = window.setTimeout(() => {
-          enforceTimers.current.delete(key)
+          timers.current.delete(key)
           const now = allowancesRef.current[userId] ?? DEFAULT_ALLOWANCE
           if (now[kind] || String(remote.stageStatus) !== 'ON_STAGE') return
           if (kind === 'audio' && remote.audioEnabled)
@@ -212,16 +231,13 @@ export function useStageAllowance({
           if (kind === 'video' && remote.videoEnabled)
             void remote.disableVideo().catch((): undefined => undefined)
         }, 2500)
-        enforceTimers.current.set(key, timer)
+        timers.current.set(key, timer)
       }
     }
-    // people is rebuilt on every meeting change (tick)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [tick, allowances, presenter, me.peerId])
+  }, [stage, allowances, allowancesRef, lead, selfPeer])
   useEffect(() => {
-    const timers = enforceTimers.current
-    return () => timers.forEach((t) => window.clearTimeout(t))
+    const t = timers.current
+    return () => t.forEach((x) => window.clearTimeout(x))
   }, [])
-
-  return { allowance, allowances, setAllowances, requestedAtRef, leavingRef }
+  return null
 }

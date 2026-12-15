@@ -1,8 +1,8 @@
 'use client'
 
-import React, { useEffect, useState } from 'react'
+import React, { useCallback, useEffect, useState } from 'react'
 
-import type { Meeting } from './useMeeting'
+import { type Meeting, useMeetingEvent } from './useMeeting'
 
 type Device = { deviceId: string; label: string; kind: string }
 
@@ -14,6 +14,14 @@ export function DevicesPanel({ meeting, canProduce }: { meeting: Meeting; canPro
   })
   const [current, setCurrent] = useState<{ audio?: string; video?: string; speaker?: string }>({})
   const [error, setError] = useState<string | null>(null)
+
+  // Read the lists now and again whenever a device is plugged in or removed
+  const [version, setVersion] = useState(0)
+  useMeetingEvent(
+    meeting.self,
+    'deviceListUpdate',
+    useCallback(() => setVersion((v) => v + 1), []),
+  )
 
   useEffect(() => {
     let alive = true
@@ -39,7 +47,7 @@ export function DevicesPanel({ meeting, canProduce }: { meeting: Meeting; canPro
     return () => {
       alive = false
     }
-  }, [meeting])
+  }, [meeting, version])
 
   const pick = async (kind: 'audio' | 'video' | 'speaker', id: string) => {
     const device = lists[kind].find((d) => d.deviceId === id)

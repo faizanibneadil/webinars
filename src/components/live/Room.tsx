@@ -11,36 +11,53 @@ import { EndDialog } from './EndDialog'
 import { IconSound } from './icons'
 import type { EndReason } from './LiveRoom'
 import { PeoplePanel, RequestsPanel } from './PeoplePanel'
-import { readPeople, type Person } from './people'
-import { RoomHeader } from './RoomHeader'
+import type { Person } from './people'
+import { ConnectionBanner, RoomHeader } from './RoomHeader'
 import { type Panel, RoomPanel } from './RoomPanel'
-import { elapsed, errorText, safeRequests } from './roomUtils'
+import { errorText } from './roomUtils'
 import { Stage } from './Stage'
 import { Toasts, useToasts } from './Toasts'
 import type { RoomClass, RoomRole, StageAllowance } from './types'
-import { MSG_CLASS_ENDED, MSG_STAGE_ALLOW, WHITEBOARD_PLUGIN_ID } from './types'
-import { useMeetingTick, type Meeting } from './useMeeting'
+import { MSG_CLASS_ENDED, MSG_STAGE_ALLOW } from './types'
+import {
+  type Meeting,
+  MeetingProvider,
+  presenterPeerIds,
+  useBoard,
+  useChatOpen,
+  useSelf,
+} from './useMeeting'
 import { useRoomEvents } from './useRoomEvents'
-import { useStageAllowance } from './useStageAllowance'
+import { TeacherEnforcer, useStageAllowance } from './useStageAllowance'
 
-export function Room({
-  meeting,
-  room,
-  role,
-  mock,
-  onExit,
-}: {
+type RoomProps = {
   meeting: Meeting
   room: RoomClass
   role: RoomRole
   mock: boolean
   onExit: (reason: EndReason) => void
-}) {
-  const tick = useMeetingTick(meeting)
+  /** A note to show once the room opens (e.g. "Reconnected" after an automatic rejoin) */
+  notice?: string | null
+}
+
+/**
+ * The live room. The meeting goes into context: each part of the room subscribes only to the
+ * slice of the meeting it shows (see useMeeting.ts), so a chat message, a speaker change or a
+ * student joining re-renders only what changed, never the whole room.
+ */
+export function Room(props: RoomProps) {
+  return (
+    <MeetingProvider value={props.meeting}>
+      <RoomInner {...props} />
+    </MeetingProvider>
+  )
+}
+
+function RoomInner({ meeting, room, role, mock, onExit, notice }: RoomProps) {
   const presenter = role === 'presenter'
-  // Desktop opens the side panel by default
+  // Teachers on desktop start with the People panel; students start with it closed
   const [panel, setPanelState] = useState<Panel | null>(() =>
-    typeof window !== 'undefined' && window.matchMedia('(min-width: 1024px)').matches
+    presenter && typeof window !== 'undefined' && window.matchMedia('(min-width: 1024px)').matches
       ? 'people'
       : null,
   )
@@ -48,11 +65,7 @@ export function Room({
   const [needsSound, setNeedsSound] = useState(false)
   const [busy, setBusy] = useState<string | null>(null)
   const [confirmEnd, setConfirmEnd] = useState(false)
-  const [unread, setUnread] = useState(0)
-  const [speaker, setSpeaker] = useState<string | null>(null)
-  const [now, setNow] = useState(() => Date.now())
   const endedRef = useRef(false)
-  const panelRef = useRef<Panel | null>(panel)
   const roomRef = useRef<HTMLDivElement>(null)
   const controlsRef = useRef<HTMLElement>(null)
 
@@ -69,61 +82,25 @@ export function Room({
     return () => ro.disconnect()
   }, [])
 
-  const setPanel = useCallback((next: Panel | null | ((cur: Panel | null) => Panel | null)) => {
-    setPanelState((cur) => {
-      const value = typeof next === 'function' ? next(cur) : next
-      panelRef.current = value
-      if (value === 'chat') setUnread(0)
-      return value
-    })
-  }, [])
-
   useEffect(() => {
-    const t = window.setInterval(() => setNow(Date.now()), 1000)
-    return () => window.clearInterval(t)
-  }, [])
+    if (notice) toast(notice)
+  }, [notice, toast])
 
-  const people = readPeople(meeting)
-  const me = people[0]
-  // Teachers first on the stage, then students
-  const stagePeople = people
-    .filter((p) => p.onStage)
-    .sort((a, b) => Number(b.presenter) - Number(a.presenter))
-  const requests = presenter ? safeRequests(meeting) : []
-  const recState = String(meeting.recording?.recordingState ?? 'IDLE')
-  const recording = recState === 'RECORDING' || recState === 'STOPPING'
-  const socket = String(meeting.meta?.socketState?.state ?? 'connected')
-  const board = room.whiteboard
-    ? meeting.plugins?.all
-        ?.toArray()
-        .find((p) => p.id === WHITEBOARD_PLUGIN_ID || p.id.endsWith(`:${WHITEBOARD_PLUGIN_ID}`))
-    : undefined
-  const boardActive = Boolean(board?.active)
-  const myStage = String(meeting.stage?.status ?? me.stage)
+  const setPanel = useCallback(
+    (next: Panel | null | ((cur: Panel | null) => Panel | null)) => setPanelState(next),
+    [],
+  )
+  useChatOpen(meeting, panel === 'chat')
+
+  const me = useSelf(meeting)
+  const board = useBoard(meeting, room.whiteboard)
+  const myStage = me.stage
 
   /* ---------- events ---------- */
 
-  useRoomEvents({
-    meeting,
-    presenter,
-    onExit,
-    toast,
-    endedRef,
-    panelRef,
-    setNeedsSound,
-    setUnread,
-    setSpeaker,
-  })
-  const { allowance, allowances, setAllowances, requestedAtRef, leavingRef } = useStageAllowance({
-    meeting,
-    presenter,
-    toast,
-    endedRef,
-    people,
-    me,
-    myStage,
-    tick,
-  })
+  useRoomEvents({ meeting, presenter, onExit, toast, endedRef, setNeedsSound })
+  const { allowance, allowances, allowancesRef, setAllowances, requestedAtRef, leavingRef } =
+    useStageAllowance({ meeting, presenter, toast, endedRef, myStage })
 
   /* ---------- actions ---------- */
 
@@ -148,13 +125,15 @@ export function Room({
     )
   const toggleBoard = () =>
     run('board', async () => {
-      if (!board) return
-      if (board.active) await board.deactivate()
-      else await board.activate()
+      const plugin = board.plugin
+      if (!plugin) return
+      if (plugin.active) await plugin.deactivate()
+      else await plugin.activate()
     })
   const toggleRecording = () =>
     run('rec', async () => {
-      const action = recording || recState === 'STARTING' ? 'stop' : 'start'
+      const recState = String(meeting.recording?.recordingState ?? 'IDLE')
+      const action = recState === 'IDLE' ? 'start' : 'stop'
       if (mock) {
         if (action === 'start') await meeting.recording.start()
         else await meeting.recording.stop()
@@ -180,9 +159,14 @@ export function Room({
   const allow = (who: { userId: string; peerId: string }, a: StageAllowance) =>
     run(`allow-${who.userId}`, async () => {
       setAllowances((m) => ({ ...m, [who.userId]: a }))
-      // Sent to everyone: the student acts on it, other teachers keep their list in step
+      // Sent to the student (who acts on it) and the other teachers (who keep their list in
+      // step) only, not to the whole class
       await meeting.participants
-        .broadcastMessage(MSG_STAGE_ALLOW, { userId: who.userId, ...a })
+        .broadcastMessage(
+          MSG_STAGE_ALLOW,
+          { userId: who.userId, ...a },
+          { participantIds: [who.peerId, ...presenterPeerIds(meeting)] },
+        )
         .catch((): undefined => undefined)
       const p = meeting.participants.joined.get(who.peerId)
       if (p && String(p.stageStatus) === 'ON_STAGE') {
@@ -227,7 +211,7 @@ export function Room({
       await meeting.participants
         .broadcastMessage(MSG_CLASS_ENDED, { at: Date.now() })
         .catch((): undefined => undefined)
-      await meeting.participants.kickAll().catch((): undefined => undefined)
+      // No kickAll here: the server's /end closes the meeting, which removes everyone
       await meeting.leave().catch((): undefined => undefined)
       onExit('ended')
     })
@@ -239,8 +223,6 @@ export function Room({
 
   /* ---------- render ---------- */
 
-  const timer = elapsed(meeting.meta?.meetingStartedTimestamp, now)
-  const viewers = people.filter((p) => !p.presenter).length
   const panelTabs = useMemo(() => {
     const tabs: { id: Panel; label: string }[] = [{ id: 'people', label: 'People' }]
     if (presenter) tabs.push({ id: 'requests', label: 'Hands' })
@@ -249,26 +231,19 @@ export function Room({
     return tabs
   }, [presenter, room.chat])
 
-  const togglePanel = (id: Panel) => setPanel((cur) => (cur === id ? null : id))
+  const togglePanel = useCallback(
+    (id: Panel) => setPanel((cur) => (cur === id ? null : id)),
+    [setPanel],
+  )
+  const closePanel = useCallback(() => setPanel(null), [setPanel])
   const canMic = presenter || (me.onStage && allowance.audio)
   const canCam = presenter || (me.onStage && allowance.video)
 
   return (
     <div ref={roomRef} className={`room${panel ? ' has-panel' : ''}`}>
-      <RoomHeader
-        title={room.title}
-        timer={timer}
-        count={people.length}
-        viewers={presenter ? viewers : null}
-        recState={recState}
-        socket={socket}
-      />
+      <RoomHeader title={room.title} presenter={presenter} />
 
-      {socket === 'reconnecting' || socket === 'disconnected' ? (
-        <div className="room-banner" role="status">
-          Your connection dropped. Reconnecting you to the class…
-        </div>
-      ) : null}
+      <ConnectionBanner />
       {needsSound ? (
         <button type="button" className="room-banner room-banner-action" onClick={enableSound}>
           <IconSound /> Tap to turn on class sound
@@ -276,26 +251,20 @@ export function Room({
       ) : null}
 
       <main className="room-main">
-        <Stage
-          people={stagePeople}
-          speaker={speaker}
-          board={boardActive ? (board?.component as HTMLElement | undefined) : undefined}
-          presenter={presenter}
-        />
+        <Stage presenter={presenter} whiteboard={room.whiteboard} />
       </main>
+      {presenter ? <TeacherEnforcer allowances={allowances} allowancesRef={allowancesRef} /> : null}
 
       {panel ? (
         <RoomPanel
           panel={panel}
           tabs={panelTabs}
-          hands={requests.length}
-          unread={unread}
+          presenter={presenter}
           onSelect={setPanel}
-          onClose={() => setPanel(null)}
+          onClose={closePanel}
         >
           {panel === 'people' ? (
             <PeoplePanel
-              people={people}
               presenter={presenter}
               allowances={allowances}
               busy={busy}
@@ -308,11 +277,9 @@ export function Room({
             />
           ) : null}
           {panel === 'requests' && presenter ? (
-            <RequestsPanel requests={requests} busy={busy} onAllow={allow} onDecline={decline} />
+            <RequestsPanel busy={busy} onAllow={allow} onDecline={decline} />
           ) : null}
-          {panel === 'chat' && room.chat ? (
-            <ChatPanel meeting={meeting} selfUserId={me.userId} />
-          ) : null}
+          {panel === 'chat' && room.chat ? <ChatPanel selfUserId={me.userId} /> : null}
           {panel === 'devices' ? (
             <DevicesPanel meeting={meeting} canProduce={canMic || canCam} />
           ) : null}
@@ -328,13 +295,10 @@ export function Room({
         screen={me.screen}
         canMic={canMic}
         canCam={canCam}
-        hasBoard={Boolean(board)}
-        boardActive={boardActive}
-        recState={recState}
+        hasBoard={Boolean(board.plugin)}
+        boardActive={board.active}
         myStage={myStage}
         panel={panel}
-        hands={requests.length}
-        unread={unread}
         busy={busy}
         onToggleMic={toggleMic}
         onToggleCam={toggleCam}

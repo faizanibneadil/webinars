@@ -4,6 +4,7 @@ import type { Meeting } from './useMeeting'
 /** One person in the room, read from the SDK (self or a remote participant). */
 export type Person = {
   peerId: string
+  /** RealtimeKit participant id: stays the same across reconnects (React keys use it) */
   userId: string
   /** Our app's user id (RealtimeKit custom participant id), when known. */
   appUserId: number | null
@@ -12,72 +13,91 @@ export type Person = {
   presenter: boolean
   audio: boolean
   video: boolean
-  videoTrack: MediaStreamTrack | null
   screen: boolean
-  screenTrack: MediaStreamTrack | null
   stage: string
   onStage: boolean
-  /** The SDK participant (for host actions). Null for self. */
+  /** The SDK participant (video binding, host actions). Null for self. */
   remote: RemoteParticipant | null
 }
 
-type RemoteParticipant = ReturnType<Meeting['participants']['joined']['toArray']>[number]
+export type RemoteParticipant = ReturnType<Meeting['participants']['joined']['toArray']>[number]
 
 type Flags = { recorder?: unknown; hiddenParticipant?: unknown; hidden_participant?: unknown }
+
+type SdkPerson = {
+  id: string
+  userId: string
+  name?: string
+  presetName?: string
+  customParticipantId?: string
+  audioEnabled: boolean
+  videoEnabled: boolean
+  screenShareEnabled: boolean
+  stageStatus?: unknown
+  flags?: Flags
+}
 
 const appId = (v: unknown) => {
   const n = Number(v)
   return Number.isInteger(n) && n > 0 ? n : null
 }
 
-const isHidden = (p: { flags?: Flags; presetName?: string }) =>
+const isHidden = (p: { flags?: Flags }) =>
   Boolean(p.flags?.recorder || p.flags?.hiddenParticipant || p.flags?.hidden_participant)
 
-export function readPeople(meeting: Meeting): Person[] {
-  const self = meeting.self
-  const selfPresenter = isPresenterPreset(self.presetName)
-  const selfStage = String(self.stageStatus ?? '')
-  const me: Person = {
-    peerId: self.id,
-    userId: self.userId,
-    appUserId: appId((self as { customParticipantId?: string }).customParticipantId),
-    name: self.name || 'You',
-    isSelf: true,
-    presenter: selfPresenter,
-    audio: self.audioEnabled,
-    video: self.videoEnabled,
-    videoTrack: self.videoEnabled ? (self.videoTrack ?? null) : null,
-    screen: self.screenShareEnabled,
-    screenTrack: self.screenShareEnabled ? (self.screenShareTracks?.video ?? null) : null,
-    stage: selfStage,
-    onStage: selfStage === 'ON_STAGE' || selfPresenter,
-    remote: null,
+/** Person snapshots per meeting, by userId: the same object comes back while nothing changed. */
+const cache = new WeakMap<object, Map<string, Person>>()
+
+const KEYS: (keyof Person)[] = [
+  'peerId',
+  'appUserId',
+  'name',
+  'presenter',
+  'audio',
+  'video',
+  'screen',
+  'stage',
+  'remote',
+]
+
+export function personOf(meeting: Meeting, p: SdkPerson, isSelf: true): Person
+export function personOf(meeting: Meeting, p: SdkPerson, isSelf: false): Person | null
+export function personOf(meeting: Meeting, p: SdkPerson, isSelf: boolean): Person | null {
+  if (!isSelf && isHidden(p)) return null
+  let map = cache.get(meeting)
+  if (!map) cache.set(meeting, (map = new Map()))
+  const presenter = isPresenterPreset(p.presetName)
+  const stage = String(
+    (isSelf ? (meeting.stage?.status as unknown) : undefined) ?? p.stageStatus ?? '',
+  )
+  const next: Person = {
+    peerId: p.id,
+    userId: p.userId,
+    appUserId: appId(p.customParticipantId),
+    name: p.name || (isSelf ? 'You' : 'Guest'),
+    isSelf,
+    presenter,
+    audio: Boolean(p.audioEnabled),
+    video: Boolean(p.videoEnabled),
+    screen: Boolean(p.screenShareEnabled),
+    stage,
+    onStage: stage === 'ON_STAGE' || presenter,
+    remote: isSelf ? null : (p as unknown as RemoteParticipant),
   }
-  const others: Person[] = meeting.participants.joined
-    .toArray()
-    .filter((p) => !isHidden(p as { flags?: Flags }))
-    .map((p) => {
-      const presenter = isPresenterPreset(p.presetName)
-      const stage = String(p.stageStatus ?? '')
-      return {
-        peerId: p.id,
-        userId: p.userId,
-        appUserId: appId(p.customParticipantId),
-        name: p.name || 'Guest',
-        isSelf: false,
-        presenter,
-        audio: p.audioEnabled,
-        video: p.videoEnabled,
-        videoTrack: p.videoEnabled ? (p.videoTrack ?? null) : null,
-        screen: p.screenShareEnabled,
-        screenTrack: p.screenShareEnabled ? (p.screenShareTracks?.video ?? null) : null,
-        stage,
-        onStage: stage === 'ON_STAGE' || presenter,
-        remote: p,
-      }
-    })
-  return [me, ...others]
+  const key = `${isSelf ? 's' : 'r'}:${p.userId}`
+  const prev = map.get(key)
+  if (prev && KEYS.every((k) => Object.is(prev[k], next[k]))) return prev
+  map.set(key, next)
+  return next
 }
+
+export const sortByName = (a: Person, b: Person) =>
+  a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }) ||
+  a.userId.localeCompare(b.userId)
+
+/** Peer ids of the teachers among these participants. */
+export const presenterIds = (list: { id?: string; presetName?: string }[]) =>
+  list.filter((p) => isPresenterPreset(p.presetName) && p.id).map((p) => p.id!)
 
 export const initials = (name: string) =>
   name

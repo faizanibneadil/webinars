@@ -18,6 +18,7 @@ import {
   IconStageDown,
 } from './icons'
 import type { Panel } from './RoomPanel'
+import { useChatUnread, useHands, useMeetingObject, useRecording } from './useMeeting'
 
 export type ControlBarProps = {
   presenter: boolean
@@ -30,12 +31,9 @@ export type ControlBarProps = {
   canCam: boolean
   hasBoard: boolean
   boardActive: boolean
-  recState: string
   /** The student's stage status */
   myStage: string
   panel: Panel | null
-  hands: number
-  unread: number
   busy: string | null
   onToggleMic: () => void
   onToggleCam: () => void
@@ -51,9 +49,14 @@ export type ControlBarProps = {
 }
 
 /** The bar at the bottom of the room. */
-export const ControlBar = React.forwardRef<HTMLElement, ControlBarProps>(
-  function ControlBar(p, ref) {
-    const recording = p.recState === 'RECORDING' || p.recState === 'STOPPING'
+export const ControlBar = React.memo(
+  React.forwardRef<HTMLElement, ControlBarProps>(function ControlBar(p, ref) {
+    const meeting = useMeetingObject()
+    // Badges and recording state come from their own subscriptions
+    const recState = useRecording(meeting)
+    const hands = useHands(meeting, p.presenter).length
+    const unread = useChatUnread(meeting)
+    const recording = recState === 'RECORDING' || recState === 'STOPPING'
     return (
       <nav ref={ref} className="room-controls" aria-label="Class controls">
         <div className="room-controls-group">
@@ -100,11 +103,11 @@ export const ControlBar = React.forwardRef<HTMLElement, ControlBarProps>(
           ) : null}
           {p.presenter ? (
             <Control
-              label={recording || p.recState === 'STARTING' ? 'Stop recording' : 'Record'}
+              label={recording || recState === 'STARTING' ? 'Stop recording' : 'Record'}
               on={recording}
               tone={recording ? 'rec' : undefined}
               onClick={p.onToggleRecording}
-              disabled={p.busy === 'rec' || p.recState === 'STOPPING'}
+              disabled={p.busy === 'rec' || recState === 'STOPPING'}
             >
               <IconRec />
             </Control>
@@ -148,7 +151,7 @@ export const ControlBar = React.forwardRef<HTMLElement, ControlBarProps>(
             label="People"
             on={p.panel === 'people'}
             onClick={() => p.onTogglePanel('people')}
-            badge={p.presenter ? p.hands : 0}
+            badge={p.presenter ? hands : 0}
           >
             <IconPeople />
           </Control>
@@ -157,7 +160,7 @@ export const ControlBar = React.forwardRef<HTMLElement, ControlBarProps>(
               label="Chat"
               on={p.panel === 'chat'}
               onClick={() => p.onTogglePanel('chat')}
-              badge={p.panel === 'chat' ? 0 : p.unread}
+              badge={p.panel === 'chat' ? 0 : unread}
             >
               <IconChat />
             </Control>
@@ -188,7 +191,7 @@ export const ControlBar = React.forwardRef<HTMLElement, ControlBarProps>(
         </div>
       </nav>
     )
-  },
+  }),
 )
 
 export function Control({

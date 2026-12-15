@@ -231,6 +231,21 @@
 
 /* ---------- stage ---------- */
 
+/* One stage root for every layout, so tiles and their videos never remount (W3) */
+.stage-root {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.stage-root.stage-focus {
+  display: grid;
+}
+.stage-root [hidden] {
+  display: none !important;
+}
+
 .stage-empty {
   margin: auto;
   text-align: center;
@@ -285,8 +300,25 @@
   box-shadow: inset 0 0 0 1px var(--board-line);
   transition: box-shadow 160ms var(--ease);
 }
-.rtile.is-speaking {
+.rtile.is-speaking,
+.rtile-ring.is-speaking {
   box-shadow: inset 0 0 0 3px var(--accent);
+}
+/* The speaking ring is its own element, so only it re-renders on activeSpeaker */
+.rtile-ring {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  transition: box-shadow 160ms var(--ease);
+}
+.rtile-more {
+  display: grid;
+  place-items: center;
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: var(--text-heading);
+  color: var(--chalk-muted);
 }
 .rtile-video {
   width: 100%;

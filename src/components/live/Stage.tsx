@@ -1,53 +1,83 @@
 'use client'
 
-import React, { useEffect, useRef } from 'react'
+import React, { memo, useEffect, useMemo, useRef, useState } from 'react'
 
 import { IconMicOff } from './icons'
 import { initials, type Person } from './people'
+import {
+  type Meeting,
+  useActiveIds,
+  useBoard,
+  useIsSpeaking,
+  useMediaQuery,
+  useMeetingObject,
+  useStagePeople,
+} from './useMeeting'
 
-/** Plays one MediaStreamTrack. Re-binds only when the track itself changes. */
-function TrackVideo({
-  track,
-  mirror,
-  fit,
-}: {
-  track: MediaStreamTrack
-  mirror?: boolean
-  fit?: 'cover' | 'contain'
-}) {
+/** Most tiles on the stage at once (matches the presets' max_video_streams). */
+export const STAGE_CAP_DESKTOP = 9
+export const STAGE_CAP_MOBILE = 4
+
+type VideoTarget = {
+  registerVideoElement: (el: HTMLVideoElement, isPreview?: boolean) => void
+  deregisterVideoElement: (el?: HTMLVideoElement, isPreview?: boolean) => void
+  registerScreenshareVideoElement: (el: HTMLVideoElement) => void
+  deregisterScreenshareVideoElement: (el: HTMLVideoElement) => void
+}
+
+const targetOf = (meeting: Meeting, p: Person) =>
+  (p.isSelf ? meeting.self : p.remote) as unknown as VideoTarget | null
+
+/**
+ * A participant's camera. The SDK binds the element (registerVideoElement) and keeps it
+ * playing across track changes and reconnects. The element stays mounted while the tile
+ * lives; with the camera off it is hidden, not removed.
+ */
+function TileVideo({ person }: { person: Person }) {
+  const meeting = useMeetingObject()
   const ref = useRef<HTMLVideoElement>(null)
+  const target = targetOf(meeting, person)
   useEffect(() => {
     const el = ref.current
-    if (!el) return
-    el.srcObject = new MediaStream([track])
-    el.play().catch((): undefined => undefined)
+    if (!el || !target?.registerVideoElement) return
+    // Self: a local preview (not added to picture-in-picture)
+    target.registerVideoElement(el, person.isSelf || undefined)
     return () => {
-      el.srcObject = null
+      try {
+        target.deregisterVideoElement(el, person.isSelf || undefined)
+      } catch {
+        /* participant already gone */
+      }
     }
-  }, [track])
+  }, [target, person.isSelf])
   return (
     <video
       ref={ref}
       autoPlay
       playsInline
       muted
-      className={`rtile-video${mirror ? ' is-mirror' : ''}${fit === 'contain' ? ' is-contain' : ''}`}
+      hidden={!person.video}
+      className={`rtile-video${person.isSelf ? ' is-mirror' : ''}`}
     />
   )
 }
 
-function Tile({ person, speaking, small }: { person: Person; speaking: boolean; small?: boolean }) {
+/** The speaking ring: the only part of a tile that re-renders on activeSpeaker. */
+function SpeakingRing({ peerId, audio }: { peerId: string; audio: boolean }) {
+  const meeting = useMeetingObject()
+  const speaking = useIsSpeaking(meeting, peerId)
+  return <span className={`rtile-ring${speaking && audio ? ' is-speaking' : ''}`} aria-hidden />
+}
+
+const Tile = memo(function Tile({ person, small }: { person: Person; small?: boolean }) {
   return (
-    <figure
-      className={`rtile${speaking && person.audio ? ' is-speaking' : ''}${small ? ' is-small' : ''}`}
-    >
-      {person.videoTrack ? (
-        <TrackVideo track={person.videoTrack} mirror={person.isSelf} />
-      ) : (
+    <figure className={`rtile${small ? ' is-small' : ''}`}>
+      <TileVideo person={person} />
+      {!person.video ? (
         <div className="rtile-avatar" aria-hidden>
           <span>{initials(person.name)}</span>
         </div>
-      )}
+      ) : null}
       <figcaption className="rtile-name">
         {!person.audio ? <IconMicOff width={16} height={16} aria-label="Muted" /> : null}
         <span>
@@ -56,12 +86,38 @@ function Tile({ person, speaking, small }: { person: Person; speaking: boolean; 
         </span>
         {person.presenter ? <span className="rtile-role">Teacher</span> : null}
       </figcaption>
+      <SpeakingRing peerId={person.peerId} audio={person.audio} />
     </figure>
   )
+})
+
+/** The shared screen, bound with registerScreenshareVideoElement. Always mounted. */
+function ScreenVideo({ sharer }: { sharer: Person | null }) {
+  const meeting = useMeetingObject()
+  const ref = useRef<HTMLVideoElement>(null)
+  const target = sharer ? targetOf(meeting, sharer) : null
+  useEffect(() => {
+    const el = ref.current
+    if (!el || !target?.registerScreenshareVideoElement) return
+    target.registerScreenshareVideoElement(el)
+    return () => {
+      try {
+        target.deregisterScreenshareVideoElement(el)
+      } catch {
+        /* participant already gone */
+      }
+      el.srcObject = null
+    }
+  }, [target])
+  return <video ref={ref} autoPlay playsInline muted className="rtile-video is-contain" />
 }
 
-/** Mounts the whiteboard plugin's element (one iframe for the whole meeting). */
-function BoardView({ element }: { element: HTMLElement }) {
+/**
+ * Hosts the whiteboard plugin's element (one iframe for the meeting). Mounted the first time
+ * the board opens and then kept: closing the board hides it, so reopening is instant and the
+ * board keeps its state.
+ */
+function BoardHost({ element, hidden }: { element: HTMLElement; hidden: boolean }) {
   const ref = useRef<HTMLDivElement>(null)
   useEffect(() => {
     const host = ref.current
@@ -71,7 +127,7 @@ function BoardView({ element }: { element: HTMLElement }) {
       if (element.parentNode === host) host.removeChild(element)
     }
   }, [element])
-  return <div ref={ref} className="stage-board" />
+  return <div ref={ref} className="stage-board" hidden={hidden} />
 }
 
 /** Columns and rows for n tiles; the CSS sizes tiles to fill the stage. */
@@ -82,70 +138,88 @@ const gridVars = (n: number): React.CSSProperties => {
 }
 
 /**
- * The stage: whiteboard or shared screen big with people in a strip, otherwise a grid of
- * everyone on stage.
+ * The stage. One stable list of tiles (keyed by userId) in one parent, laid out by CSS: a grid
+ * of everyone on stage, or, while a screen is shared or the whiteboard is open, the content big
+ * with the tiles in a strip. Switching layouts never remounts a tile or its <video>.
+ * At most 9 tiles (4 on phones) with a "+N" tile; people in the SDK's `active` map (whose video
+ * the SDK consumes) get the slots first.
  */
-export function Stage({
-  people,
-  speaker,
-  board,
+export const Stage = memo(function Stage({
   presenter,
+  whiteboard,
 }: {
-  people: Person[]
-  speaker: string | null
-  board?: HTMLElement
   presenter: boolean
+  whiteboard: boolean
 }) {
-  const sharer = people.find((p) => p.screen && p.screenTrack)
+  const meeting = useMeetingObject()
+  const people = useStagePeople(meeting)
+  const activeIds = useActiveIds(meeting)
+  const board = useBoard(meeting, whiteboard)
+  const phone = useMediaQuery('(max-width: 720px)')
+  const cap = phone ? STAGE_CAP_MOBILE : STAGE_CAP_DESKTOP
 
-  if (!people.length && !board) {
-    return (
-      <div className="stage-empty">
-        <h2>
-          {presenter ? 'Turn on your camera or share your screen' : 'Waiting for the teacher'}
-        </h2>
-        <p>
-          {presenter
-            ? 'Students see whoever is on stage here.'
-            : 'The teacher appears here as soon as they are on stage.'}
-        </p>
-      </div>
-    )
-  }
+  // The board iframe is created once and kept after its first opening
+  const [boardEl, setBoardEl] = useState<HTMLElement | null>(null)
+  if (board.active && board.element && board.element !== boardEl) setBoardEl(board.element)
 
-  if (board || sharer) {
-    return (
-      <div className="stage-focus">
-        <div className="stage-focus-main">
-          {board ? (
-            <BoardView element={board} />
-          ) : (
-            <div className="stage-screen">
-              <TrackVideo track={sharer!.screenTrack!} fit="contain" />
-              <p className="rtile-name">
-                <span>
-                  {sharer!.isSelf ? 'You are sharing your screen' : `${sharer!.name} is sharing`}
-                </span>
-              </p>
-            </div>
-          )}
-        </div>
-        {people.length ? (
-          <div className="stage-strip">
-            {people.map((p) => (
-              <Tile key={p.peerId} person={p} speaking={speaker === p.peerId} small />
-            ))}
-          </div>
-        ) : null}
-      </div>
-    )
-  }
+  const sharer = useMemo(() => people.find((p) => p.screen) ?? null, [people])
+  const focus = board.active || Boolean(sharer)
+
+  const { shown, more } = useMemo(() => {
+    if (people.length <= cap) return { shown: people, more: 0 }
+    const active = new Set(activeIds)
+    // Teachers and you first, then whoever the SDK is streaming, then the rest
+    const rank = (p: Person) => (p.presenter ? 0 : p.isSelf ? 1 : active.has(p.peerId) ? 2 : 3)
+    const ranked = [...people].sort((a, b) => rank(a) - rank(b))
+    const keep = new Set(ranked.slice(0, cap - 1).map((p) => p.userId))
+    // Keep the stage order (teachers first, then by name) among the ones shown
+    return { shown: people.filter((p) => keep.has(p.userId)), more: people.length - keep.size }
+  }, [people, activeIds, cap])
+
+  const count = shown.length + (more ? 1 : 0)
 
   return (
-    <div className="stage-grid" style={gridVars(people.length)}>
-      {people.map((p) => (
-        <Tile key={p.peerId} person={p} speaking={speaker === p.peerId} />
-      ))}
+    <div className={`stage-root${focus ? ' stage-focus' : ''}`}>
+      <div className="stage-focus-main" hidden={!focus}>
+        {boardEl ? <BoardHost element={boardEl} hidden={!board.active} /> : null}
+        <div className="stage-screen" hidden={board.active || !sharer}>
+          <ScreenVideo sharer={sharer} />
+          {sharer ? (
+            <p className="rtile-name">
+              <span>
+                {sharer.isSelf ? 'You are sharing your screen' : `${sharer.name} is sharing`}
+              </span>
+            </p>
+          ) : null}
+        </div>
+      </div>
+      {!count && !focus ? (
+        <div className="stage-empty">
+          <h2>
+            {presenter ? 'Turn on your camera or share your screen' : 'Waiting for the teacher'}
+          </h2>
+          <p>
+            {presenter
+              ? 'Students see whoever is on stage here.'
+              : 'The teacher appears here as soon as they are on stage.'}
+          </p>
+        </div>
+      ) : null}
+      <div
+        className={focus ? 'stage-strip' : 'stage-grid'}
+        style={focus ? undefined : gridVars(count)}
+        hidden={!count}
+      >
+        {shown.map((p) => (
+          <Tile key={p.userId} person={p} small={focus} />
+        ))}
+        {more ? (
+          <figure className={`rtile rtile-more${focus ? ' is-small' : ''}`}>
+            <span>+{more}</span>
+            <figcaption className="sr-only">{more} more on stage</figcaption>
+          </figure>
+        ) : null}
+      </div>
     </div>
   )
-}
+})

@@ -3,6 +3,7 @@
 import React from 'react'
 
 import { IconClose } from './icons'
+import { useChatUnread, useHands, useMeetingObject } from './useMeeting'
 
 export type Panel = 'people' | 'requests' | 'chat' | 'devices'
 
@@ -10,20 +11,21 @@ export type Panel = 'people' | 'requests' | 'chat' | 'devices'
 export function RoomPanel({
   panel,
   tabs,
-  hands,
-  unread,
+  presenter,
   onSelect,
   onClose,
   children,
 }: {
   panel: Panel
   tabs: { id: Panel; label: string }[]
-  hands: number
-  unread: number
+  presenter: boolean
   onSelect: (id: Panel) => void
   onClose: () => void
   children: React.ReactNode
 }) {
+  const meeting = useMeetingObject()
+  const hands = useHands(meeting, presenter).length
+  const unread = useChatUnread(meeting)
   return (
     <aside className="room-panel" aria-label="Class panel">
       <div className="room-panel-head">
