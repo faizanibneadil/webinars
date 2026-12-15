@@ -7,7 +7,14 @@
 //
 // Fake people use canvas video. A few helpers are exposed on window.__mockRoom for testing:
 //   raiseHand(name?), chat(name, text), reconnect(), drop(), endClass(), toggleWhiteboard(),
-//   shareScreen(), grant(audio, video), deny(), kickMe()
+//   shareScreen(), grant(audio, video), deny(), kickMe(),
+//   addMany(n, spreadMs?)   n students join (spread over spreadMs, like a join wave)
+//   removeMany(n)           n students leave
+//   chatBurst(n, everyMs?)  n chat messages from students
+//   speakerChurn(n, everyMs?) n activeSpeaker events across the people on stage
+//   score(n)                your upload quality (mediaScoreUpdate, 0-10)
+//   plugDevice()            a new camera appears (deviceListUpdate)
+//   sent                    broadcast messages sent by you, with their targets
 
 import type { RoomRole } from './types'
 import { MSG_CLASS_ENDED, MSG_STAGE_ALLOW, WHITEBOARD_PLUGIN_ID } from './types'
@@ -94,6 +101,30 @@ const canvasTrack = (
   return track
 }
 
+/** Elements registered with register*VideoElement, kept playing the current track (like the SDK). */
+class VideoBinding {
+  private els = new Set<HTMLVideoElement>()
+  constructor(private track: () => MediaStreamTrack | null) {}
+  add(el: HTMLVideoElement) {
+    this.els.add(el)
+    this.bind(el)
+  }
+  remove(el?: HTMLVideoElement) {
+    if (!el || !this.els.delete(el)) return
+    el.srcObject = null
+  }
+  refresh() {
+    this.els.forEach((el) => this.bind(el))
+  }
+  private bind(el: HTMLVideoElement) {
+    const t = this.track()
+    const cur = (el.srcObject as MediaStream | null)?.getVideoTracks()[0]
+    if (cur === t) return
+    el.srcObject = t ? new MediaStream([t]) : null
+    if (t) el.play().catch((): undefined => undefined)
+  }
+}
+
 class MockParticipant extends Emitter {
   id: string
   userId: string
@@ -112,6 +143,10 @@ class MockParticipant extends Emitter {
     audio: null,
   }
   private _stage: string
+  private videoEls = new VideoBinding(() => (this.videoEnabled ? this.videoTrack : null))
+  private screenEls = new VideoBinding(() =>
+    this.screenShareEnabled ? this.screenShareTracks.video : null,
+  )
   constructor(
     private room: MockMeeting,
     opts: { id: string; name: string; presenter?: boolean; video?: boolean; audio?: boolean },
@@ -132,13 +167,38 @@ class MockParticipant extends Emitter {
   setStageStatus(s: string) {
     this._stage = s
     this.room.participants.joined.emit('stageStatusUpdate', this)
+    this.room.syncActive()
   }
   setVideo(on: boolean) {
+    this.videoTrack?.stop()
     this.videoEnabled = on
     this.videoTrack = on
       ? canvasTrack(this.name, palette[Number(this.id.replace(/\D/g, '')) % palette.length])
       : null
+    this.videoEls?.refresh()
     this.room?.participants?.joined.emit('videoUpdate', this, { videoEnabled: on })
+  }
+  setScreen(on: boolean) {
+    this.screenShareTracks.video?.stop()
+    this.screenShareEnabled = on
+    this.screenShareTracks = {
+      video: on ? canvasTrack(this.name, '#203a6a', true) : null,
+      audio: null,
+    }
+    this.screenEls.refresh()
+    this.room.participants.joined.emit('screenShareUpdate', this, { screenShareEnabled: on })
+  }
+  registerVideoElement(el: HTMLVideoElement) {
+    this.videoEls.add(el)
+  }
+  deregisterVideoElement(el?: HTMLVideoElement) {
+    this.videoEls.remove(el)
+  }
+  registerScreenshareVideoElement(el: HTMLVideoElement) {
+    this.screenEls.add(el)
+  }
+  deregisterScreenshareVideoElement(el: HTMLVideoElement) {
+    this.screenEls.remove(el)
   }
   async disableAudio() {
     this.audioEnabled = false
@@ -149,6 +209,7 @@ class MockParticipant extends Emitter {
   }
   async kick() {
     this.room.participants.joined.delete(this.id)
+    this.room.syncActive()
   }
   /** Test helper: the student turns on media the teacher did not allow (console trick). */
   cheat(kind: 'audio' | 'video') {
@@ -177,6 +238,11 @@ class MockSelf extends Emitter {
     audio: null,
   }
   _stage: string
+  private videoEls = new VideoBinding(() => (this.videoEnabled ? this.videoTrack : null))
+  private screenEls = new VideoBinding(() =>
+    this.screenShareEnabled ? this.screenShareTracks.video : null,
+  )
+  extraDevices: { deviceId: string; kind: string; label: string; groupId: string }[] = []
   constructor(
     private room: MockMeeting,
     name: string,
@@ -209,32 +275,53 @@ class MockSelf extends Emitter {
   }
   async enableVideo() {
     if (!this.canProduce()) throw new Error('Not on stage')
+    if (this.videoEnabled) return
     this.videoEnabled = true
     this.videoTrack = canvasTrack(`${this.name} (you)`, '#24553f', false, true)
+    this.videoEls.refresh()
     this.emit('videoUpdate', { videoEnabled: true, videoTrack: this.videoTrack })
   }
   async disableVideo() {
     this.videoTrack?.stop()
     this.videoEnabled = false
     this.videoTrack = null
+    this.videoEls.refresh()
     this.emit('videoUpdate', { videoEnabled: false })
   }
   async enableScreenShare() {
     this.screenShareEnabled = true
     this.screenShareTracks = { video: canvasTrack(this.name, '#203a6a', true), audio: null }
+    this.screenEls.refresh()
     this.emit('screenShareUpdate', { screenShareEnabled: true })
   }
   async disableScreenShare() {
     this.screenShareTracks.video?.stop()
     this.screenShareEnabled = false
     this.screenShareTracks = { video: null, audio: null }
+    this.screenEls.refresh()
     this.emit('screenShareUpdate', { screenShareEnabled: false })
+  }
+  /** isPreview: a local preview (the lobby, your own tile) */
+  registerVideoElement(el: HTMLVideoElement, _isPreview?: boolean) {
+    this.videoEls.add(el)
+  }
+  deregisterVideoElement(el?: HTMLVideoElement, _isPreview?: boolean) {
+    this.videoEls.remove(el)
+  }
+  registerScreenshareVideoElement(el: HTMLVideoElement) {
+    this.screenEls.add(el)
+  }
+  deregisterScreenshareVideoElement(el: HTMLVideoElement) {
+    this.screenEls.remove(el)
   }
   async getAudioDevices() {
     return [{ deviceId: 'mic-1', kind: 'audioinput', label: 'Mock microphone', groupId: '' }]
   }
   async getVideoDevices() {
-    return [{ deviceId: 'cam-1', kind: 'videoinput', label: 'Mock camera', groupId: '' }]
+    return [
+      { deviceId: 'cam-1', kind: 'videoinput', label: 'Mock camera', groupId: '' },
+      ...this.extraDevices,
+    ]
   }
   async getSpeakerDevices() {
     return [{ deviceId: 'spk-1', kind: 'audiooutput', label: 'Mock speaker', groupId: '' }]
@@ -300,9 +387,20 @@ export class MockMeeting {
   self: MockSelf
   participants: Emitter & {
     joined: MockMap<MockParticipant>
+    active: MockMap<MockParticipant>
+    viewMode: string
+    currentPage: number
+    lastActiveSpeaker: string
+    maxActiveParticipantsCount: number
+    readonly pageCount: number
+    setViewMode: (mode: string) => Promise<void>
+    setPage: (page: number) => Promise<void>
+    setMaxActiveParticipantsCount: (n: number) => void
     broadcastMessage: (type: string, payload: any, target?: any) => Promise<void>
     kickAll: () => Promise<void>
   }
+  /** Broadcasts you sent, with their targets (for tests) */
+  sent: { type: string; payload: any; target?: any }[] = []
   stage: Emitter & Record<string, any>
   chat: Emitter & { messages: any[]; sendTextMessage: (t: string) => Promise<void> }
   recording: Emitter & {
@@ -318,7 +416,7 @@ export class MockMeeting {
   }
   private requests: { displayName: string; userId: string; peerId: string }[] = []
   private timers: number[] = []
-  private nextId = 10
+  nextId = 10
 
   constructor(
     private role: RoomRole,
@@ -329,13 +427,41 @@ export class MockMeeting {
     this.self = new MockSelf(this, myName, role)
 
     const joined = new MockMap<MockParticipant>()
-    this.participants = Object.assign(new Emitter(), {
-      joined,
+    const active = new MockMap<MockParticipant>()
+    const parts = new Emitter() as any
+    parts.joined = joined
+    parts.active = active
+    parts.viewMode = 'ACTIVE_GRID'
+    parts.currentPage = 1
+    parts.lastActiveSpeaker = ''
+    parts.maxActiveParticipantsCount = 9
+    Object.defineProperty(parts, 'pageCount', {
+      get: () => Math.max(1, Math.ceil(joined.size / parts.maxActiveParticipantsCount)),
+    })
+    const pageEvent = (name: string) =>
+      parts.emit(name, {
+        viewMode: parts.viewMode,
+        currentPage: parts.currentPage,
+        pageCount: parts.pageCount,
+      })
+    parts.setViewMode = async (mode: string) => {
+      parts.viewMode = mode
+      parts.currentPage = 1
+      pageEvent('viewModeChanged')
+    }
+    parts.setPage = async (page: number) => {
+      parts.currentPage = Math.min(Math.max(1, page), parts.pageCount)
+      pageEvent('pageChanged')
+    }
+    parts.setMaxActiveParticipantsCount = (n: number) => {
+      parts.maxActiveParticipantsCount = n
+      room.syncActive()
+    }
+    this.participants = Object.assign(parts, {
       broadcastMessage: async (type: string, payload: any, target?: any) => {
-        // Echo to the other side of the simulation: the "students" never react to it.
-        void type
-        void payload
-        void target
+        // Recorded for tests; the simulated people never react to it
+        room.sent.push({ type, payload, target })
+        if (room.sent.length > 200) room.sent.shift()
       },
       kickAll: async () => {
         joined.toArray().forEach((p) => joined.delete(p.id))
@@ -423,11 +549,23 @@ export class MockMeeting {
     void opts
   }
 
-  private later(ms: number, fn: () => void) {
+  /** The SDK's `active` map: the people on stage, up to maxActiveParticipantsCount. */
+  syncActive() {
+    const { joined, active, maxActiveParticipantsCount: max } = this.participants
+    const want = joined
+      .toArray()
+      .filter((p) => p.presetName.startsWith('webinar_presenter') || p.stageStatus === 'ON_STAGE')
+      .slice(0, max)
+    const ids = new Set(want.map((p) => p.id))
+    for (const p of active.toArray()) if (!ids.has(p.id)) active.delete(p.id)
+    for (const p of want) if (!active.get(p.id)) active.add(p)
+  }
+
+  later(ms: number, fn: () => void) {
     this.timers.push(window.setTimeout(fn, ms))
   }
 
-  private addChat(displayName: string, userId: string, message: string) {
+  addChat(displayName: string, userId: string, message: string) {
     const msg = {
       id: `m${Date.now()}${Math.random()}`,
       type: 'text',
@@ -441,12 +579,10 @@ export class MockMeeting {
     this.chat.emit('chatUpdate', { action: 'add', message: msg, messages: this.chat.messages })
   }
 
-  private addPerson(
-    name: string,
-    opts: { presenter?: boolean; video?: boolean; audio?: boolean } = {},
-  ) {
+  addPerson(name: string, opts: { presenter?: boolean; video?: boolean; audio?: boolean } = {}) {
     const p = new MockParticipant(this, { id: `p${this.nextId++}`, name, ...opts })
     this.participants.joined.add(p)
+    if (opts.presenter) this.syncActive()
     return p
   }
 
@@ -491,10 +627,30 @@ export class MockMeeting {
     }
     this.self.emit('roomJoined', { reconnected: false })
     this.expose()
+    // Upload quality reports while you send media (the SDK sends them every few seconds)
+    this.timers.push(
+      window.setInterval(() => {
+        if (this.self.videoEnabled) this.score(9, 'video')
+        if (this.self.audioEnabled) this.score(10, 'audio')
+      }, 3000),
+    )
+  }
+
+  score(n: number, kind = 'video') {
+    this.self.emit('mediaScoreUpdate', {
+      kind,
+      isScreenshare: false,
+      score: n,
+      participantId: this.self.id,
+      scoreStats: {},
+    })
   }
 
   async leave(state = 'left') {
-    this.timers.forEach((t) => window.clearTimeout(t))
+    this.timers.forEach((t) => {
+      window.clearTimeout(t)
+      window.clearInterval(t)
+    })
     this.self.roomJoined = false
     this.self.emit('roomLeft', { state })
   }
@@ -560,14 +716,67 @@ export class MockMeeting {
           .toArray()
           .find((p) => p.presetName === 'webinar_presenter')
         if (!t) return
-        t.screenShareEnabled = !t.screenShareEnabled
-        t.screenShareTracks = {
-          video: t.screenShareEnabled ? canvasTrack(t.name, '#203a6a', true) : null,
-          audio: null,
+        t.setScreen(!t.screenShareEnabled)
+      },
+      /** n students join; with spreadMs > 0 they arrive one by one over that time */
+      addMany: (n: number, spreadMs = 0) => {
+        const add = () => room.addPerson(`Student ${String(room.nextId).padStart(4, '0')}`)
+        if (!spreadMs) {
+          for (let i = 0; i < n; i++) add()
+          return
         }
-        room.participants.joined.emit('screenShareUpdate', t, {
-          screenShareEnabled: t.screenShareEnabled,
-        })
+        for (let i = 0; i < n; i++) room.later(Math.round((i * spreadMs) / n), add)
+      },
+      removeMany: (n: number) => {
+        const viewers = room.participants.joined
+          .toArray()
+          .filter((p) => p.presetName === 'webinar_viewer')
+          .slice(-n)
+        viewers.forEach((p) => room.participants.joined.delete(p.id))
+      },
+      chatBurst: (n: number, everyMs = 0) => {
+        const names = ['Bilal Ahmed', 'Hamza Ali', 'Ayesha Malik', 'Zainab Raza']
+        for (let i = 0; i < n; i++) {
+          const send = () =>
+            room.addChat(
+              names[i % names.length],
+              `u-${names[i % names.length]}`,
+              `Message ${i + 1}`,
+            )
+          if (everyMs) room.later(i * everyMs, send)
+          else send()
+        }
+      },
+      speakerChurn: (n: number, everyMs = 80) => {
+        const ids = [
+          room.self.id,
+          ...room.participants.joined
+            .toArray()
+            .filter(
+              (p) => p.presetName.startsWith('webinar_presenter') || p.stageStatus === 'ON_STAGE',
+            )
+            .map((p) => p.id),
+        ]
+        for (let i = 0; i < n; i++)
+          room.later(i * everyMs, () => {
+            const peerId = ids[i % ids.length]
+            room.participants.lastActiveSpeaker = peerId
+            room.participants.emit('activeSpeaker', { peerId, volume: 60 })
+          })
+      },
+      score: (n: number, kind = 'video') => room.score(n, kind),
+      plugDevice: () => {
+        const d = {
+          deviceId: `cam-${room.self.extraDevices.length + 2}`,
+          kind: 'videoinput',
+          label: `USB camera ${room.self.extraDevices.length + 1}`,
+          groupId: '',
+        }
+        room.self.extraDevices.push(d)
+        room.self.emit('deviceListUpdate', { added: [d], removed: [], devices: [d] })
+      },
+      get sent() {
+        return room.sent
       },
       grant: (audio = true, video = false) => room.grantSelf(audio, video),
       /** A student (not a teacher) sends a fake "class ended" or allowance message */
