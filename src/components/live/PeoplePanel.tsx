@@ -1,13 +1,12 @@
 'use client'
 
-import React, { useEffect, useRef, useState } from 'react'
+import React, { useEffect, useState } from 'react'
 
 import { IconHand } from '@/components/ui/icons'
 
-import { IconCam, IconFile, IconMic, IconMicOff, IconSend } from './icons'
+import { IconCam, IconMic, IconMicOff } from './icons'
 import { initials, type Person } from './people'
 import type { StageAllowance } from './types'
-import type { Meeting } from './useMeeting'
 
 type Choice = 'audio' | 'video' | 'both'
 const toAllowance = (c: Choice): StageAllowance => ({
@@ -23,7 +22,7 @@ const choiceLabels: Record<Choice, string> = {
   both: 'Mic and camera',
 }
 
-type Who = { userId: string; peerId: string; name: string }
+export type Who = { userId: string; peerId: string; name: string }
 
 /** Allow a raised hand with mic, camera or both, or decline it. */
 function AllowControls({
@@ -289,200 +288,6 @@ export function PeoplePanel({
           <p className="people-note">No one else yet.</p>
         )}
       </section>
-    </div>
-  )
-}
-
-type ChatMessage = {
-  id: string
-  type: string
-  link?: string
-  name?: string
-  displayName?: string
-  userId?: string
-  message?: string
-  time?: Date | string
-}
-
-const timeOf = (t?: Date | string) => {
-  if (!t) return ''
-  const d = new Date(t)
-  return Number.isNaN(d.getTime())
-    ? ''
-    : d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })
-}
-
-export function ChatPanel({ meeting, selfUserId }: { meeting: Meeting; selfUserId: string }) {
-  const messages = (meeting.chat?.messages ?? []) as unknown as ChatMessage[]
-  const [text, setText] = useState('')
-  const [error, setError] = useState<string | null>(null)
-  const [sending, setSending] = useState(false)
-  const listRef = useRef<HTMLOListElement>(null)
-
-  useEffect(() => {
-    const el = listRef.current
-    if (el) el.scrollTop = el.scrollHeight
-  }, [messages.length])
-
-  const send = async (e: React.FormEvent) => {
-    e.preventDefault()
-    const body = text.trim()
-    if (!body || sending) return
-    setSending(true)
-    setError(null)
-    try {
-      await meeting.chat.sendTextMessage(body)
-      setText('')
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Message not sent. Try again.')
-    } finally {
-      setSending(false)
-    }
-  }
-
-  return (
-    <div className="chat">
-      {messages.length ? (
-        <ol className="chat-list" ref={listRef}>
-          {messages.map((m) => {
-            const mine = m.userId === selfUserId
-            return (
-              <li key={m.id} className={`chat-msg${mine ? ' is-mine' : ''}`}>
-                <p className="chat-meta">
-                  <strong>{mine ? 'You' : m.displayName || 'Someone'}</strong> {timeOf(m.time)}
-                </p>
-                <p className="chat-text">
-                  {m.type === 'text' ? (
-                    m.message
-                  ) : m.link && /^https:\/\//.test(m.link) ? (
-                    <a
-                      className="chat-file"
-                      href={m.link}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                    >
-                      <IconFile width={16} height={16} />
-                      {m.type === 'image' ? 'Open image' : m.name || 'Open file'}
-                    </a>
-                  ) : (
-                    'Shared a file'
-                  )}
-                </p>
-              </li>
-            )
-          })}
-        </ol>
-      ) : (
-        <div className="panel-empty">
-          <p>No messages yet. Say hello to the class.</p>
-        </div>
-      )}
-      <form className="chat-form" onSubmit={send}>
-        <label className="sr-only" htmlFor="chat-input">
-          Message
-        </label>
-        <input
-          id="chat-input"
-          className="room-input"
-          value={text}
-          maxLength={1000}
-          placeholder="Message the class"
-          autoComplete="off"
-          onChange={(e) => setText(e.target.value)}
-        />
-        <button
-          type="submit"
-          className="room-icon-btn is-accent"
-          aria-label="Send"
-          disabled={sending || !text.trim()}
-        >
-          <IconSend />
-        </button>
-      </form>
-      {error ? <p className="chat-error">{error}</p> : null}
-    </div>
-  )
-}
-
-type Device = { deviceId: string; label: string; kind: string }
-
-export function DevicesPanel({ meeting, canProduce }: { meeting: Meeting; canProduce: boolean }) {
-  const [lists, setLists] = useState<{ audio: Device[]; video: Device[]; speaker: Device[] }>({
-    audio: [],
-    video: [],
-    speaker: [],
-  })
-  const [current, setCurrent] = useState<{ audio?: string; video?: string; speaker?: string }>({})
-  const [error, setError] = useState<string | null>(null)
-
-  useEffect(() => {
-    let alive = true
-    const self = meeting.self
-    Promise.all([
-      self.getAudioDevices().catch((): never[] => []),
-      self.getVideoDevices().catch((): never[] => []),
-      self.getSpeakerDevices().catch((): never[] => []),
-    ]).then(([audio, video, speaker]) => {
-      if (!alive) return
-      setLists({ audio, video, speaker } as unknown as typeof lists)
-      try {
-        const cur = self.getCurrentDevices()
-        setCurrent({
-          audio: cur.audio?.deviceId,
-          video: cur.video?.deviceId,
-          speaker: cur.speaker?.deviceId,
-        })
-      } catch {
-        /* no devices yet */
-      }
-    })
-    return () => {
-      alive = false
-    }
-  }, [meeting])
-
-  const pick = async (kind: 'audio' | 'video' | 'speaker', id: string) => {
-    const device = lists[kind].find((d) => d.deviceId === id)
-    if (!device) return
-    setError(null)
-    try {
-      await meeting.self.setDevice(device as unknown as MediaDeviceInfo)
-      setCurrent((c) => ({ ...c, [kind]: id }))
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not switch device.')
-    }
-  }
-
-  const select = (kind: 'audio' | 'video' | 'speaker', label: string) => (
-    <label className="device-field">
-      <span>{label}</span>
-      <select
-        className="room-select"
-        value={current[kind] ?? ''}
-        onChange={(e) => pick(kind, e.target.value)}
-        disabled={!lists[kind].length}
-      >
-        {!lists[kind].length ? <option value="">None found</option> : null}
-        {lists[kind].map((d, i) => (
-          <option key={d.deviceId || i} value={d.deviceId}>
-            {d.label || `${label} ${i + 1}`}
-          </option>
-        ))}
-      </select>
-    </label>
-  )
-
-  return (
-    <div className="devices">
-      {canProduce ? select('audio', 'Microphone') : null}
-      {canProduce ? select('video', 'Camera') : null}
-      {select('speaker', 'Speaker')}
-      {!canProduce ? (
-        <p className="people-note">
-          Your mic and camera stay off while you watch. Raise your hand to ask to speak.
-        </p>
-      ) : null}
-      {error ? <p className="chat-error">{error}</p> : null}
     </div>
   )
 }
