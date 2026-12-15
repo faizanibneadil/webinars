@@ -1,14 +1,14 @@
 import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
-import type { PayloadRequest } from 'payload'
 import React from 'react'
 
-import { canAccessWebinar, canManageWebinar } from '@/access/webinars'
+import { checkIsAdmin } from '@/access'
+import { getAccessScope, webinarRights } from '@/access/webinars'
 import { LiveRoom } from '@/components/live/LiveRoom'
 import { RoomNotice } from '@/components/live/RoomNotice'
 import type { RoomClass } from '@/components/live/types'
 import { requireUser } from '@/lib/session'
-import { getPayloadClient } from '@/lib/teacher'
+import { getRequest } from '@/lib/request'
 import type { User, Webinar } from '@/payload-types'
 import { isRealtimeConfigured } from '@/realtime/client'
 import { isRemoved } from '@/realtime/removed'
@@ -40,15 +40,19 @@ export default async function LiveClassPage({
   const num = Number(id)
   if (!Number.isInteger(num) || num <= 0) notFound()
 
-  const payload = await getPayloadClient()
-  const webinar = (await payload
-    .findByID({ collection: 'webinars', id: num, depth: 0, overrideAccess: true })
-    .catch((): null => null)) as Webinar | null
+  const req = await getRequest(user)
+  // The access scope loads alongside the class; the rights are then worked out from the doc
+  const loadWebinar: Promise<Webinar | null> = req.payload
+    .findByID({ collection: 'webinars', id: num, depth: 0, overrideAccess: true, req })
+    .catch((): null => null)
+  // Admins need no scope; for everyone else it is cached on req for webinarRights below
+  const loadScope = checkIsAdmin(user) ? null : getAccessScope(req, user).catch((): null => null)
+  const [webinar] = await Promise.all([loadWebinar, loadScope])
   if (!webinar) notFound()
 
-  const req = { payload, user, context: {} } as unknown as PayloadRequest
-  const presenter = await canManageWebinar(req, num, user)
-  const allowed = presenter || (await canAccessWebinar(req, num, user))
+  const rights = await webinarRights(req, webinar, user)
+  const presenter = rights.manage
+  const allowed = rights.access
   // Users who cannot see the class (no access, or a draft for a student) get the same answer
   // as a missing class, so the page does not reveal that it exists.
   if (!allowed) notFound()

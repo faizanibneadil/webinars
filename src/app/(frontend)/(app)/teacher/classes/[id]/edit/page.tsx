@@ -18,12 +18,13 @@ export default async function EditClassPage({ params }: { params: Promise<{ id: 
   const num = Number(id)
   if (!Number.isInteger(num) || num <= 0) notFound()
 
-  const courses = await getMyCourses(gate.user)
-  const [webinar] = await getMyWebinars(gate.user, {
-    courseIds: courses.map((c) => c.id),
-    extra: { id: { equals: num } },
-    limit: 1,
-  })
+  const [courses, [webinar]] = await Promise.all([
+    getMyCourses(gate.user),
+    getMyWebinars(gate.user, {
+      extra: { id: { equals: num } },
+      limit: 1,
+    }),
+  ])
   if (!webinar) notFound()
 
   // Keep the current course in the list even if this teacher only co-hosts the class

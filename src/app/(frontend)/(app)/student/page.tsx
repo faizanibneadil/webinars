@@ -10,7 +10,13 @@ import { LocalTime } from '@/components/teacher/LocalTime'
 import { StatusPill } from '@/components/teacher/StatusPill'
 import { IconCalendar, IconRecording } from '@/components/ui/icons'
 import { getPayloadClient, requireStudent } from '@/lib/student'
-import { findMyUpcoming, isSoon, findRecordings, getMyEnrollments } from '@/lib/studentData'
+import {
+  findRecordings,
+  findUpcomingClasses,
+  getMyEnrollments,
+  isSoon,
+  pickUpcoming,
+} from '@/lib/studentData'
 import { getPeople, personLabel, relId } from '@/lib/teacher'
 
 export const metadata: Metadata = { title: 'My classes' }
@@ -20,11 +26,12 @@ export default async function StudentHome() {
   const user = await requireStudent('/student')
   const payload = await getPayloadClient()
 
-  const mine = await getMyEnrollments(payload, user)
-  const [upcoming, recordings] = await Promise.all([
-    findMyUpcoming(payload, user, mine),
+  const [mine, classes, recordings] = await Promise.all([
+    getMyEnrollments(payload, user),
+    findUpcomingClasses(payload, user),
     findRecordings(payload, user, { limit: 4 }),
   ])
+  const upcoming = pickUpcoming(classes, mine)
   const next = upcoming[0]
   const later = upcoming.slice(1, 7)
   const people = await getPeople(next ? [relId(next.host)] : [])

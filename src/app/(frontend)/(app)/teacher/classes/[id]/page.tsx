@@ -14,8 +14,8 @@ import { StatusPill } from '@/components/teacher/StatusPill'
 import { displayStatus } from '@/lib/studentData'
 import { isRealtimeConfigured } from '@/realtime/client'
 import { listImportJobs } from '@/realtime/recordings'
+import { getRequest } from '@/lib/request'
 import {
-  getMyCourses,
   getMyWebinars,
   getPayloadClient,
   getPeople,
@@ -48,15 +48,14 @@ export default async function ClassPage({ params }: { params: Promise<{ id: stri
   const num = Number(id)
   if (!Number.isInteger(num) || num <= 0) notFound()
 
-  const courses = await getMyCourses(user)
   const [w] = await getMyWebinars(user, {
-    courseIds: courses.map((c) => c.id),
     extra: { id: { equals: num } },
     limit: 1,
   })
   if (!w) notFound()
 
   const payload = await getPayloadClient()
+  const req = await getRequest(user)
   const attendanceOn = Boolean(w.features?.attendance)
   const [recordings, imports, enrollments, attendance] = await Promise.all([
     payload.find({
@@ -65,7 +64,8 @@ export default async function ClassPage({ params }: { params: Promise<{ id: stri
       sort: '-createdAt',
       limit: 100,
       depth: 0,
-      user,
+      pagination: false,
+      req,
       overrideAccess: false,
     }),
     listImportJobs(payload, w.id),
@@ -76,7 +76,8 @@ export default async function ClassPage({ params }: { params: Promise<{ id: stri
           sort: '-createdAt',
           limit: 200,
           depth: 0,
-          user,
+          pagination: false,
+          req,
           overrideAccess: false,
         })
       : null,
@@ -87,7 +88,8 @@ export default async function ClassPage({ params }: { params: Promise<{ id: stri
           sort: 'joinedAt',
           limit: 1000,
           depth: 0,
-          user,
+          pagination: false,
+          req,
           overrideAccess: false,
         })
       : null,

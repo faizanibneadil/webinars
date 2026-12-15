@@ -23,18 +23,18 @@ export default async function TeacherHome() {
   if (!gate.ok) return <GateView gate={gate} />
   const { user } = gate
 
-  const courses = await getMyCourses(user)
-  const active = await getMyWebinars(user, {
-    courseIds: courses.map((c) => c.id),
-    extra: { status: { in: ['scheduled', 'live'] } },
-  })
-  const drafts = await getMyWebinars(user, {
-    courseIds: courses.map((c) => c.id),
-    extra: { status: { equals: 'draft' } },
-    sort: '-updatedAt',
-    limit: 5,
-  })
-  const pending = await countWaitingRequests(user)
+  // Independent loads run together; course ids for the class queries come from the cached
+  // access scope
+  const [courses, active, drafts, pending] = await Promise.all([
+    getMyCourses(user),
+    getMyWebinars(user, { extra: { status: { in: ['scheduled', 'live'] } } }),
+    getMyWebinars(user, {
+      extra: { status: { equals: 'draft' } },
+      sort: '-updatedAt',
+      limit: 5,
+    }),
+    countWaitingRequests(user),
+  ])
 
   const live = active.find((w) => w.status === 'live')
   // Scheduled classes not long past their end are still "upcoming" (teacher may start late)

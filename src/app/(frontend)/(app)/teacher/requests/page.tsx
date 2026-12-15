@@ -7,6 +7,7 @@ import { GateView } from '@/components/teacher/GateView'
 import { LocalTime } from '@/components/teacher/LocalTime'
 import { StatusPill } from '@/components/teacher/StatusPill'
 import { IconCheck } from '@/components/ui/icons'
+import { getRequest } from '@/lib/request'
 import { getPayloadClient, getPeople, personLabel, relId, requireTeacher } from '@/lib/teacher'
 
 export const metadata: Metadata = { title: 'Enrollment requests' }
@@ -31,6 +32,7 @@ export default async function RequestsPage({
   const tab: Tab = TABS.some((t) => t.key === show) ? (show as Tab) : 'pending'
 
   const payload = await getPayloadClient()
+  const req = await getRequest(user)
   const res = await payload.find({
     collection: 'enrollments',
     // Leave out this user's own requests as a student
@@ -38,7 +40,8 @@ export default async function RequestsPage({
     sort: tab === 'pending' ? 'createdAt' : '-updatedAt',
     limit: 200,
     depth: 1,
-    user,
+    pagination: false,
+    req,
     overrideAccess: false,
   })
   const people = await getPeople(res.docs.map((e) => relId(e.student)))

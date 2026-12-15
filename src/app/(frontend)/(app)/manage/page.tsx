@@ -6,7 +6,8 @@ import { TeacherApproval } from '@/components/admin/TeacherApproval'
 import { ClassRow } from '@/components/teacher/ClassRow'
 import { LocalTime } from '@/components/teacher/LocalTime'
 import { requireAdmin, upcomingSince } from '@/lib/admin'
-import { getPayloadClient, getPeople, personLabel, relId } from '@/lib/teacher'
+import { getRequest } from '@/lib/request'
+import { getPayloadClient, getPeople, listPopulate, personLabel, relId } from '@/lib/teacher'
 import { isRealtimeConfigured } from '@/realtime/client'
 import { getStoredSetupReport, setupProblem } from '@/realtime/meeting'
 
@@ -16,7 +17,7 @@ export const dynamic = 'force-dynamic'
 export default async function AdminHome() {
   const user = await requireAdmin('/manage')
   const payload = await getPayloadClient()
-  const as = { user, overrideAccess: false } as const
+  const as = { req: await getRequest(user), overrideAccess: false } as const
   const since = upcomingSince()
 
   const [requests, live, upcoming, students, teachers, scheduled, recordings, failedImports] =
@@ -36,6 +37,7 @@ export default async function AdminHome() {
         sort: 'startTime',
         limit: 20,
         depth: 1,
+        populate: listPopulate,
         ...as,
       }),
       payload.find({
@@ -46,6 +48,7 @@ export default async function AdminHome() {
         sort: 'startTime',
         limit: 6,
         depth: 1,
+        populate: listPopulate,
         ...as,
       }),
       payload.count({ collection: 'users', where: { role: { equals: 'student' } }, ...as }),

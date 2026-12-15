@@ -9,6 +9,7 @@ import { DeleteCourseButton } from '@/components/teacher/DeleteCourseButton'
 import { EnrollmentActions } from '@/components/teacher/EnrollmentActions'
 import { GateView } from '@/components/teacher/GateView'
 import { StatusPill } from '@/components/teacher/StatusPill'
+import { getRequest } from '@/lib/request'
 import {
   getMyCourses,
   getMyWebinars,
@@ -39,6 +40,7 @@ export default async function CoursePage({ params }: { params: Promise<{ id: str
   if (!course) notFound()
 
   const payload = await getPayloadClient()
+  const req = await getRequest(user)
   const [classes, enrollments] = await Promise.all([
     getMyWebinars(user, {
       courseIds: courses.map((c) => c.id),
@@ -51,7 +53,8 @@ export default async function CoursePage({ params }: { params: Promise<{ id: str
           sort: '-createdAt',
           limit: 300,
           depth: 0,
-          user,
+          pagination: false,
+          req,
           overrideAccess: false,
         })
       : null,

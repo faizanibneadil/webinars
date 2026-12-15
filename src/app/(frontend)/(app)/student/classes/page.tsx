@@ -9,10 +9,11 @@ import { getPayloadClient, requireStudent } from '@/lib/student'
 import {
   canJoinClass,
   findClasses,
-  findMyUpcoming,
+  findUpcomingClasses,
   getMyEnrollments,
   isLongPast,
   isSoon,
+  pickUpcoming,
 } from '@/lib/studentData'
 
 export const metadata: Metadata = { title: 'My classes' }
@@ -27,27 +28,32 @@ export default async function MyClassesPage({
   const past = show === 'past'
   const user = await requireStudent(past ? '/student/classes?show=past' : '/student/classes')
   const payload = await getPayloadClient()
-  const mine = await getMyEnrollments(payload, user)
+  // Loads alongside the class list below
+  const minePromise = getMyEnrollments(payload, user)
   const now = new Date().toISOString()
 
   let list
   if (past) {
-    const docs = await findClasses(payload, user, {
-      where: {
-        or: [
-          // Cancelled classes live here (any date), never under "Coming up"
-          { status: { in: ['ended', 'cancelled'] } },
-          {
-            and: [{ status: { equals: 'scheduled' } }, { startTime: { less_than: now } }],
-          },
-        ],
-      },
-      sort: '-startTime',
-      limit: 200,
-    })
+    const [docs, mine] = await Promise.all([
+      findClasses(payload, user, {
+        where: {
+          or: [
+            // Cancelled classes live here (any date), never under "Coming up"
+            { status: { in: ['ended', 'cancelled'] } },
+            {
+              and: [{ status: { equals: 'scheduled' } }, { startTime: { less_than: now } }],
+            },
+          ],
+        },
+        sort: '-startTime',
+        limit: 200,
+      }),
+      minePromise,
+    ])
     list = docs.filter((w) => canJoinClass(w, mine) && (w.status !== 'scheduled' || isLongPast(w)))
   } else {
-    const upcoming = await findMyUpcoming(payload, user, mine)
+    const [classes, mine] = await Promise.all([findUpcomingClasses(payload, user), minePromise])
+    const upcoming = pickUpcoming(classes, mine)
     const live = upcoming.filter((w) => w.status === 'live')
     const rest = upcoming
       .filter((w) => w.status !== 'live')

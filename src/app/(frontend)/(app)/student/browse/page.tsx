@@ -39,22 +39,25 @@ export default async function BrowsePage({ searchParams }: { searchParams: Promi
   const user = await requireStudent(self)
 
   const payload = await getPayloadClient()
-  const mine = await getMyEnrollments(payload, user)
+  // Loads alongside the class/course list below
+  const minePromise = getMyEnrollments(payload, user)
   const keep = (s: ReturnType<typeof enrollState>) =>
     access === 'any' || (access === 'open' ? isOpen(s) : !isOpen(s))
 
   let content: React.ReactNode
   let count = 0
   if (type === 'classes') {
-    const classes = (
-      await findClasses(payload, user, {
+    const [found, mine] = await Promise.all([
+      findClasses(payload, user, {
         where: {
           and: [upcomingWhere(), searchWhere(q, ['title', 'topic', 'description'])].filter(
             Boolean,
           ) as never,
         },
-      })
-    )
+      }),
+      minePromise,
+    ])
+    const classes = found
       .filter((w) => isUpcoming(w) && matchesSearch(w, q, ['title', 'topic', 'description']))
       .map((w) => ({ w, state: enrollState('webinar', w, mine) }))
       .filter((x) => keep(x.state))
@@ -73,11 +76,13 @@ export default async function BrowsePage({ searchParams }: { searchParams: Promi
       </ul>
     ) : null
   } else {
-    const courses = (
-      await findCourses(payload, user, {
+    const [found, mine] = await Promise.all([
+      findCourses(payload, user, {
         where: searchWhere(q, ['title', 'description']),
-      })
-    )
+      }),
+      minePromise,
+    ])
+    const courses = found
       .filter((c) => matchesSearch(c, q, ['title', 'description']))
       .map((c) => ({ c, state: enrollState('course', c, mine) }))
       .filter((x) => keep(x.state))

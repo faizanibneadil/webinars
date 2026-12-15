@@ -30,18 +30,16 @@ export default async function StudentCoursePage({ params }: { params: Promise<{ 
   if (!Number.isInteger(num) || num <= 0) notFound()
 
   const payload = await getPayloadClient()
-  const [[course], mine] = await Promise.all([
+  const [[course], mine, classes] = await Promise.all([
     findCourses(payload, user, { where: { id: { equals: num } }, limit: 1 }),
     getMyEnrollments(payload, user),
+    // Read with the student's own access rules, so nothing leaks if the course is hidden
+    findClasses(payload, user, { where: { course: { equals: num } }, limit: 300 }),
   ])
   if (!course) notFound()
 
   const access = hasCourseAccess(course, mine)
   const state = enrollState('course', course, mine)
-  const classes = await findClasses(payload, user, {
-    where: { course: { equals: course.id } },
-    limit: 300,
-  })
   // Without access yet: also list the course's own classes (title and time only)
   const visibleIds = new Set(classes.map((w) => w.id))
   const preview = access
