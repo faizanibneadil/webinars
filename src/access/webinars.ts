@@ -434,6 +434,7 @@ export const webinarRights = async (
 /**
  * Read access for fields only staff should see (selected students, meeting id).
  * Works from the doc itself plus the cached scope, so it adds no query per doc.
+ * Filtering on these fields (no doc) is admin only.
  */
 export const isStaffOfDoc =
   (kind: 'course' | 'webinar'): FieldAccess =>
@@ -441,7 +442,9 @@ export const isStaffOfDoc =
     const user = req.user
     if (!user) return false
     if (checkIsAdmin(user)) return true
-    if (!doc) return checkCanTeach(user)
+    // No doc = a where/sort check on the field. Only admins may filter on it, otherwise a
+    // teacher could probe other teachers' meeting ids or picked/removed students.
+    if (!doc) return false
     const scope = await getAccessScope(req, user)
     if (!scope.canTeach) return false
     const me = scope.userId
