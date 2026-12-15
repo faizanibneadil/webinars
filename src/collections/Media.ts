@@ -9,10 +9,10 @@ import type {
 import { checkIsAdmin, isAdminField, isAdminOrApprovedTeacher, isAdminOrOwner } from '../access'
 import {
   canManageWebinar,
-  getAccessibleWebinarIds,
   getAccessScope,
-  getStaffWebinarIds,
   relId,
+  webinarAccessWhereAt,
+  webinarStaffWhereAt,
 } from '../access/webinars'
 import { fail } from './shared'
 
@@ -22,21 +22,34 @@ import { fail } from './shared'
 //   - staff (host, co-hosts, course staff) of the linked webinar
 //   - students with access to the linked webinar, only when "Show to students" is on
 //   - anyone, for files marked "Public image" (thumbnails); never for webinar recordings
-const read: Access = async ({ req }) => {
+const read: Access = async ({ req, data, isReadingStaticFile }) => {
   if (!req.user) return { isPublic: { equals: true } }
   if (checkIsAdmin(req.user)) return true
-  const scope = await getAccessScope(req, req.user)
-  const [staffIds, accessIds] = await Promise.all([
-    getStaffWebinarIds(req, scope),
-    getAccessibleWebinarIds(req, scope),
-  ])
-  const parts: Where[] = [{ isPublic: { equals: true } }, { owner: { equals: req.user.id } }]
-  if (staffIds.length) parts.push({ webinar: { in: staffIds } })
-  if (accessIds.length) {
-    parts.push({
-      and: [{ showToStudents: { equals: true } }, { webinar: { in: accessIds } }],
+
+  // A file download (/api/media/file/<name>): public images are by far the most common
+  // (thumbnails on every list). One look at the file's row answers those without building
+  // the user's access scope.
+  const filename = isReadingStaticFile ? (data as { filename?: unknown })?.filename : undefined
+  if (typeof filename === 'string' && filename) {
+    const file = await req.payload.db.findOne<{ id: number; isPublic?: boolean | null }>({
+      collection: 'media',
+      where: { filename: { equals: filename } },
+      select: { isPublic: true },
+      req,
     })
+    if (!file) return false
+    if (file.isPublic) return { isPublic: { equals: true } }
   }
+
+  // The webinar rules are applied through the `webinar` relationship (a join), so no list
+  // of webinar ids is loaded, however many classes there are.
+  const scope = await getAccessScope(req, req.user)
+  const parts: Where[] = [{ isPublic: { equals: true } }, { owner: { equals: req.user.id } }]
+  const staff = webinarStaffWhereAt(scope, 'webinar')
+  if (staff) parts.push(staff)
+  parts.push({
+    and: [{ showToStudents: { equals: true } }, webinarAccessWhereAt(scope, 'webinar')],
+  })
   return { or: parts }
 }
 
@@ -44,14 +57,8 @@ const read: Access = async ({ req }) => {
 const update: Access = async ({ req }) => {
   if (!req.user) return false
   if (checkIsAdmin(req.user)) return true
-  const scope = await getAccessScope(req, req.user)
-  const staffIds = await getStaffWebinarIds(req, scope)
-  return {
-    or: [
-      { owner: { equals: req.user.id } },
-      ...(staffIds.length ? [{ webinar: { in: staffIds } }] : []),
-    ],
-  }
+  const staff = webinarStaffWhereAt(await getAccessScope(req, req.user), 'webinar')
+  return { or: [{ owner: { equals: req.user.id } }, ...(staff ? [staff] : [])] }
 }
 
 /** Upload size limit for everyone but admins (recordings are written by server code, not here) */
@@ -161,6 +168,7 @@ export const Media: CollectionConfig = {
       label: 'Show to students',
       type: 'checkbox',
       defaultValue: false,
+      index: true,
       admin: {
         position: 'sidebar',
         description: 'Allow students of the linked webinar to watch/download this recording.',

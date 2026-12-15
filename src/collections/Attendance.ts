@@ -1,7 +1,7 @@
 import type { Access, CollectionConfig } from 'payload'
 
 import { checkIsAdmin, isAdmin } from '../access'
-import { getAccessScope, getStaffWebinarIds } from '../access/webinars'
+import { getAccessScope, webinarStaffWhereAt } from '../access/webinars'
 
 // One row per join of a student to a live webinar. Written by server code
 // (RealtimeKit webhooks, with overrideAccess) when the webinar tracks attendance.
@@ -9,14 +9,9 @@ import { getAccessScope, getStaffWebinarIds } from '../access/webinars'
 const read: Access = async ({ req }) => {
   if (!req.user) return false
   if (checkIsAdmin(req.user)) return true
-  const scope = await getAccessScope(req, req.user)
-  const webinarIds = await getStaffWebinarIds(req, scope)
-  return {
-    or: [
-      { student: { equals: req.user.id } },
-      ...(webinarIds.length ? [{ webinar: { in: webinarIds } }] : []),
-    ],
-  }
+  // Staff rules go through the webinar relationship (a join): no webinar id list to load
+  const staff = webinarStaffWhereAt(await getAccessScope(req, req.user), 'webinar')
+  return { or: [{ student: { equals: req.user.id } }, ...(staff ? [staff] : [])] }
 }
 
 export const Attendance: CollectionConfig = {

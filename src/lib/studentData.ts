@@ -2,6 +2,9 @@ import type { Payload, Where } from 'payload'
 
 import type { Attendance, Course, Enrollment, Media, User, Webinar } from '@/payload-types'
 
+import { getRequest } from './request'
+import { listPopulate } from './teacher'
+
 // Data for the student area (/student). Everything is read with the student's own access
 // rules (overrideAccess: false), so a page never shows more than the API would. The only
 // exception is coursePreview(): titles and times of a course's classes, so a student can see
@@ -27,7 +30,14 @@ const relId = (v: unknown): number | null => {
   return Number.isFinite(n) ? n : null
 }
 
-const asUser = (user: User) => ({ user, overrideAccess: false as const })
+/**
+ * Read as this user, through the page's shared request (one access scope per page view).
+ * The `payload` argument of the helpers is kept for callers; the request carries the same one.
+ */
+const asUser = async (user: User) => ({
+  req: await getRequest(user),
+  overrideAccess: false as const,
+})
 
 /** All of the student's own enrollment requests (any status), newest first. */
 export const getMyEnrollments = async (payload: Payload, user: User): Promise<MyEnrollments> => {
@@ -37,7 +47,11 @@ export const getMyEnrollments = async (payload: Payload, user: User): Promise<My
     sort: '-createdAt',
     limit: 500,
     depth: 1,
-    ...asUser(user),
+    pagination: false,
+    // Pages only show the title (and a class's status) of what was asked for
+    select: { student: true, webinar: true, course: true, status: true, createdAt: true },
+    populate: { webinars: { title: true, status: true }, courses: { title: true } },
+    ...(await asUser(user)),
   })
   const webinars = new Map<number, EnrollState>()
   const courses = new Map<number, EnrollState>()
@@ -48,7 +62,7 @@ export const getMyEnrollments = async (payload: Payload, user: User): Promise<My
     if (w) webinars.set(w, state)
     if (c) courses.set(c, state)
   }
-  return { webinars, courses, docs: res.docs }
+  return { webinars, courses, docs: res.docs as Enrollment[] }
 }
 
 /** May the student open the live room of this (visible) class? */
@@ -154,7 +168,9 @@ export const findClasses = async (
     sort: opts.sort ?? 'startTime',
     limit: opts.limit ?? 200,
     depth: 1,
-    ...asUser(user),
+    pagination: false,
+    populate: listPopulate,
+    ...(await asUser(user)),
   })
   return res.docs
 }
@@ -171,18 +187,26 @@ export const findCourses = async (
     sort: 'title',
     limit: opts.limit ?? 200,
     depth: 1,
-    ...asUser(user),
+    pagination: false,
+    populate: listPopulate,
+    ...(await asUser(user)),
   })
   return res.docs
 }
 
 /** Classes the student can join: live or coming up (live first, then by start time). */
-export const findMyUpcoming = async (payload: Payload, user: User, mine: MyEnrollments) => {
-  const list = await findClasses(payload, user, { where: upcomingWhere() })
-  return list
+export const findMyUpcoming = async (payload: Payload, user: User, mine: MyEnrollments) =>
+  pickUpcoming(await findUpcomingClasses(payload, user), mine)
+
+/** The visible classes findMyUpcoming picks from (can load in parallel with the enrollments). */
+export const findUpcomingClasses = (payload: Payload, user: User) =>
+  findClasses(payload, user, { where: upcomingWhere() })
+
+/** findMyUpcoming's filter: joinable, live or coming up; live first, then by start time. */
+export const pickUpcoming = (list: Webinar[], mine: MyEnrollments) =>
+  list
     .filter((w) => isUpcoming(w) && canJoinClass(w, mine))
     .sort((a, b) => (a.status === 'live' ? 0 : 1) - (b.status === 'live' ? 0 : 1))
-}
 
 export type PreviewClass = Pick<Webinar, 'id' | 'title' | 'startTime' | 'duration' | 'status'>
 
@@ -227,7 +251,8 @@ export const findRecordings = async (
     sort: '-createdAt',
     limit: opts.limit ?? 200,
     depth: 1,
-    ...asUser(user),
+    pagination: false,
+    ...(await asUser(user)),
   })
   // Defensive: depth 1 must have given us the class; drop anything unlinked
   return res.docs.filter((m) => m.webinar && typeof m.webinar === 'object')
@@ -254,7 +279,8 @@ export const findMyAttendance = async (payload: Payload, user: User) => {
     sort: '-joinedAt',
     limit: 1000,
     depth: 1,
-    ...asUser(user),
+    pagination: false,
+    ...(await asUser(user)),
   })
   const lines = new Map<number, AttendanceLine>()
   for (const a of res.docs as Attendance[]) {

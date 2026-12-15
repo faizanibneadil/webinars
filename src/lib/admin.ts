@@ -4,6 +4,7 @@ import { checkIsAdmin } from '@/access'
 import type { User } from '@/payload-types'
 
 import { activeHostedWhere } from './hostedClasses'
+import { getRequest } from './request'
 import { homePathFor, requireUser } from './session'
 import { getPayloadClient, relId } from './teacher'
 
@@ -19,11 +20,11 @@ export const requireAdmin = async (path: string): Promise<User> => {
 
 /** People waiting for the admin to approve their teacher account. */
 export const countTeacherRequests = async (user: User): Promise<number> => {
-  const payload = await getPayloadClient()
-  const { totalDocs } = await payload.count({
+  const req = await getRequest(user)
+  const { totalDocs } = await req.payload.count({
     collection: 'users',
     where: { teacherStatus: { equals: 'pending' } },
-    user,
+    req,
     overrideAccess: false,
   })
   return totalDocs

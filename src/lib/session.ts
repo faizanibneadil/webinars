@@ -1,16 +1,28 @@
 import config from '@payload-config'
 import { headers as getHeaders } from 'next/headers'
 import { redirect } from 'next/navigation'
-import { getPayload } from 'payload'
+import { executeAuthStrategies, getPayload, type Payload } from 'payload'
 import { cache } from 'react'
 
 import type { User } from '@/payload-types'
 
+/**
+ * The user behind these request headers (Payload cookie or `Authorization: JWT`), or null.
+ * Only runs the auth strategies (1-2 queries). `payload.auth()` would also work out every
+ * permission of every collection and field, which the pages never use.
+ */
+export const getUserFromHeaders = async (
+  payload: Payload,
+  headers: Headers,
+): Promise<User | null> => {
+  const { user } = await executeAuthStrategies({ headers, payload, canSetHeaders: false })
+  return (user as User | null) ?? null
+}
+
 /** The logged-in user for this request (Payload HTTP-only cookie), or null. Cached per request. */
 export const getSessionUser = cache(async (): Promise<User | null> => {
   const payload = await getPayload({ config })
-  const { user } = await payload.auth({ headers: await getHeaders() })
-  return (user as User | null) ?? null
+  return getUserFromHeaders(payload, await getHeaders())
 })
 
 /** Where a user lands after login. */

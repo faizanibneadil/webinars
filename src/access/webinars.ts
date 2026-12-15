@@ -1,3 +1,4 @@
+import { sql } from '@payloadcms/db-d1-sqlite/drizzle'
 import type { FieldAccess, PayloadRequest, Where } from 'payload'
 
 import { checkCanTeach, checkIsAdmin } from './index'
@@ -34,6 +35,11 @@ export type AccessScope = {
   accessibleCourseIds: Id[]
   /** Webinars with an approved enrollment for this user */
   enrolledWebinarIds: Id[]
+  /** Webinars / courses that hand-picked this user (selected students) */
+  selectedWebinarIds: Id[]
+  selectedCourseIds: Id[]
+  /** Webinars this user co-hosts (only counts while canTeach) */
+  coHostWebinarIds: Id[]
 }
 
 const ids = (docs: { id: number | string }[]): Id[] => docs.map((d) => Number(d.id))
@@ -50,81 +56,113 @@ const or = (...parts: (Where | null)[]): Where | false => {
 
 type MaybeUser = { id: number | string } | null | undefined
 
-/** Loads the ids a user's access depends on. Cached on the request. */
-export const getAccessScope = async (
-  req: PayloadRequest,
-  user: { id: number | string },
-): Promise<AccessScope> => {
-  const userId = Number(user.id)
-  const cacheKey = `__accessScope_${userId}`
-  const cached = req.context?.[cacheKey] as AccessScope | undefined
-  if (cached) return cached
+/*
+ * Per-request memo. It lives in `req.context` (one Map, shared by reference): Payload hands
+ * access functions proxies of the request and copies `req.context` on nested calls, but
+ * all of them keep pointing at the same Map. It stores the PROMISE (not the result), so
+ * access functions that Payload runs at the same time share one computation instead of
+ * each starting their own (a "cache stampede").
+ */
+const MEMO_KEY = '__accessMemo'
 
-  const { payload } = req
-  const current = await payload
-    .findByID({
-      collection: 'users',
-      id: userId,
-      depth: 0,
-      overrideAccess: true,
-      select: { role: true, teacherStatus: true },
-      req,
-    })
-    .catch((): null => null)
-  const canTeach = checkCanTeach(current)
-
-  const enrollments = await payload.find({
-    collection: 'enrollments',
-    where: { and: [{ student: { equals: userId } }, { status: { equals: 'approved' } }] },
-    depth: 0,
-    limit: 0,
-    pagination: false,
-    overrideAccess: true,
-    req,
-  })
-  const enrolledCourseIds: Id[] = []
-  const enrolledWebinarIds: Id[] = []
-  for (const e of enrollments.docs) {
-    const course = relId(e.course)
-    const webinar = relId(e.webinar)
-    if (course) enrolledCourseIds.push(course)
-    if (webinar) enrolledWebinarIds.push(webinar)
+const memoOf = (req: PayloadRequest): Map<string, Promise<unknown>> => {
+  if (!req.context) req.context = {}
+  let map = req.context[MEMO_KEY] as Map<string, Promise<unknown>> | undefined
+  if (!map) {
+    map = new Map()
+    req.context[MEMO_KEY] = map
   }
+  return map
+}
 
-  const staffCourseIds = canTeach
-    ? ids(
-        (
-          await payload.find({
-            collection: 'courses',
-            where: { or: [{ teacher: { equals: userId } }, { coHosts: { in: [userId] } }] },
-            depth: 0,
-            limit: 0,
-            pagination: false,
-            overrideAccess: true,
-            select: {},
-            req,
-          })
-        ).docs,
-      )
-    : []
-
-  const accessible = await payload.find({
-    collection: 'courses',
-    where: or(
-      { accessMode: { equals: 'all' } },
-      { and: [{ accessMode: { equals: 'selected' } }, { selectedStudents: { in: [userId] } }] },
-      enrolledCourseIds.length
-        ? { and: [{ accessMode: { equals: 'enrollment' } }, { id: { in: enrolledCourseIds } }] }
-        : null,
-    ) as Where,
-    depth: 0,
-    limit: 0,
-    pagination: false,
-    overrideAccess: true,
-    select: {},
-    req,
+const remember = <T>(req: PayloadRequest, key: string, load: () => Promise<T>): Promise<T> => {
+  const map = memoOf(req)
+  const hit = map.get(key) as Promise<T> | undefined
+  if (hit) return hit
+  const promise = load()
+  map.set(key, promise)
+  // A failed load is not kept: the next caller tries again
+  promise.catch(() => {
+    if (map.get(key) === promise) map.delete(key)
   })
-  const accessibleCourseIds = [...new Set([...staffCourseIds, ...ids(accessible.docs)])]
+  return promise
+}
+
+/** Counts scope builds (tests check that one request builds a user's scope only once) */
+export const scopeStats = { builds: 0 }
+
+type ScopeRow = {
+  role: string | null
+  teacherStatus: string | null
+  enrollments: string | null
+  staffCourses: string | null
+  accessibleCourses: string | null
+  selectedWebinars: string | null
+  selectedCourses: string | null
+  coHostWebinars: string | null
+}
+
+const parseIds = (json: string | null): Id[] =>
+  json ? (JSON.parse(json) as (number | null)[]).filter((v): v is number => v !== null) : []
+
+/**
+ * Everything the scope needs in ONE statement (one round trip to D1 instead of four
+ * queries in a row). Plain reads of the tables Payload manages; it mirrors these rules:
+ *   - role / teacher status: read fresh, never from the (maybe stale) user object
+ *   - approved enrollments of the user (course or webinar)
+ *   - courses the user teaches or co-hosts
+ *   - courses the user may attend: mode "all", "selected" (and picked), or
+ *     "enrollment" (with an approved enrollment)
+ *   - webinars/courses that picked the user, and webinars the user co-hosts. With these
+ *     lists (small: one user's picks) the where rules need no join on the `_rels` tables,
+ *     so list queries run as one statement instead of two.
+ */
+const loadScopeRow = async (req: PayloadRequest, userId: Id): Promise<ScopeRow | undefined> => {
+  const db = (req.payload.db as unknown as { drizzle: { all: <T>(q: unknown) => Promise<T[]> } })
+    .drizzle
+  const rows = await db.all<ScopeRow>(sql`
+    SELECT
+      (SELECT role FROM users WHERE id = ${userId}) AS role,
+      (SELECT teacher_status FROM users WHERE id = ${userId}) AS teacherStatus,
+      (SELECT json_group_array(json_array(course_id, webinar_id)) FROM enrollments
+        WHERE student_id = ${userId} AND status = 'approved') AS enrollments,
+      (SELECT json_group_array(id) FROM courses
+        WHERE teacher_id = ${userId}
+           OR id IN (SELECT parent_id FROM courses_rels
+                     WHERE path = 'coHosts' AND users_id = ${userId})) AS staffCourses,
+      (SELECT json_group_array(id) FROM courses
+        WHERE access_mode = 'all'
+           OR (access_mode = 'selected' AND id IN (SELECT parent_id FROM courses_rels
+                     WHERE path = 'selectedStudents' AND users_id = ${userId}))
+           OR (access_mode = 'enrollment' AND id IN (SELECT course_id FROM enrollments
+                     WHERE student_id = ${userId} AND status = 'approved'
+                       AND course_id IS NOT NULL))) AS accessibleCourses,
+      (SELECT json_group_array(parent_id) FROM webinars_rels
+        WHERE path = 'selectedStudents' AND users_id = ${userId}) AS selectedWebinars,
+      (SELECT json_group_array(parent_id) FROM courses_rels
+        WHERE path = 'selectedStudents' AND users_id = ${userId}) AS selectedCourses,
+      (SELECT json_group_array(parent_id) FROM webinars_rels
+        WHERE path = 'coHosts' AND users_id = ${userId}) AS coHostWebinars
+  `)
+  return rows[0]
+}
+
+const buildScope = async (req: PayloadRequest, user: { id: number | string }) => {
+  scopeStats.builds += 1
+  const userId = Number(user.id)
+  const row = await loadScopeRow(req, userId)
+  const canTeach = checkCanTeach({ id: userId, role: row?.role, teacherStatus: row?.teacherStatus })
+
+  const enrolledWebinarIds: Id[] = []
+  for (const [, webinar] of row?.enrollments
+    ? (JSON.parse(row.enrollments) as [number | null, number | null][])
+    : []) {
+    if (webinar) enrolledWebinarIds.push(Number(webinar))
+  }
+  const staffCourseIds = canTeach ? parseIds(row?.staffCourses ?? null) : []
+  const accessibleCourseIds = [
+    ...new Set([...staffCourseIds, ...parseIds(row?.accessibleCourses ?? null)]),
+  ]
 
   const scope: AccessScope = {
     userId,
@@ -132,17 +170,25 @@ export const getAccessScope = async (
     staffCourseIds,
     accessibleCourseIds,
     enrolledWebinarIds,
+    selectedWebinarIds: [...new Set(parseIds(row?.selectedWebinars ?? null))],
+    selectedCourseIds: [...new Set(parseIds(row?.selectedCourses ?? null))],
+    coHostWebinarIds: canTeach ? [...new Set(parseIds(row?.coHostWebinars ?? null))] : [],
   }
-  if (req.context) req.context[cacheKey] = scope
   return scope
 }
 
+/**
+ * Loads the ids a user's access depends on. Built once per request and user: parallel
+ * callers share the same in-flight promise.
+ */
+export const getAccessScope = (
+  req: PayloadRequest,
+  user: { id: number | string },
+): Promise<AccessScope> => remember(req, `scope:${Number(user.id)}`, () => buildScope(req, user))
+
 /** Clears the cached scope, e.g. after an enrollment changes inside the same request */
 export const clearAccessScope = (req: PayloadRequest) => {
-  if (!req.context) return
-  for (const key of Object.keys(req.context)) {
-    if (key.startsWith('__accessScope_')) delete req.context[key]
-  }
+  ;(req.context?.[MEMO_KEY] as Map<string, unknown> | undefined)?.clear()
 }
 
 export const relId = (value: unknown): Id | null => {
@@ -159,7 +205,7 @@ export const relId = (value: unknown): Id | null => {
 /** Courses the user teaches or co-hosts (null when the user cannot teach right now) */
 export const courseStaffWhere = (scope: AccessScope): Where | null =>
   scope.canTeach
-    ? { or: [{ teacher: { equals: scope.userId } }, { coHosts: { in: [scope.userId] } }] }
+    ? (or({ teacher: { equals: scope.userId } }, inIds('id', scope.staffCourseIds)) as Where)
     : null
 
 /** Courses a user may see (to attend, or to ask to enroll) */
@@ -167,7 +213,9 @@ export const courseVisibleWhere = (scope: AccessScope): Where =>
   or(
     courseStaffWhere(scope),
     { accessMode: { in: ['all', 'enrollment'] } },
-    { and: [{ accessMode: { equals: 'selected' } }, { selectedStudents: { in: [scope.userId] } }] },
+    scope.selectedCourseIds.length
+      ? { and: [{ accessMode: { equals: 'selected' } }, { id: { in: scope.selectedCourseIds } }] }
+      : null,
   ) as Where
 
 /** Webinars the user hosts, co-hosts, or that belong to a course they run (null: none) */
@@ -175,7 +223,7 @@ export const webinarStaffWhere = (scope: AccessScope): Where | null =>
   scope.canTeach
     ? (or(
         { host: { equals: scope.userId } },
-        { coHosts: { in: [scope.userId] } },
+        inIds('id', scope.coHostWebinarIds),
         inIds('course', scope.staffCourseIds),
       ) as Where)
     : null
@@ -186,7 +234,9 @@ const notDraft: Where = { status: { not_equals: 'draft' } }
 export const webinarAccessWhere = (scope: AccessScope): Where => {
   const studentRules = or(
     { accessMode: { equals: 'all' } },
-    { and: [{ accessMode: { equals: 'selected' } }, { selectedStudents: { in: [scope.userId] } }] },
+    scope.selectedWebinarIds.length
+      ? { and: [{ accessMode: { equals: 'selected' } }, { id: { in: scope.selectedWebinarIds } }] }
+      : null,
     scope.enrolledWebinarIds.length
       ? {
           and: [{ accessMode: { equals: 'enrollment' } }, { id: { in: scope.enrolledWebinarIds } }],
@@ -226,11 +276,44 @@ const findWebinarIds = async (req: PayloadRequest, where: Where | null): Promise
   return ids(res.docs)
 }
 
+/** Ids of the webinars the user runs. Loaded once per request. */
 export const getStaffWebinarIds = (req: PayloadRequest, scope: AccessScope) =>
-  findWebinarIds(req, webinarStaffWhere(scope))
+  remember(req, `staffWebinars:${scope.userId}`, () =>
+    findWebinarIds(req, webinarStaffWhere(scope)),
+  )
 
+/** Ids of the webinars the user may join. Loaded once per request. Prefer the `*At` where builders below. */
 export const getAccessibleWebinarIds = (req: PayloadRequest, scope: AccessScope) =>
-  findWebinarIds(req, webinarAccessWhere(scope))
+  remember(req, `accessWebinars:${scope.userId}`, () =>
+    findWebinarIds(req, webinarAccessWhere(scope)),
+  )
+
+/**
+ * Rewrites a webinar `where` so it applies through a relationship field of another
+ * collection: `{ host: ... }` -> `{ 'webinar.host': ... }`, `{ id: ... }` -> `{ webinar: ... }`.
+ * The database joins the webinar row, so no list of webinar ids has to be loaded first.
+ */
+export const throughRelation = (where: Where, field: string): Where => {
+  const out: Where = {}
+  for (const [key, value] of Object.entries(where)) {
+    if ((key === 'and' || key === 'or') && Array.isArray(value)) {
+      out[key] = (value as Where[]).map((w) => throughRelation(w, field))
+    } else {
+      out[key === 'id' ? field : `${field}.${key}`] = value as Where[string]
+    }
+  }
+  return out
+}
+
+/** Docs whose `field` points at a webinar the user runs (null: none) */
+export const webinarStaffWhereAt = (scope: AccessScope, field: string): Where | null => {
+  const where = webinarStaffWhere(scope)
+  return where ? throughRelation(where, field) : null
+}
+
+/** Docs whose `field` points at a webinar the user may join */
+export const webinarAccessWhereAt = (scope: AccessScope, field: string): Where =>
+  throughRelation(webinarAccessWhere(scope), field)
 
 /* ---------------- yes/no checks for API routes (Task 3+) ---------------- */
 
@@ -290,6 +373,60 @@ export const canManageCourse = async (
   if (checkIsAdmin(user)) return true
   const scope = await getAccessScope(req, user)
   return scope.staffCourseIds.includes(Number(courseId))
+}
+
+/** The webinar fields `webinarRights` needs (a depth-0 doc read with overrideAccess) */
+export type WebinarAccessDoc = {
+  id: number | string
+  status?: string | null
+  accessMode?: string | null
+  host?: unknown
+  coHosts?: unknown
+  course?: unknown
+  selectedStudents?: unknown
+}
+
+const idList = (value: unknown): Id[] =>
+  Array.isArray(value) ? (value.map(relId).filter((v) => v !== null) as Id[]) : []
+
+/**
+ * Same answers as canManageWebinar / canAccessWebinar, worked out from a webinar doc that
+ * is already loaded plus the cached scope: no extra query. The rules mirror
+ * webinarStaffWhere / webinarAccessWhere (a test keeps them in step).
+ */
+export const webinarRights = async (
+  req: PayloadRequest,
+  doc: WebinarAccessDoc,
+  user: MaybeUser = req.user,
+): Promise<{ manage: boolean; access: boolean }> => {
+  if (!user) return { manage: false, access: false }
+  if (checkIsAdmin(user)) return { manage: true, access: true }
+  const scope = await getAccessScope(req, user)
+  const me = scope.userId
+  const course = relId(doc.course)
+  const manage =
+    scope.canTeach &&
+    (relId(doc.host) === me ||
+      idList(doc.coHosts).includes(me) ||
+      (course !== null && scope.staffCourseIds.includes(course)))
+  if (manage) return { manage, access: true }
+  if (doc.status === 'draft') return { manage, access: false }
+  let access = false
+  switch (doc.accessMode) {
+    case 'all':
+      access = true
+      break
+    case 'selected':
+      access = idList(doc.selectedStudents).includes(me)
+      break
+    case 'enrollment':
+      access = scope.enrolledWebinarIds.includes(Number(doc.id))
+      break
+    case 'course':
+      access = course !== null && scope.accessibleCourseIds.includes(course)
+      break
+  }
+  return { manage, access }
 }
 
 /* ---------------- field access: staff-only fields ---------------- */

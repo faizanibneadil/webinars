@@ -13,8 +13,8 @@ import {
   clearAccessScope,
   courseVisibleWhere,
   getAccessScope,
-  getStaffWebinarIds,
   relId,
+  webinarStaffWhereAt,
   webinarVisibleWhere,
 } from '../access/webinars'
 import { fail } from './shared'
@@ -24,10 +24,11 @@ import { fail } from './shared'
 
 const staffWhere = async (req: Parameters<Access>[0]['req']): Promise<Where[]> => {
   const scope = await getAccessScope(req, req.user!)
-  const webinarIds = await getStaffWebinarIds(req, scope)
   const parts: Where[] = []
   if (scope.staffCourseIds.length) parts.push({ course: { in: scope.staffCourseIds } })
-  if (webinarIds.length) parts.push({ webinar: { in: webinarIds } })
+  // Through the webinar relationship (a join), so no list of webinar ids is loaded
+  const webinars = webinarStaffWhereAt(scope, 'webinar')
+  if (webinars) parts.push(webinars)
   return parts
 }
 
