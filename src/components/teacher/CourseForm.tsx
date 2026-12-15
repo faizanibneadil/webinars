@@ -119,7 +119,10 @@ export function CourseForm({
             label="Students in this course"
             kind="student"
             value={v.selectedStudents}
-            onChange={(p) => set('selectedStudents', p)}
+            onChange={(p) => {
+              set('selectedStudents', p)
+              if (p.length) setErrors(({ selectedStudents: _drop, ...rest }) => rest)
+            }}
             error={errors.selectedStudents}
           />
         ) : null}

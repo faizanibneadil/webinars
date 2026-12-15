@@ -865,6 +865,8 @@ a {
 .field {
   display: grid;
   gap: 0.4rem;
+  /* Side-by-side fields of different heights keep their inputs on one line */
+  align-content: start;
 }
 
 .field label,
@@ -890,6 +892,13 @@ a {
   transition:
     border-color 160ms var(--ease),
     box-shadow 160ms var(--ease);
+}
+
+/* Same box height for every one-line input (date pickers render taller by default) */
+input.input,
+select.input {
+  height: 48px;
+  line-height: 1.2;
 }
 
 .input:hover {
@@ -1215,7 +1224,13 @@ a {
     margin-inline: calc(var(--gutter) * -1);
     padding-inline: var(--gutter);
     width: calc(100% + var(--gutter) * 2);
-    scrollbar-width: none;
+    /* Wrap instead of scrolling so the Requests badge is never cut off */
+    flex-wrap: wrap;
+    overflow: visible;
+  }
+
+  .app-nav a {
+    padding-inline: 0.7rem;
   }
 }
 
@@ -1445,6 +1460,17 @@ a {
     grid-template-columns: 1fr;
     align-items: start;
   }
+}
+
+.split > * {
+  min-width: 0;
+}
+
+/* Pasted links and long words in user text wrap instead of widening the page */
+p,
+dd,
+li {
+  overflow-wrap: anywhere;
 }
 
 .split {

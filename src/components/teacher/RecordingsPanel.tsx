@@ -1,7 +1,7 @@
 'use client'
 
 import { useRouter } from 'next/navigation'
-import React, { useState } from 'react'
+import React, { useState, useTransition } from 'react'
 
 import { api } from '@/lib/api'
 
@@ -48,6 +48,7 @@ export function RecordingsPanel({
   const [syncing, setSyncing] = useState(false)
   const [message, setMessage] = useState<{ kind: 'error' | 'success'; text: string } | null>(null)
   const [toggling, setToggling] = useState<number | null>(null)
+  const [refreshing, startRefresh] = useTransition()
 
   // Keep in step with fresh server data after router.refresh()
   const [lastProp, setLastProp] = useState(recordings)
@@ -88,7 +89,7 @@ export function RecordingsPanel({
           ? 'Checked for new recordings. Big files can take a few minutes to copy.'
           : 'No recordings found for this class yet.',
       })
-      router.refresh()
+      startRefresh(() => router.refresh())
     } catch (err) {
       setMessage({ kind: 'error', text: liveErrorText(err) })
     } finally {
@@ -103,7 +104,12 @@ export function RecordingsPanel({
       <div className="section-title" style={{ marginBottom: 0 }}>
         <h2>Recordings</h2>
         {realtimeReady ? (
-          <button type="button" className="btn btn-ghost btn-sm" disabled={syncing} onClick={sync}>
+          <button
+            type="button"
+            className="btn btn-ghost btn-sm"
+            disabled={syncing || refreshing}
+            onClick={sync}
+          >
             {syncing ? 'Checking…' : 'Check for recordings'}
           </button>
         ) : null}

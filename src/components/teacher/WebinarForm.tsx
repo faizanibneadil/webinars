@@ -94,6 +94,21 @@ export function WebinarForm({
     const start = startLocal ? new Date(startLocal) : null
     if (start && Number.isNaN(start.getTime())) errs.startTime = 'Pick a valid date and time.'
     if (!(v.duration >= 5 && v.duration <= 600)) errs.duration = 'Between 5 and 600 minutes.'
+    else if (!Number.isInteger(v.duration)) errs.duration = 'Use whole minutes (for example 45).'
+    // A new or moved start time must be in the future (the server checks this too)
+    const startMoved =
+      !isEdit ||
+      (start && initial.startTime && start.getTime() !== new Date(initial.startTime).getTime())
+    const closed = v.status === 'ended' || v.status === 'cancelled'
+    if (
+      start &&
+      !errs.startTime &&
+      startMoved &&
+      !closed &&
+      start.getTime() < Date.now() - 5 * 60_000
+    ) {
+      errs.startTime = 'Pick a start time in the future.'
+    }
     if (v.accessMode === 'selected' && !v.selectedStudents.length) {
       errs.selectedStudents = 'Pick at least one student, or choose another option.'
     }
@@ -197,6 +212,7 @@ export function WebinarForm({
               type="datetime-local"
               value={startLocal}
               aria-invalid={errors.startTime ? true : undefined}
+              min={isEdit ? undefined : toLocalInput(new Date().toISOString())}
               onChange={(e) => setStartLocal(e.target.value)}
             />
             <span className="hint">In your own time zone.</span>
@@ -252,7 +268,10 @@ export function WebinarForm({
             label="Students who can join"
             kind="student"
             value={v.selectedStudents}
-            onChange={(p) => set('selectedStudents', p)}
+            onChange={(p) => {
+              set('selectedStudents', p)
+              if (p.length) setErrors(({ selectedStudents: _drop, ...rest }) => rest)
+            }}
             error={errors.selectedStudents}
           />
         ) : null}

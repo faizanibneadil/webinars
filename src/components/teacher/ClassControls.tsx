@@ -2,7 +2,7 @@
 
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import React, { useEffect, useState } from 'react'
+import React, { useEffect, useState, useTransition } from 'react'
 
 import { api } from '@/lib/api'
 
@@ -27,6 +27,8 @@ export function ClassControls({
   const [busy, setBusy] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
+  // Buttons stay disabled until the page has the new status (old buttons would act on stale state)
+  const [refreshing, startRefresh] = useTransition()
 
   async function run(key: string, fn: () => Promise<unknown>, done?: string) {
     setBusy(key)
@@ -35,7 +37,7 @@ export function ClassControls({
     try {
       await fn()
       if (done) setNotice(done)
-      router.refresh()
+      startRefresh(() => router.refresh())
     } catch (err) {
       setError(liveErrorText(err))
     } finally {
@@ -69,7 +71,7 @@ export function ClassControls({
     }
   }
 
-  const b = busy !== null
+  const b = busy !== null || refreshing
 
   return (
     <div className="stack" style={{ gap: '0.85rem' }}>
@@ -133,7 +135,8 @@ export function ClassControls({
       {!realtimeReady && (status === 'scheduled' || status === 'live') ? (
         <div className="alert alert-warning">{NOT_SET_UP}</div>
       ) : null}
-      {error ? (
+      {/* The yellow box above already says this */}
+      {error && !(error === NOT_SET_UP && !realtimeReady) ? (
         <div className="alert alert-error" role="alert">
           {error}
         </div>

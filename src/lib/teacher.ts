@@ -19,9 +19,8 @@ export const requireTeacher = async (path: string): Promise<TeacherGate> => {
   const user = await requireUser(path)
   if (checkCanTeach(user)) return { ok: true, user }
   if (user.teacherStatus === 'pending') return { ok: false, user, reason: 'pending' }
-  if (user.role === 'teacher') {
-    return { ok: false, user, reason: user.teacherStatus === 'rejected' ? 'rejected' : 'revoked' }
-  }
+  // Role "teacher" is only set on approval, so a non-approved teacher had access taken away
+  if (user.role === 'teacher') return { ok: false, user, reason: 'revoked' }
   if (user.teacherStatus === 'rejected') return { ok: false, user, reason: 'rejected' }
   redirect(homePathFor(user))
 }
@@ -124,3 +123,18 @@ export const mediaUrl = (m: unknown): string | null => {
 /** A scheduled class that should have ended more than 6 hours ago (never started). */
 export const isLongPast = (w: Pick<Webinar, 'startTime' | 'duration'>) =>
   new Date(w.startTime).getTime() + (w.duration || 60) * 60_000 < Date.now() - 6 * 3600_000
+
+/**
+ * Enrollment requests waiting for this teacher: pending ones they can read, minus their
+ * own requests as a student (same filter as /teacher/requests).
+ */
+export const countWaitingRequests = async (user: User): Promise<number> => {
+  const payload = await getPayloadClient()
+  const { totalDocs } = await payload.count({
+    collection: 'enrollments',
+    where: { and: [{ status: { equals: 'pending' } }, { student: { not_equals: user.id } }] },
+    user,
+    overrideAccess: false,
+  })
+  return totalDocs
+}

@@ -46,8 +46,16 @@ const update: Access = async ({ req }) => {
   }
 }
 
+/** Upload size limit for everyone but admins (recordings are written by server code, not here) */
+export const MAX_UPLOAD_BYTES = 5 * 1024 * 1024
+
 const enforceMedia: CollectionBeforeChangeHook = async ({ data, operation, originalDoc, req }) => {
   const isAdmin = checkIsAdmin(req.user)
+  const size = Number(req.file?.size ?? data.filesize ?? 0)
+  if (req.user && !isAdmin && req.file && size > MAX_UPLOAD_BYTES) {
+    fail(req, 'media', 'file', 'Files must be under 5 MB.')
+  }
+
   if (operation === 'update' && originalDoc && req.user && !isAdmin) {
     const isOwner = relId(originalDoc.owner) === Number(req.user.id)
     if (!isOwner) {

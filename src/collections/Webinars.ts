@@ -17,7 +17,15 @@ import {
   webinarStaffWhere,
   webinarVisibleWhere,
 } from '../access/webinars'
-import { accessModeField, assertTeachers, fail, selectedStudentsField, toIds } from './shared'
+import {
+  accessModeField,
+  assertStudents,
+  assertTeachers,
+  fail,
+  removeReplacedThumbnail,
+  selectedStudentsField,
+  toIds,
+} from './shared'
 import { isRealtimeConfigured, setMeetingStatus } from '../realtime/client'
 import { webinarEndpoints } from '../realtime/endpoints'
 import { SKIP_MEETING_HOOK, ensureMeeting } from '../realtime/meeting'
@@ -76,6 +84,30 @@ const enforceWebinar: CollectionBeforeChangeHook = async ({
     const coHosts = toIds(data.coHosts).filter((id) => id !== host)
     data.coHosts = coHosts
     await assertTeachers(req, 'webinars', 'coHosts', coHosts)
+  }
+
+  if (data.selectedStudents !== undefined) {
+    data.selectedStudents = [...new Set(toIds(data.selectedStudents))]
+    await assertStudents(req, 'webinars', data.selectedStudents)
+  }
+
+  // Whole minutes only
+  if (data.duration !== undefined && data.duration !== null && !Number.isInteger(data.duration)) {
+    fail(req, 'webinars', 'duration', 'Use whole minutes (for example 45).')
+  }
+
+  // A new or moved start time can't be in the past (5 minutes of slack for slow forms).
+  // Ended/cancelled classes, admins and server code (no user) are not checked.
+  const status = data.status ?? originalDoc?.status
+  const startChanged =
+    data.startTime !== undefined &&
+    (operation === 'create' ||
+      new Date(data.startTime).getTime() !== new Date(originalDoc?.startTime).getTime())
+  if (startChanged && req.user && !isAdmin && status !== 'ended' && status !== 'cancelled') {
+    const start = new Date(data.startTime).getTime()
+    if (Number.isFinite(start) && start < Date.now() - 5 * 60_000) {
+      fail(req, 'webinars', 'startTime', 'Pick a start time in the future.')
+    }
   }
 
   // A teacher can only put a class into a course they run
@@ -251,7 +283,7 @@ export const Webinars: CollectionConfig = {
     beforeValidate: [defaults],
     beforeChange: [enforceWebinar],
     beforeDelete: [cleanUpBeforeDelete],
-    afterChange: [createMeetingWhenScheduled],
+    afterChange: [createMeetingWhenScheduled, removeReplacedThumbnail],
     afterDelete: [closeMeetingAfterDelete],
   },
   endpoints: webinarEndpoints,

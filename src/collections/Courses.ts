@@ -8,7 +8,15 @@ import { APIError } from 'payload'
 
 import { checkCanTeach, checkIsAdmin, isAdminOrApprovedTeacher } from '../access'
 import { courseStaffWhere, courseVisibleWhere, getAccessScope, relId } from '../access/webinars'
-import { accessModeField, assertTeachers, fail, selectedStudentsField, toIds } from './shared'
+import {
+  accessModeField,
+  assertStudents,
+  assertTeachers,
+  fail,
+  removeReplacedThumbnail,
+  selectedStudentsField,
+  toIds,
+} from './shared'
 
 const read: Access = async ({ req }) => {
   if (!req.user) return false
@@ -45,6 +53,10 @@ const enforceCourse: CollectionBeforeChangeHook = async ({ data, originalDoc, op
     const coHosts = toIds(data.coHosts).filter((id) => id !== teacher)
     data.coHosts = coHosts
     await assertTeachers(req, 'courses', 'coHosts', coHosts)
+  }
+  if (data.selectedStudents !== undefined) {
+    data.selectedStudents = [...new Set(toIds(data.selectedStudents))]
+    await assertStudents(req, 'courses', data.selectedStudents)
   }
   return data
 }
@@ -117,6 +129,7 @@ export const Courses: CollectionConfig = {
   hooks: {
     beforeChange: [enforceCourse],
     beforeDelete: [blockDeleteWithClasses],
+    afterChange: [removeReplacedThumbnail],
   },
   versions: false,
 }

@@ -28,6 +28,21 @@ export function PeoplePicker({ label, hint, kind, value, onChange, exclude = [],
   const [open, setOpen] = useState(false)
   const [loadError, setLoadError] = useState<string | null>(null)
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const box = useRef<HTMLDivElement>(null)
+
+  // Ids the server should leave out, so the 20 results are all people not picked yet
+  const skip = [...new Set([...value.map((p) => p.id), ...exclude])].sort((a, b) => a - b)
+  const skipKey = skip.join(',')
+
+  // Close the list on a click outside the picker
+  useEffect(() => {
+    if (!open) return
+    const onDown = (e: PointerEvent) => {
+      if (box.current && !box.current.contains(e.target as Node)) setOpen(false)
+    }
+    document.addEventListener('pointerdown', onDown)
+    return () => document.removeEventListener('pointerdown', onDown)
+  }, [open])
 
   useEffect(() => {
     if (!open) return
@@ -36,7 +51,8 @@ export function PeoplePicker({ label, hint, kind, value, onChange, exclude = [],
       setLoading(true)
       try {
         const res = await api<{ docs: PickedPerson[] }>(
-          `/directory/users?kind=${kind}&q=${encodeURIComponent(q)}`,
+          `/directory/users?kind=${kind}&q=${encodeURIComponent(q)}` +
+            (skipKey ? `&exclude=${skipKey}` : ''),
         )
         setResults(res.docs)
         setLoadError(null)
@@ -49,13 +65,26 @@ export function PeoplePicker({ label, hint, kind, value, onChange, exclude = [],
     return () => {
       if (timer.current) clearTimeout(timer.current)
     }
-  }, [q, kind, open])
+  }, [q, kind, open, skipKey])
 
   const pickedIds = new Set(value.map((p) => p.id))
   const visible = results.filter((r) => !pickedIds.has(r.id) && !exclude.includes(r.id))
 
   return (
-    <div className="field picker">
+    <div
+      className="field picker"
+      ref={box}
+      onKeyDown={(e) => {
+        if (e.key === 'Escape' && open) {
+          e.preventDefault()
+          setOpen(false)
+        }
+      }}
+      onBlur={(e) => {
+        // Keyboard users: close once focus leaves the whole picker
+        if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setOpen(false)
+      }}
+    >
       <label htmlFor={id}>{label}</label>
       {hint ? <span className="hint">{hint}</span> : null}
       {value.length ? (
@@ -83,6 +112,7 @@ export function PeoplePicker({ label, hint, kind, value, onChange, exclude = [],
         autoComplete="off"
         aria-invalid={error ? true : undefined}
         onFocus={() => setOpen(true)}
+        onClick={() => setOpen(true)}
         onChange={(e) => {
           setQ(e.target.value)
           setOpen(true)
@@ -106,6 +136,7 @@ export function PeoplePicker({ label, hint, kind, value, onChange, exclude = [],
                   onClick={() => {
                     onChange([...value, r])
                     setQ('')
+                    setOpen(false)
                   }}
                 >
                   <strong>{show(r)}</strong>

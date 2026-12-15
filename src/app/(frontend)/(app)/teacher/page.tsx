@@ -9,7 +9,7 @@ import { IconCourse, IconLive } from '@/components/ui/icons'
 import {
   getMyCourses,
   getMyWebinars,
-  getPayloadClient,
+  countWaitingRequests,
   isLongPast,
   mediaUrl,
   requireTeacher,
@@ -34,19 +34,15 @@ export default async function TeacherHome() {
     sort: '-updatedAt',
     limit: 5,
   })
-  const payload = await getPayloadClient()
-  const { totalDocs: pending } = await payload.count({
-    collection: 'enrollments',
-    where: { status: { equals: 'pending' } },
-    user,
-    overrideAccess: false,
-  })
+  const pending = await countWaitingRequests(user)
 
   const live = active.find((w) => w.status === 'live')
   // Scheduled classes not long past their end are still "upcoming" (teacher may start late)
   const upcoming = active.filter((w) => w.status === 'scheduled' && !isLongPast(w))
   const next = live ?? upcoming[0]
-  const later = active.filter((w) => w !== next).slice(0, 6)
+  const later = active
+    .filter((w) => w !== next && (w.status === 'live' || !isLongPast(w)))
+    .slice(0, 6)
   const firstName = (user.name || user.username).split(' ')[0]
 
   return (
