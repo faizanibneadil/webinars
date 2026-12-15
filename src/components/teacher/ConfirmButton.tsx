@@ -34,12 +34,7 @@ export function ConfirmButton({
     )
   }
   return (
-    <span
-      className="inline-actions"
-      role="group"
-      aria-label={question}
-      style={{ alignItems: 'center' }}
-    >
+    <span className="inline-actions" role="group" aria-label={question}>
       <span className="small">{question}</span>
       <button
         type="button"
@@ -59,7 +54,7 @@ export function ConfirmButton({
       </button>
       <button
         type="button"
-        className="btn btn-ghost btn-sm"
+        className="btn btn-quiet btn-sm"
         disabled={busy}
         onClick={() => setAsking(false)}
       >

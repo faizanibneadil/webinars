@@ -1,7 +1,7 @@
 import Link from 'next/link'
 import React from 'react'
 
-import { IconLive } from '@/components/ui/icons'
+import { DateBlock } from '@/components/ui/DateBlock'
 import { displayStatus } from '@/lib/studentData'
 import { mediaUrl } from '@/lib/teacher'
 import type { Webinar } from '@/payload-types'
@@ -21,6 +21,7 @@ export function ClassRow({
   host?: string
 }) {
   const thumb = mediaUrl(webinar.thumbnail)
+  const status = displayStatus(webinar)
   const course =
     showCourse && webinar.course && typeof webinar.course === 'object' ? webinar.course.title : null
   return (
@@ -30,9 +31,7 @@ export function ClassRow({
           // eslint-disable-next-line @next/next/no-img-element
           <img className="thumb" src={thumb} alt="" />
         ) : (
-          <span className="thumb">
-            <IconLive />
-          </span>
+          <DateBlock iso={webinar.startTime} live={status === 'live'} />
         )}
         <div>
           <h3>{webinar.title}</h3>
@@ -43,7 +42,7 @@ export function ClassRow({
           </p>
         </div>
         <div className="side">
-          <StatusPill status={displayStatus(webinar)} />
+          <StatusPill status={status} />
         </div>
       </Link>
     </li>
