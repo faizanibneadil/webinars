@@ -1,5 +1,4 @@
 import type { StageAllowance } from './types'
-import type { Meeting } from './useMeeting'
 
 export const deviceErrorText = (kind: string, message: string) => {
   const what =
@@ -46,12 +45,4 @@ export const elapsed = (from: Date | undefined, now: number) => {
   const m = Math.floor((s % 3600) / 60)
   const sec = String(s % 60).padStart(2, '0')
   return h ? `${h}:${String(m).padStart(2, '0')}:${sec}` : `${m}:${sec}`
-}
-
-export function safeRequests(meeting: Meeting) {
-  try {
-    return meeting.stage.getAccessRequests()?.stageRequests ?? []
-  } catch {
-    return []
-  }
 }
