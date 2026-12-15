@@ -16,6 +16,7 @@ import { Enrollments } from './collections/Enrollments'
 import { Attendance } from './collections/Attendance'
 import { RecordingImports, WebhookDeliveries } from './collections/RealtimeJobs'
 import { realtimeRootEndpoints } from './realtime/endpoints'
+import { directoryEndpoint } from './endpoints/directory'
 
 const filename = fileURLToPath(import.meta.url)
 const dirname = path.dirname(filename)
@@ -83,7 +84,7 @@ export default buildConfig({
     WebhookDeliveries,
     RecordingImports,
   ],
-  endpoints: realtimeRootEndpoints,
+  endpoints: [...realtimeRootEndpoints, directoryEndpoint],
   // Server-only: the R2 bucket (class recording copies) and the D1 binding (atomic job locks,
   // cleanup) used by src/realtime/
   custom: { r2: cloudflare.env.R2, d1: cloudflare.env.D1 },

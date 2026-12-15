@@ -1,0 +1,349 @@
+'use client'
+
+import { useRouter } from 'next/navigation'
+import React, { useState } from 'react'
+
+import { ApiError, api } from '@/lib/api'
+
+import { AccessChoices, type AccessMode } from './AccessChoices'
+import { PeoplePicker, type PickedPerson } from './PeoplePicker'
+import { ThumbnailField, type Thumb } from './ThumbnailField'
+
+export type WebinarFormValues = {
+  id?: number
+  title: string
+  description: string
+  topic: string
+  thumbnail: Thumb
+  startTime: string | null
+  duration: number
+  course: number | null
+  accessMode: AccessMode
+  selectedStudents: PickedPerson[]
+  coHosts: PickedPerson[]
+  features: { whiteboard: boolean; autoRecording: boolean; chat: boolean; attendance: boolean }
+  status: 'draft' | 'scheduled' | 'live' | 'ended' | 'cancelled'
+}
+
+type CourseOption = { id: number; title: string }
+
+/** ISO -> value for <input type="datetime-local"> in the browser's time zone */
+const toLocalInput = (iso: string | null) => {
+  if (!iso) return ''
+  const d = new Date(iso)
+  if (Number.isNaN(d.getTime())) return ''
+  const pad = (n: number) => String(n).padStart(2, '0')
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`
+}
+
+const FEATURES: { key: keyof WebinarFormValues['features']; title: string; text: string }[] = [
+  { key: 'whiteboard', title: 'Whiteboard', text: 'Draw and explain on a shared board.' },
+  { key: 'chat', title: 'Chat', text: 'Students can send messages during class.' },
+  {
+    key: 'autoRecording',
+    title: 'Record automatically',
+    text: 'Recording starts as soon as the class starts.',
+  },
+  {
+    key: 'attendance',
+    title: 'Track attendance',
+    text: 'Keep a list of who joined and for how long.',
+  },
+]
+
+export function WebinarForm({
+  initial,
+  courses,
+  hostId,
+}: {
+  initial: WebinarFormValues
+  courses: CourseOption[]
+  /** The host can't be a co-host */
+  hostId: number | null
+}) {
+  const router = useRouter()
+  const isEdit = Boolean(initial.id)
+  const [v, setV] = useState(initial)
+  const [startLocal, setStartLocal] = useState(toLocalInput(initial.startTime))
+  const [errors, setErrors] = useState<Record<string, string>>({})
+  const [formError, setFormError] = useState<string | null>(null)
+  const [saving, setSaving] = useState<string | null>(null)
+
+  const set = <K extends keyof WebinarFormValues>(key: K, value: WebinarFormValues[K]) =>
+    setV((prev) => ({ ...prev, [key]: value }))
+
+  function changeCourse(raw: string) {
+    const course = raw ? Number(raw) : null
+    setV((prev) => ({
+      ...prev,
+      course,
+      accessMode: course
+        ? !isEdit && prev.accessMode === 'all'
+          ? 'course'
+          : prev.accessMode
+        : prev.accessMode === 'course'
+          ? 'all'
+          : prev.accessMode,
+    }))
+  }
+
+  async function save(nextStatus?: WebinarFormValues['status']) {
+    const errs: Record<string, string> = {}
+    if (!v.title.trim()) errs.title = 'Give the class a title.'
+    if (!startLocal) errs.startTime = 'Pick a start date and time.'
+    const start = startLocal ? new Date(startLocal) : null
+    if (start && Number.isNaN(start.getTime())) errs.startTime = 'Pick a valid date and time.'
+    if (!(v.duration >= 5 && v.duration <= 600)) errs.duration = 'Between 5 and 600 minutes.'
+    if (v.accessMode === 'selected' && !v.selectedStudents.length) {
+      errs.selectedStudents = 'Pick at least one student, or choose another option.'
+    }
+    setErrors(errs)
+    setFormError(null)
+    if (Object.keys(errs).length) return
+
+    const body: Record<string, unknown> = {
+      title: v.title.trim(),
+      description: v.description.trim() || null,
+      topic: v.topic.trim() || null,
+      thumbnail: v.thumbnail?.id ?? null,
+      startTime: start!.toISOString(),
+      duration: v.duration,
+      course: v.course,
+      accessMode: v.accessMode,
+      selectedStudents: v.selectedStudents.map((p) => p.id),
+      coHosts: v.coHosts.map((p) => p.id),
+      features: v.features,
+    }
+    if (nextStatus) body.status = nextStatus
+
+    setSaving(nextStatus ?? 'save')
+    try {
+      const res = await api<{ doc: { id: number } }>(isEdit ? `/webinars/${v.id}` : '/webinars', {
+        method: isEdit ? 'PATCH' : 'POST',
+        body,
+      })
+      router.push(`/teacher/classes/${res.doc.id}`)
+      router.refresh()
+    } catch (err) {
+      if (err instanceof ApiError) {
+        setErrors(err.fields)
+        setFormError(
+          Object.keys(err.fields).length ? 'Please fix the highlighted fields.' : err.message,
+        )
+      } else setFormError('Could not save. Please try again.')
+      setSaving(null)
+    }
+  }
+
+  const busy = saving !== null
+  const isDraft = v.status === 'draft'
+
+  return (
+    <form
+      className="panel form"
+      noValidate
+      onSubmit={(e) => {
+        e.preventDefault()
+        save(isEdit ? undefined : 'scheduled')
+      }}
+    >
+      <section className="form-section">
+        <h2>About the class</h2>
+        <div className="field">
+          <label htmlFor="w-title">Title</label>
+          <input
+            id="w-title"
+            className="input"
+            value={v.title}
+            maxLength={200}
+            aria-invalid={errors.title ? true : undefined}
+            onChange={(e) => set('title', e.target.value)}
+          />
+          {errors.title ? <span className="field-error">{errors.title}</span> : null}
+        </div>
+        <div className="field">
+          <label htmlFor="w-topic">Topic</label>
+          <input
+            id="w-topic"
+            className="input"
+            value={v.topic}
+            maxLength={120}
+            placeholder="For example: Algebra, Chapter 3"
+            onChange={(e) => set('topic', e.target.value)}
+          />
+        </div>
+        <div className="field">
+          <label htmlFor="w-desc">Description</label>
+          <textarea
+            id="w-desc"
+            className="input"
+            value={v.description}
+            maxLength={5000}
+            placeholder="What will students learn?"
+            onChange={(e) => set('description', e.target.value)}
+          />
+        </div>
+        <ThumbnailField value={v.thumbnail} onChange={(t) => set('thumbnail', t)} alt={v.title} />
+      </section>
+
+      <section className="form-section">
+        <h2>When</h2>
+        <div className="grid-2">
+          <div className="field">
+            <label htmlFor="w-start">Start date and time</label>
+            <input
+              id="w-start"
+              className="input"
+              type="datetime-local"
+              value={startLocal}
+              aria-invalid={errors.startTime ? true : undefined}
+              onChange={(e) => setStartLocal(e.target.value)}
+            />
+            <span className="hint">In your own time zone.</span>
+            {errors.startTime ? <span className="field-error">{errors.startTime}</span> : null}
+          </div>
+          <div className="field">
+            <label htmlFor="w-duration">Length in minutes</label>
+            <input
+              id="w-duration"
+              className="input"
+              type="number"
+              min={5}
+              max={600}
+              step={5}
+              value={Number.isFinite(v.duration) ? v.duration : ''}
+              aria-invalid={errors.duration ? true : undefined}
+              onChange={(e) => set('duration', e.target.valueAsNumber)}
+            />
+            {errors.duration ? <span className="field-error">{errors.duration}</span> : null}
+          </div>
+        </div>
+      </section>
+
+      <section className="form-section">
+        <h2>Course and access</h2>
+        <div className="field">
+          <label htmlFor="w-course">Course</label>
+          <select
+            id="w-course"
+            className="input"
+            value={v.course ?? ''}
+            aria-invalid={errors.course ? true : undefined}
+            onChange={(e) => changeCourse(e.target.value)}
+          >
+            <option value="">No course, a single class</option>
+            {courses.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.title}
+              </option>
+            ))}
+          </select>
+          {errors.course ? <span className="field-error">{errors.course}</span> : null}
+        </div>
+        <AccessChoices
+          name="w-access"
+          value={v.accessMode}
+          withCourse={Boolean(v.course)}
+          onChange={(m) => set('accessMode', m)}
+          error={errors.accessMode}
+        />
+        {v.accessMode === 'selected' ? (
+          <PeoplePicker
+            label="Students who can join"
+            kind="student"
+            value={v.selectedStudents}
+            onChange={(p) => set('selectedStudents', p)}
+            error={errors.selectedStudents}
+          />
+        ) : null}
+        <PeoplePicker
+          label="Co-hosts"
+          hint="Other approved teachers who can present and manage this class."
+          kind="teacher"
+          value={v.coHosts}
+          exclude={hostId ? [hostId] : []}
+          onChange={(p) => set('coHosts', p)}
+          error={errors.coHosts}
+        />
+      </section>
+
+      <section className="form-section">
+        <h2>In the class</h2>
+        <div>
+          {FEATURES.map((f) => (
+            <label key={f.key} className="switch-row">
+              <span className="text">
+                <strong>{f.title}</strong>
+                <span>{f.text}</span>
+              </span>
+              <input
+                type="checkbox"
+                role="switch"
+                className="switch"
+                checked={v.features[f.key]}
+                onChange={(e) => set('features', { ...v.features, [f.key]: e.target.checked })}
+              />
+            </label>
+          ))}
+        </div>
+      </section>
+
+      {formError ? (
+        <div className="alert alert-error" role="alert">
+          {formError}
+        </div>
+      ) : null}
+
+      <div className="form-actions">
+        {!isEdit ? (
+          <>
+            <button type="submit" className="btn btn-primary" disabled={busy}>
+              {saving === 'scheduled' ? 'Scheduling…' : 'Schedule class'}
+            </button>
+            <button
+              type="button"
+              className="btn btn-ghost"
+              disabled={busy}
+              onClick={() => save('draft')}
+            >
+              {saving === 'draft' ? 'Saving…' : 'Save as draft'}
+            </button>
+          </>
+        ) : isDraft ? (
+          <>
+            <button
+              type="button"
+              className="btn btn-primary"
+              disabled={busy}
+              onClick={() => save('scheduled')}
+            >
+              {saving === 'scheduled' ? 'Scheduling…' : 'Save and schedule'}
+            </button>
+            <button type="submit" className="btn btn-ghost" disabled={busy}>
+              {saving === 'save' ? 'Saving…' : 'Save draft'}
+            </button>
+          </>
+        ) : (
+          <>
+            <button type="submit" className="btn btn-primary" disabled={busy}>
+              {saving === 'save' ? 'Saving…' : 'Save changes'}
+            </button>
+            {v.status === 'scheduled' ? (
+              <button
+                type="button"
+                className="btn btn-ghost"
+                disabled={busy}
+                onClick={() => save('draft')}
+              >
+                {saving === 'draft' ? 'Saving…' : 'Move back to draft'}
+              </button>
+            ) : null}
+          </>
+        )}
+      </div>
+      {!isEdit || isDraft ? (
+        <p className="small muted">Drafts are hidden from students until you schedule them.</p>
+      ) : null}
+    </form>
+  )
+}

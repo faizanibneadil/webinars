@@ -1,0 +1,33 @@
+'use client'
+
+import { useRouter } from 'next/navigation'
+import React, { useState } from 'react'
+
+import { api } from '@/lib/api'
+
+import { ConfirmButton } from './ConfirmButton'
+
+export function DeleteCourseButton({ id }: { id: number }) {
+  const router = useRouter()
+  const [error, setError] = useState<string | null>(null)
+  return (
+    <div className="stack" style={{ gap: '0.5rem' }}>
+      <ConfirmButton
+        label="Delete course"
+        confirmLabel="Delete for good"
+        question="Delete this course?"
+        onConfirm={async () => {
+          setError(null)
+          try {
+            await api(`/courses/${id}`, { method: 'DELETE' })
+            router.push('/teacher/courses')
+            router.refresh()
+          } catch (err) {
+            setError(err instanceof Error ? err.message : 'Could not delete.')
+          }
+        }}
+      />
+      {error ? <div className="alert alert-error">{error}</div> : null}
+    </div>
+  )
+}

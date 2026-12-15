@@ -1,0 +1,116 @@
+import type { Metadata } from 'next'
+import Link from 'next/link'
+import React from 'react'
+
+import { EnrollmentActions } from '@/components/teacher/EnrollmentActions'
+import { GateView } from '@/components/teacher/GateView'
+import { LocalTime } from '@/components/teacher/LocalTime'
+import { StatusPill } from '@/components/teacher/StatusPill'
+import { IconCheck } from '@/components/ui/icons'
+import { getPayloadClient, getPeople, personLabel, relId, requireTeacher } from '@/lib/teacher'
+
+export const metadata: Metadata = { title: 'Enrollment requests' }
+export const dynamic = 'force-dynamic'
+
+const TABS = [
+  { key: 'pending', label: 'Waiting' },
+  { key: 'approved', label: 'Approved' },
+  { key: 'rejected', label: 'Rejected' },
+] as const
+type Tab = (typeof TABS)[number]['key']
+
+export default async function RequestsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ show?: string }>
+}) {
+  const gate = await requireTeacher('/teacher/requests')
+  if (!gate.ok) return <GateView gate={gate} />
+  const { user } = gate
+  const { show } = await searchParams
+  const tab: Tab = TABS.some((t) => t.key === show) ? (show as Tab) : 'pending'
+
+  const payload = await getPayloadClient()
+  const res = await payload.find({
+    collection: 'enrollments',
+    // Leave out this user's own requests as a student
+    where: { and: [{ status: { equals: tab } }, { student: { not_equals: user.id } }] },
+    sort: tab === 'pending' ? 'createdAt' : '-updatedAt',
+    limit: 200,
+    depth: 1,
+    user,
+    overrideAccess: false,
+  })
+  const people = await getPeople(res.docs.map((e) => relId(e.student)))
+
+  return (
+    <>
+      <div className="page-head">
+        <div>
+          <h1>Enrollment requests</h1>
+          <p>Students asking to join your courses and classes that need approval.</p>
+        </div>
+      </div>
+      <nav className="tabs" aria-label="Filter requests">
+        {TABS.map((t) => (
+          <Link
+            key={t.key}
+            href={t.key === 'pending' ? '/teacher/requests' : `/teacher/requests?show=${t.key}`}
+            aria-current={tab === t.key ? 'page' : undefined}
+          >
+            {t.label}
+          </Link>
+        ))}
+      </nav>
+      {res.docs.length ? (
+        <ul className="rows">
+          {res.docs.map((e) => {
+            const target =
+              e.course && typeof e.course === 'object'
+                ? { href: `/teacher/courses/${e.course.id}`, title: e.course.title, kind: 'Course' }
+                : e.webinar && typeof e.webinar === 'object'
+                  ? {
+                      href: `/teacher/classes/${e.webinar.id}`,
+                      title: e.webinar.title,
+                      kind: 'Class',
+                    }
+                  : null
+            return (
+              <li key={e.id} className="row no-thumb">
+                <div>
+                  <h3>{personLabel(people.get(relId(e.student) ?? -1))}</h3>
+                  <p className="meta">
+                    {target ? (
+                      <>
+                        {target.kind}:{' '}
+                        <Link className="link" href={target.href}>
+                          {target.title}
+                        </Link>
+                      </>
+                    ) : (
+                      'Unknown class'
+                    )}
+                    {' · '}asked <LocalTime iso={e.createdAt} />
+                  </p>
+                </div>
+                <div className="side">
+                  {tab !== 'pending' ? <StatusPill status={e.status} /> : null}
+                  <EnrollmentActions id={e.id} status={e.status} />
+                </div>
+              </li>
+            )
+          })}
+        </ul>
+      ) : (
+        <section className="panel empty">
+          <IconCheck />
+          <p>
+            {tab === 'pending'
+              ? 'No one is waiting. Requests show up here when a class or course is set to "Students I approve".'
+              : 'Nothing here yet.'}
+          </p>
+        </section>
+      )}
+    </>
+  )
+}

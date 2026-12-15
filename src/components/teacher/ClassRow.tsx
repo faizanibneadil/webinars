@@ -1,0 +1,46 @@
+import Link from 'next/link'
+import React from 'react'
+
+import { IconLive } from '@/components/ui/icons'
+import { mediaUrl } from '@/lib/teacher'
+import type { Webinar } from '@/payload-types'
+
+import { LocalTime } from './LocalTime'
+import { StatusPill } from './StatusPill'
+
+/** One class in a list (links to its page). */
+export function ClassRow({
+  webinar,
+  showCourse = true,
+}: {
+  webinar: Webinar
+  showCourse?: boolean
+}) {
+  const thumb = mediaUrl(webinar.thumbnail)
+  const course =
+    showCourse && webinar.course && typeof webinar.course === 'object' ? webinar.course.title : null
+  return (
+    <li>
+      <Link className="row row-link" href={`/teacher/classes/${webinar.id}`}>
+        {thumb ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img className="thumb" src={thumb} alt="" />
+        ) : (
+          <span className="thumb">
+            <IconLive />
+          </span>
+        )}
+        <div>
+          <h3>{webinar.title}</h3>
+          <p className="meta">
+            <LocalTime iso={webinar.startTime} /> · {webinar.duration} min
+            {course ? ` · ${course}` : ''}
+          </p>
+        </div>
+        <div className="side">
+          <StatusPill status={webinar.status} />
+        </div>
+      </Link>
+    </li>
+  )
+}
