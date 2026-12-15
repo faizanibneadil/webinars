@@ -14,7 +14,7 @@ import {
   startRecording,
   stopRecording,
 } from './client'
-import { SKIP_MEETING_HOOK, ensureMeeting, runAppSetup } from './meeting'
+import { SKIP_MEETING_HOOK, checkAndStoreSetup, ensureMeeting, runAppSetup } from './meeting'
 import { presetFor } from './presets'
 import { listImportJobs, processRecordingImports, queueRecordingImport } from './recordings'
 import { runInBackground } from './background'
@@ -485,13 +485,17 @@ const cron: Endpoint = {
       const denied = requireAdmin(req)
       if (denied) return denied
     }
+    // Health check + one-time setup (presets, webhook); the result shows on /manage
+    const setupReport = fromCron
+      ? await checkAndStoreSetup(req).catch((err: unknown) => ({ error: String(err) }))
+      : undefined
     // Cron runs may take up to 15 minutes; an admin request is kept short
     const budget = fromCron ? 12 * 60_000 : 20_000
     const results = await processRecordingImports(req.payload, {
       deadline: Date.now() + budget,
     })
     const cleaned = await cleanUpDeliveries(req).catch(() => 0)
-    return json({ ok: true, results, cleaned })
+    return json({ ok: true, results, cleaned, setupReport })
   },
 }
 

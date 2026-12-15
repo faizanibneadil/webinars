@@ -8,6 +8,7 @@ import { LocalTime } from '@/components/teacher/LocalTime'
 import { requireAdmin, upcomingSince } from '@/lib/admin'
 import { getPayloadClient, getPeople, personLabel, relId } from '@/lib/teacher'
 import { isRealtimeConfigured } from '@/realtime/client'
+import { getStoredSetupReport, setupProblem } from '@/realtime/meeting'
 
 export const metadata: Metadata = { title: 'Admin overview' }
 export const dynamic = 'force-dynamic'
@@ -66,6 +67,9 @@ export default async function AdminHome() {
 
   const hosts = await getPeople([...live.docs, ...upcoming.docs].map((w) => relId(w.host)))
   const realtimeReady = isRealtimeConfigured()
+  const realtimeProblem = realtimeReady
+    ? setupProblem(await getStoredSetupReport({ payload }).catch((): null => null))
+    : null
 
   return (
     <>
@@ -83,6 +87,11 @@ export default async function AdminHome() {
             dashboard, then add REALTIMEKIT_APP_ID and REALTIMEKIT_API_TOKEN as GitHub Actions
             secrets and run the production deploy again. Until then, Start class and Join show a
             &quot;not set up&quot; message. Everything else works.
+          </div>
+        ) : null}
+        {realtimeProblem ? (
+          <div className="alert alert-error">
+            Live classes have a setup problem (checked every 15 minutes): {realtimeProblem}
           </div>
         ) : null}
         {failedImports.totalDocs > 0 ? (
