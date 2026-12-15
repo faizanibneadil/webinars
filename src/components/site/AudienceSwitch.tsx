@@ -64,7 +64,7 @@ export function AudienceSwitch() {
         ))}
       </ul>
       <div>
-        <Link className="btn btn-dark" href={c.href}>
+        <Link className="btn btn-dark btn-lg btn-pill" href={c.href}>
           {c.cta}
         </Link>
       </div>

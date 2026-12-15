@@ -620,3 +620,25 @@
   outline-offset: 1px;
 }
 
+/* Public-site buttons keep their original 44 px pill look (38 px for .btn-sm) until the
+   landing rebuild (W7) moves them to the app scale. Use with .btn-lg: "btn btn-lg btn-pill". */
+.btn-pill {
+  gap: 0.5rem;
+  min-height: 44px;
+  padding: 0.625rem 1.25rem;
+  border-radius: 999px;
+  font-size: var(--text-body);
+  line-height: 1.2;
+}
+
+.btn-pill.btn-sm {
+  min-height: 38px;
+  padding: 0.4rem 1rem;
+  font-size: var(--text-sm);
+}
+
+/* Landing "This week" mock keeps its original panel look */
+.audience .panel {
+  padding: clamp(1.25rem, 3vw, 2rem);
+  border-radius: var(--radius);
+}

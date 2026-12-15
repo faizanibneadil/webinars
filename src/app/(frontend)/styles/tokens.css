@@ -51,5 +51,56 @@
   --header-h: 72px;
   --ease: cubic-bezier(0.22, 1, 0.36, 1);
   --shadow: 0 1px 2px rgb(17 32 27 / 0.06), 0 8px 24px rgb(17 32 27 / 0.08);
-}
 
+  /* ---- App (dashboard) tokens, overhaul W2. The public site keeps the tokens above. ---- */
+  --surface-2: #f6f8f7; /* hover rows, table headers */
+  --line-strong: #c4d0c9;
+
+  /* Spacing: 4px grid */
+  --space-0: 2px;
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-10: 40px;
+  --space-12: 48px;
+
+  /* Type (app) */
+  --fs-xs: 12px; /* table headers, captions, counts */
+  --fs-sm: 13px; /* metadata, badges, helper text */
+  --fs-md: 14px; /* body, inputs, buttons, nav */
+  --fs-lg: 16px; /* row/card titles, panel titles */
+  --fs-xl: 20px; /* overview section titles, hero title on mobile */
+  --fs-2xl: clamp(24px, 2vw, 28px); /* page title */
+  --fw-regular: 400;
+  --fw-medium: 500;
+  --fw-semibold: 600;
+  --fw-bold: 700;
+
+  /* Shape */
+  --radius-xs: 4px;
+  --radius-sm-app: 6px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --radius-full: 999px;
+
+  /* Elevation */
+  --shadow-sm: 0 1px 2px rgb(17 32 27 / 0.06);
+  --shadow-md: 0 4px 16px rgb(17 32 27 / 0.1);
+
+  /* Control heights */
+  --control-sm: 32px;
+  --control-md: 36px;
+  --control-lg: 40px;
+
+  /* Shell */
+  --sidebar-w: 240px;
+  --rail-w: 72px;
+  --topbar-h: 56px;
+  --bottomnav-h: 64px;
+  --content-max: 1120px;
+  --dur: 160ms;
+}

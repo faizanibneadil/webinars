@@ -175,7 +175,9 @@ export function SignupForm({ initialAs, next }: { initialAs: As; next: string | 
           autoComplete="new-password"
           {...invalid('password')}
         />
-        {err('password') ?? <span className="hint">At least {PASSWORD_MIN_LENGTH} characters.</span>}
+        {err('password') ?? (
+          <span className="hint">At least {PASSWORD_MIN_LENGTH} characters.</span>
+        )}
       </div>
       <div className="field">
         <label htmlFor="confirm">Confirm password</label>
@@ -190,7 +192,11 @@ export function SignupForm({ initialAs, next }: { initialAs: As; next: string | 
         {err('confirm')}
       </div>
 
-      <button className="btn btn-primary btn-block" type="submit" disabled={pending}>
+      <button
+        className="btn btn-primary btn-lg btn-pill btn-block"
+        type="submit"
+        disabled={pending}
+      >
         {pending
           ? 'Creating account…'
           : as === 'teacher'

@@ -64,7 +64,7 @@ export default async function HomePage() {
               recorded for students who want to watch again.
             </p>
             <div className="rise rise-3">
-              <Link className="btn btn-primary" href={ctaHref}>
+              <Link className="btn btn-primary btn-lg btn-pill" href={ctaHref}>
                 {dashboardHref ? 'Go to my dashboard' : 'Create your free account'}
               </Link>
             </div>
@@ -83,7 +83,7 @@ export default async function HomePage() {
                 install.
               </p>
               <div>
-                <Link className="btn btn-dark" href={ctaHref}>
+                <Link className="btn btn-dark btn-lg btn-pill" href={ctaHref}>
                   {dashboardHref ? 'Open my dashboard' : 'Get started'}
                 </Link>
               </div>
@@ -166,7 +166,7 @@ export default async function HomePage() {
                     </div>
                     <div>{title}</div>
                     <span
-                      className={i === 0 ? 'btn btn-primary btn-sm' : 'small muted'}
+                      className={i === 0 ? 'btn btn-primary btn-sm btn-pill' : 'small muted'}
                       style={i === 0 ? { pointerEvents: 'none' } : undefined}
                     >
                       {state}
@@ -182,7 +182,7 @@ export default async function HomePage() {
           <div className="container">
             <h2>Start teaching your next class here</h2>
             <p>Free for students and teachers. Set up takes about a minute.</p>
-            <Link className="btn btn-dark" href={ctaHref}>
+            <Link className="btn btn-dark btn-lg btn-pill" href={ctaHref}>
               {dashboardHref ? 'Go to my dashboard' : 'Create your free account'}
             </Link>
           </div>

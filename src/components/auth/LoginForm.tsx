@@ -70,7 +70,11 @@ export function LoginForm({ next }: { next: string | null }) {
           required
         />
       </div>
-      <button className="btn btn-primary btn-block" type="submit" disabled={pending}>
+      <button
+        className="btn btn-primary btn-lg btn-pill btn-block"
+        type="submit"
+        disabled={pending}
+      >
         {pending ? 'Logging in…' : 'Log in'}
       </button>
       <p className="small muted">

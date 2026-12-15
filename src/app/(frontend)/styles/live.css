@@ -912,6 +912,16 @@
   gap: 0.5rem;
   margin-top: 0.5rem;
 }
+/* The room keeps the original 44 px pill buttons (shared .btn moved to the app scale in W2) */
+.room-screen .btn,
+.room-dialog .btn {
+  gap: 0.5rem;
+  min-height: 44px;
+  padding: 0.625rem 1.25rem;
+  border-radius: 999px;
+  font-size: var(--text-body);
+  line-height: 1.2;
+}
 .btn-ghost-dark {
   background: transparent;
   color: var(--chalk);
@@ -963,4 +973,3 @@
     transform: translateY(8px);
   }
 }
-

@@ -81,3 +81,39 @@
   }
 }
 
+/* Auth forms keep their original field sizes (the app scale is for dashboards) */
+.auth .form {
+  gap: 1.1rem;
+}
+
+.auth .field {
+  gap: 0.4rem;
+}
+
+.auth .field label,
+.auth .field .label,
+.auth .field .hint,
+.auth .field-error {
+  font-size: var(--text-sm);
+  line-height: 1.6;
+}
+
+.auth .input {
+  min-height: 48px;
+  padding: 0.65rem 0.9rem;
+  border-radius: var(--radius-sm);
+  font-size: inherit;
+  line-height: 1.2;
+}
+
+.auth input.input,
+.auth select.input {
+  height: 48px;
+}
+
+.auth .alert {
+  padding: 0.85rem 1rem;
+  border-radius: var(--radius-sm);
+  font-size: var(--text-sm);
+  line-height: 1.5;
+}

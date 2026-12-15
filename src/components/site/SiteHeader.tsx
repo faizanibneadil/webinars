@@ -34,7 +34,7 @@ export function SiteHeader({ dashboardHref, solid = false }: Props) {
             How it works
           </Link>
           {dashboardHref ? (
-            <Link className="btn btn-primary btn-sm" href={dashboardHref}>
+            <Link className="btn btn-primary btn-sm btn-pill" href={dashboardHref}>
               My dashboard
             </Link>
           ) : (
@@ -42,7 +42,7 @@ export function SiteHeader({ dashboardHref, solid = false }: Props) {
               <Link className="nav-link" href="/login">
                 Log in
               </Link>
-              <Link className="btn btn-primary btn-sm" href="/signup">
+              <Link className="btn btn-primary btn-sm btn-pill" href="/signup">
                 Sign up
               </Link>
             </>

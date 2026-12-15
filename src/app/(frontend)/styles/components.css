@@ -1,26 +1,38 @@
+/* ============================================================
+ * Shared components (overhaul W2): buttons, forms, alerts, badges, menus.
+ * Sizes follow the app scale (36 px controls, 8 px radius). The public site keeps its
+ * older 44 px pill buttons through `.btn-pill` (site.css) until the landing rebuild.
+ * ============================================================ */
+
 /* ---------- Buttons ---------- */
 
 .btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 0.5rem;
-  min-height: 44px;
-  padding: 0.625rem 1.25rem;
+  gap: var(--space-2);
+  min-height: var(--control-md);
+  padding: 0 14px;
   border: 1px solid transparent;
-  border-radius: 999px;
-  font: 600 var(--text-body) / 1.2 var(--font-body);
+  border-radius: var(--radius-md);
+  font: var(--fw-semibold) var(--fs-md) / 20px var(--font-body);
   text-decoration: none;
   white-space: nowrap;
   cursor: pointer;
   transition:
-    background-color 160ms var(--ease),
-    color 160ms var(--ease),
-    border-color 160ms var(--ease),
-    transform 160ms var(--ease);
+    background-color var(--dur) var(--ease),
+    color var(--dur) var(--ease),
+    border-color var(--dur) var(--ease),
+    transform var(--dur) var(--ease);
 }
 
-.btn:active {
+.btn svg {
+  width: 16px;
+  height: 16px;
+  flex: none;
+}
+
+.btn:active:not(:disabled) {
   transform: translateY(1px);
 }
 
@@ -28,6 +40,45 @@
 .btn[aria-disabled='true'] {
   opacity: 0.6;
   cursor: not-allowed;
+}
+
+.btn-sm {
+  gap: 6px;
+  min-height: var(--control-sm);
+  padding: 0 12px;
+  border-radius: var(--radius-sm-app);
+  font-size: var(--fs-sm);
+}
+
+.btn-lg {
+  min-height: var(--control-lg);
+  padding: 0 var(--space-4);
+  font-size: 15px;
+}
+
+.btn-lg svg {
+  width: 18px;
+  height: 18px;
+}
+
+/* Square icon-only button: give it an aria-label */
+.btn-icon {
+  width: var(--control-md);
+  padding: 0;
+}
+
+.btn-icon.btn-sm {
+  width: var(--control-sm);
+}
+
+.btn-icon svg {
+  width: 18px;
+  height: 18px;
+}
+
+.btn-icon.btn-sm svg {
+  width: 16px;
+  height: 16px;
 }
 
 .btn-primary {
@@ -48,33 +99,85 @@
   background: var(--board-2);
 }
 
+/* Secondary (btn-ghost is the older name, kept as an alias) */
+.btn-secondary,
 .btn-ghost {
-  background: transparent;
+  background: var(--bg);
   border-color: var(--line);
   color: var(--text);
 }
 
+.btn-secondary:hover:not(:disabled),
 .btn-ghost:hover:not(:disabled) {
-  border-color: var(--text-muted);
+  background: var(--surface-2);
+  border-color: var(--line-strong);
 }
 
+/* Tertiary: no border, no fill until hover */
+.btn-quiet {
+  background: transparent;
+  border-color: transparent;
+  color: var(--text);
+}
+
+.btn-quiet:hover:not(:disabled) {
+  background: var(--surface);
+}
+
+.btn-danger {
+  background: var(--bg);
+  border-color: #f0c2bd;
+  color: var(--danger);
+}
+
+.btn-danger:hover:not(:disabled) {
+  background: var(--danger-bg);
+}
+
+.on-board .btn-secondary,
 .on-board .btn-ghost {
+  background: transparent;
   border-color: var(--board-line);
   color: var(--chalk);
 }
 
+.on-board .btn-secondary:hover:not(:disabled),
 .on-board .btn-ghost:hover:not(:disabled) {
+  background: rgb(255 255 255 / 0.06);
   border-color: var(--chalk-muted);
+}
+
+.on-board .btn-quiet {
+  color: var(--chalk-muted);
+}
+
+.on-board .btn-quiet:hover:not(:disabled) {
+  background: rgb(255 255 255 / 0.06);
+  color: var(--chalk);
 }
 
 .btn-block {
   width: 100%;
 }
 
-.btn-sm {
-  min-height: 38px;
-  padding: 0.4rem 1rem;
-  font-size: var(--text-sm);
+/* Touch: the box grows a little; the gap between buttons supplies the rest of the hit area */
+@media (pointer: coarse) {
+  .btn {
+    min-height: var(--control-lg);
+  }
+
+  .btn-sm,
+  .btn-icon.btn-sm {
+    min-height: var(--control-md);
+  }
+
+  .btn-icon {
+    width: var(--control-lg);
+  }
+
+  .btn-icon.btn-sm {
+    width: var(--control-md);
+  }
 }
 
 .link {
@@ -88,50 +191,67 @@
 
 .form {
   display: grid;
-  gap: 1.1rem;
+  gap: var(--space-4);
 }
 
 .field {
   display: grid;
-  gap: 0.4rem;
+  gap: 6px;
   /* Side-by-side fields of different heights keep their inputs on one line */
   align-content: start;
 }
 
-.field label,
+.field label:not(.choice),
 .field .label {
-  font-weight: 600;
-  font-size: var(--text-sm);
+  font-weight: var(--fw-semibold);
+  font-size: var(--fs-sm);
+  line-height: 18px;
 }
 
 .field .hint {
-  font-size: var(--text-sm);
+  font-size: var(--fs-sm);
+  line-height: 18px;
   color: var(--text-muted);
 }
 
 .input {
   width: 100%;
-  min-height: 48px;
-  padding: 0.65rem 0.9rem;
+  min-height: var(--control-md);
+  padding: 0 12px;
   border: 1px solid var(--line);
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-md);
   background: var(--bg);
   color: var(--text);
   font: inherit;
+  font-size: var(--fs-md);
+  line-height: 20px;
   transition:
-    border-color 160ms var(--ease),
-    box-shadow 160ms var(--ease);
+    border-color var(--dur) var(--ease),
+    box-shadow var(--dur) var(--ease);
 }
 
 /* Same box height for every one-line input (date pickers render taller by default) */
 input.input,
 select.input {
-  height: 48px;
-  line-height: 1.2;
+  height: var(--control-md);
+}
+
+textarea.input {
+  min-height: 96px;
+  padding: 8px 12px;
+  resize: vertical;
+}
+
+select.input {
+  appearance: none;
+  padding-right: 32px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%234d5f58' stroke-width='2' viewBox='0 0 24 24'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 10px center;
 }
 
 .input:hover {
-  border-color: #b8c5be;
+  border-color: var(--line-strong);
 }
 
 .input:focus {
@@ -144,16 +264,75 @@ select.input {
   border-color: var(--danger);
 }
 
+/* Phones: 40 px and 16 px text so iOS does not zoom into the field */
+@media (pointer: coarse), (width < 640px) {
+  .input {
+    min-height: var(--control-lg);
+    font-size: var(--fs-lg);
+  }
+
+  input.input,
+  select.input {
+    height: var(--control-lg);
+  }
+}
+
 .field-error {
-  font-size: var(--text-sm);
+  font-size: var(--fs-sm);
   color: var(--danger);
 }
 
+/* Search box with a leading icon: <div class="search"><svg/><input class="input"/></div> */
+.search {
+  position: relative;
+  display: block;
+  min-width: 0;
+}
+
+.search > svg {
+  position: absolute;
+  top: 50%;
+  left: 10px;
+  width: 16px;
+  height: 16px;
+  color: var(--text-muted);
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+
+.search > .input {
+  padding-left: 34px;
+}
+
+/* ---------- Alerts / callouts ---------- */
+
 .alert {
-  padding: 0.85rem 1rem;
-  border-radius: var(--radius-sm);
-  font-size: var(--text-sm);
-  line-height: 1.5;
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-md);
+  font-size: var(--fs-md);
+  line-height: 20px;
+}
+
+/* Optional layout: leading icon, text, trailing action */
+.alert:has(> svg:first-child) {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.alert > svg:first-child {
+  width: 16px;
+  height: 16px;
+  flex: none;
+}
+
+.alert code,
+.panel code {
+  padding: 1px 4px;
+  border-radius: var(--radius-xs);
+  background: rgb(0 0 0 / 0.05);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: var(--fs-sm);
 }
 
 .alert-error {
@@ -176,3 +355,195 @@ select.input {
   color: var(--text);
 }
 
+/* ---------- Badges, counts, avatars ---------- */
+
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 20px;
+  padding: 0 8px;
+  border-radius: var(--radius-full);
+  background: var(--surface);
+  color: var(--text-muted);
+  font-size: var(--fs-xs);
+  font-weight: var(--fw-semibold);
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.badge-success {
+  background: var(--success-bg);
+  color: var(--success);
+}
+
+.badge-warning {
+  background: var(--warning-bg);
+  color: var(--warning);
+}
+
+.badge-danger {
+  background: var(--danger-bg);
+  color: var(--danger);
+}
+
+.badge-brand {
+  background: #e3efe9;
+  color: var(--brand);
+}
+
+.badge-accent {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.app .count {
+  display: inline-grid;
+  place-items: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 6px;
+  border-radius: var(--radius-full);
+  background: var(--accent);
+  color: var(--on-accent);
+  font-size: var(--fs-xs);
+  font-weight: var(--fw-bold);
+  line-height: 1;
+}
+
+.app .avatar {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: var(--board-2);
+  color: var(--chalk);
+  font-size: var(--fs-xs);
+  font-weight: var(--fw-bold);
+  letter-spacing: 0.02em;
+}
+
+.app .avatar-sm {
+  width: 28px;
+  height: 28px;
+}
+
+/* ---------- Menu (overflow / account) ---------- */
+
+.menu {
+  position: relative;
+  display: inline-flex;
+}
+
+.menu-list {
+  position: absolute;
+  z-index: 60;
+  min-width: 200px;
+  max-width: min(280px, calc(100vw - 24px));
+  padding: var(--space-1);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--bg);
+  color: var(--text);
+  box-shadow: var(--shadow-md);
+  font-size: var(--fs-md);
+}
+
+.menu-list.is-bottom {
+  top: calc(100% + 4px);
+}
+
+.menu-list.is-top {
+  bottom: calc(100% + 4px);
+}
+
+.menu-list.is-end {
+  right: 0;
+}
+
+.menu-list.is-start {
+  left: 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .menu-list {
+    animation: menu-in 140ms var(--ease);
+  }
+}
+
+@keyframes menu-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+
+.menu-item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  min-height: var(--control-md);
+  padding: 0 10px;
+  border: 0;
+  border-radius: var(--radius-sm-app);
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-weight: var(--fw-medium);
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background-color var(--dur) var(--ease);
+}
+
+.menu-item svg {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  color: var(--text-muted);
+}
+
+.menu-item:hover,
+.menu-item:focus-visible {
+  background: var(--surface);
+}
+
+.menu-item:focus-visible {
+  outline-offset: -2px;
+}
+
+.menu-item.is-danger,
+.menu-item.is-danger svg {
+  color: var(--danger);
+}
+
+.menu-item:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.menu-sep {
+  height: 1px;
+  margin: var(--space-1) 0;
+  background: var(--line);
+}
+
+.menu-label {
+  display: grid;
+  padding: var(--space-2) 10px;
+  line-height: 18px;
+}
+
+.menu-label strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.menu-label span {
+  color: var(--text-muted);
+  font-size: var(--fs-sm);
+}
