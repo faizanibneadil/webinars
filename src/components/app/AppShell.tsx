@@ -1,0 +1,33 @@
+import React from 'react'
+
+import type { AccountInfo } from './AccountMenu'
+import { BottomNav } from './BottomNav'
+import type { Badges, NavRole } from './nav'
+import { Sidebar } from './Sidebar'
+import { TopBar } from './TopBar'
+
+/** Logged-in layout: sidebar (desktop) or top bar + bottom tabs (below 1024 px). */
+export function AppShell({
+  role,
+  badges,
+  account,
+  children,
+}: {
+  role: NavRole
+  badges: Badges
+  account: AccountInfo
+  children: React.ReactNode
+}) {
+  return (
+    <div className="app">
+      <Sidebar role={role} badges={badges} account={account} />
+      <div className="app-column">
+        <TopBar role={role} account={account} />
+        <main className="app-main" id="main">
+          <div className="app-content">{children}</div>
+        </main>
+      </div>
+      <BottomNav role={role} badges={badges} />
+    </div>
+  )
+}

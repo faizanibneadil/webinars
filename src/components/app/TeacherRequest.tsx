@@ -64,7 +64,7 @@ export function TeacherRequest({ userId, status }: Props) {
   }
 
   return (
-    <section className="panel stack">
+    <section className="panel stack" id="teacher-access">
       <h2 style={{ fontSize: '1.25rem' }}>Want to teach?</h2>
       <p className="muted">
         Ask to become a teacher. After the admin approves, you can create courses and run live

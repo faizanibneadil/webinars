@@ -1,13 +1,31 @@
 import React from 'react'
 
 import { checkCanTeach, checkIsAdmin } from '@/access'
-import { AdminNav } from '@/components/admin/AdminNav'
-import { AppHeader } from '@/components/app/AppHeader'
-import { StudentNav } from '@/components/student/StudentNav'
-import { TeacherNav } from '@/components/teacher/TeacherNav'
+import type { AccountInfo } from '@/components/app/AccountMenu'
+import { AppShell } from '@/components/app/AppShell'
+import type { Badges, NavRole } from '@/components/app/nav'
 import { countTeacherRequests } from '@/lib/admin'
 import { getSessionUser } from '@/lib/session'
 import { countWaitingRequests } from '@/lib/teacher'
+import type { User } from '@/payload-types'
+
+const roleLabel = (user: Pick<User, 'role' | 'teacherStatus'>) => {
+  if (user.role === 'admin') return 'Admin'
+  if (user.role === 'teacher') return 'Teacher'
+  if (user.teacherStatus === 'pending') return 'Student, teacher request pending'
+  return 'Student'
+}
+
+const initials = (name: string) => {
+  const parts = name
+    .replace(/[^\p{L}\p{N}\s]/gu, ' ')
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean)
+  const letters =
+    parts.length > 1 ? parts[0][0] + parts[parts.length - 1][0] : (parts[0] ?? '?').slice(0, 2)
+  return letters.toUpperCase()
+}
 
 /** Logged-in area (student, teacher and admin pages). Pages still check their own role. */
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
@@ -15,26 +33,33 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   // Pages call requireUser(path), which redirects to /login?next=<path>
   if (!user) return <>{children}</>
 
-  let nav: React.ReactNode = null
+  let role: NavRole = 'student'
+  let badges: Badges = {}
   if (checkIsAdmin(user)) {
+    role = 'admin'
     const [teacherRequests, enrollmentRequests] = await Promise.all([
       countTeacherRequests(user).catch(() => 0),
       countWaitingRequests(user).catch(() => 0),
     ])
-    nav = <AdminNav teacherRequests={teacherRequests} enrollmentRequests={enrollmentRequests} />
+    badges = { teacherRequests, enrollmentRequests }
   } else if (checkCanTeach(user)) {
-    const totalDocs = await countWaitingRequests(user).catch(() => 0)
-    nav = <TeacherNav pending={totalDocs} />
-  } else if (user.role === 'student') {
-    nav = <StudentNav />
+    role = 'teacher'
+    badges = { enrollmentRequests: await countWaitingRequests(user).catch(() => 0) }
+  }
+
+  const name = user.name || user.username || 'Account'
+  const account: AccountInfo = {
+    name,
+    roleLabel: roleLabel(user),
+    initials: initials(name),
+    isAdmin: role === 'admin',
+    canRequestTeaching:
+      role === 'student' && (!user.teacherStatus || user.teacherStatus === 'none'),
   }
 
   return (
-    <div className="app">
-      <AppHeader user={user}>{nav}</AppHeader>
-      <main className="app-main">
-        <div className="container">{children}</div>
-      </main>
-    </div>
+    <AppShell role={role} badges={badges} account={account}>
+      {children}
+    </AppShell>
   )
 }

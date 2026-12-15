@@ -19,7 +19,9 @@ test.describe('Frontend', () => {
     // Sign-up + login hash the password twice, and the first dev compile is slow
     await expect(page).toHaveURL(/\/student$/, { timeout: 15_000 })
     await expect(page.getByRole('heading', { name: 'Hi E2E' })).toBeVisible()
-    await page.getByRole('button', { name: 'Log out' }).click()
+    // Log out lives in the account menu (sidebar on desktop, avatar in the top bar on phones)
+    await page.getByRole('button', { name: 'Account menu' }).filter({ visible: true }).click()
+    await page.getByRole('menuitem', { name: 'Log out' }).click()
     await expect(page).toHaveURL('http://localhost:3000/')
   })
 })
