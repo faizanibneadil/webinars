@@ -15,6 +15,7 @@ import { Webinars } from './collections/Webinars'
 import { Enrollments } from './collections/Enrollments'
 import { Attendance } from './collections/Attendance'
 import { RecordingImports, WebhookDeliveries } from './collections/RealtimeJobs'
+import { RealtimeParticipants } from './collections/RealtimeParticipants'
 import { realtimeRootEndpoints } from './realtime/endpoints'
 import { directoryEndpoint } from './endpoints/directory'
 
@@ -83,6 +84,7 @@ export default buildConfig({
     Attendance,
     WebhookDeliveries,
     RecordingImports,
+    RealtimeParticipants,
   ],
   endpoints: [...realtimeRootEndpoints, directoryEndpoint],
   // Server-only: the R2 bucket (class recording copies) and the D1 binding (atomic job locks,

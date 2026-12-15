@@ -164,6 +164,7 @@ export interface Config {
     attendance: Attendance;
     'webhook-deliveries': WebhookDelivery;
     'recording-imports': RecordingImport;
+    'realtime-participants': RealtimeParticipant;
     'payload-kv': PayloadKv;
     'payload-locked-documents': PayloadLockedDocument;
     'payload-preferences': PayloadPreference;
@@ -180,6 +181,7 @@ export interface Config {
     attendance: AttendanceSelect<false> | AttendanceSelect<true>;
     'webhook-deliveries': WebhookDeliveriesSelect<false> | WebhookDeliveriesSelect<true>;
     'recording-imports': RecordingImportsSelect<false> | RecordingImportsSelect<true>;
+    'realtime-participants': RealtimeParticipantsSelect<false> | RealtimeParticipantsSelect<true>;
     'payload-kv': PayloadKvSelect<false> | PayloadKvSelect<true>;
     'payload-locked-documents': PayloadLockedDocumentsSelect<false> | PayloadLockedDocumentsSelect<true>;
     'payload-preferences': PayloadPreferencesSelect<false> | PayloadPreferencesSelect<true>;
@@ -528,6 +530,24 @@ export interface RecordingImport {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "realtime-participants".
+ */
+export interface RealtimeParticipant {
+  id: number;
+  key: string;
+  webinarId: number;
+  userId: number;
+  userStamp?: string | null;
+  meetingId: string;
+  participantId: string;
+  preset: string;
+  token?: string | null;
+  expiresOn?: string | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "payload-kv".
  */
 export interface PayloadKv {
@@ -581,6 +601,10 @@ export interface PayloadLockedDocument {
     | ({
         relationTo: 'recording-imports';
         value: number | RecordingImport;
+      } | null)
+    | ({
+        relationTo: 'realtime-participants';
+        value: number | RealtimeParticipant;
       } | null);
   globalSlug?: string | null;
   user: {
@@ -832,6 +856,23 @@ export interface RecordingImportsSelect<T extends boolean = true> {
   media?: T;
   createdBy?: T;
   updatedBy?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "realtime-participants_select".
+ */
+export interface RealtimeParticipantsSelect<T extends boolean = true> {
+  key?: T;
+  webinarId?: T;
+  userId?: T;
+  userStamp?: T;
+  meetingId?: T;
+  participantId?: T;
+  preset?: T;
+  token?: T;
+  expiresOn?: T;
   updatedAt?: T;
   createdAt?: T;
 }

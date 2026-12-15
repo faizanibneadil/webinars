@@ -1,11 +1,12 @@
 import type { Endpoint, PayloadRequest } from 'payload'
 
 import { checkIsAdmin } from '../access'
-import { canAccessWebinar, canManageWebinar } from '../access/webinars'
+import { canManageWebinar } from '../access/webinars'
 import type { User, Webinar } from '../payload-types'
+import { accessSelect, webinarRole } from './access'
 import {
+  RealtimeBusyError,
   RealtimeError,
-  addParticipant,
   getActiveRecording,
   isRealtimeConfigured,
   listMeetingRecordings,
@@ -19,11 +20,14 @@ import { presetFor } from './presets'
 import { listImportJobs, processRecordingImports, queueRecordingImport } from './recordings'
 import { runInBackground } from './background'
 import { isRemoved } from './removed'
+import { clearClassTokens, forgetParticipant, getParticipantToken } from './tokens'
 import {
   claimOnce,
   cleanUpDeliveries,
+  handleParticipantEvent,
   handleWebhookEvent,
   isClaimed,
+  isParticipantEvent,
   sha256Hex,
   verifyWebhookSignature,
   type WebhookEvent,
@@ -32,6 +36,9 @@ import {
 // REST API for live classes (all JSON):
 //
 //   POST /api/webinars/:id/join            -> { authToken, role, preset, meetingId?, webinar }
+//                                          (the participant token is reused until near expiry)
+//   GET  /api/webinars/:id/live-status     -> { status, startTime, canJoin } (cheap; the waiting
+//                                          room polls it instead of /join)
 //   POST /api/webinars/:id/start           staff: scheduled/live -> live, meeting opened.
 //                                          draft -> 409 (schedule it first); ended -> 409 unless
 //                                          body { restart: true }; cancelled -> 409
@@ -42,7 +49,8 @@ import {
 //   GET  /api/webinars/:id/recording       staff: { recording: { id, status } | null, imports }
 //   POST /api/webinars/:id/recording       staff: body { action: 'start' | 'stop' }
 //   POST /api/webinars/:id/recordings/sync staff: queue + copy finished recordings that are missing
-//   POST /api/realtimekit/webhook          RealtimeKit -> app (signature checked, deduped by rtk-uuid)
+//   POST /api/realtimekit/webhook          RealtimeKit -> app (signature checked, deduped by rtk-uuid;
+//                                          participant events are idempotent by peer id instead)
 //   POST /api/realtimekit/cron             cron job (custom-worker.ts) or admin: continue copies
 //   POST /api/realtimekit/setup            admin: create presets + register webhook
 //   GET  /api/realtimekit/status           admin: is RealtimeKit configured?
@@ -56,6 +64,18 @@ const handleErrors =
     try {
       return await fn(req)
     } catch (err) {
+      if (err instanceof RealtimeBusyError) {
+        // RealtimeKit's account-wide rate limit: tell the client to try again shortly
+        req.payload.logger.warn({ err: err.message, msg: 'RealtimeKit busy (429)' })
+        return Response.json(
+          {
+            error: 'The live class service is busy. Please try again in a few seconds.',
+            code: 'realtime_busy',
+            retryAfter: err.retryAfter,
+          },
+          { status: 503, headers: { 'Retry-After': String(err.retryAfter) } },
+        )
+      }
       if (err instanceof RealtimeError) {
         req.payload.logger.error({ err: err.message, msg: 'RealtimeKit request failed' })
         const notConfigured = err.name === 'RealtimeNotConfiguredError'
@@ -71,11 +91,29 @@ const handleErrors =
     }
   }
 
+/** Only what these endpoints use (no description, thumbnail, audit fields) */
+const webinarSelect = {
+  ...accessSelect,
+  title: true,
+  startTime: true,
+  duration: true,
+  features: true,
+  removedStudents: true,
+  meetingId: true,
+} as const
+
 const loadWebinar = async (req: PayloadRequest): Promise<Webinar | null> => {
   const id = Number(req.routeParams?.id)
   if (!Number.isInteger(id) || id <= 0) return null
   return (await req.payload
-    .findByID({ collection: 'webinars', id, depth: 0, overrideAccess: true, req })
+    .findByID({
+      collection: 'webinars',
+      id,
+      depth: 0,
+      overrideAccess: true,
+      select: webinarSelect,
+      req,
+    })
     .catch((): null => null)) as Webinar | null
 }
 
@@ -94,7 +132,7 @@ const requireStaff = async (
   if (!req.user) return { error: fail(401, 'Please log in.') }
   const webinar = await loadWebinar(req)
   if (!webinar) return { error: fail(404, 'Webinar not found.') }
-  if (!(await canManageWebinar(req, webinar.id))) {
+  if (!(await webinarRole(req, webinar)).presenter) {
     return { error: fail(403, 'Only the host, co-hosts or an admin can do this.') }
   }
   return { webinar }
@@ -122,10 +160,8 @@ const join: Endpoint = {
     const webinar = await loadWebinar(req)
     if (!webinar) return fail(404, 'Webinar not found.')
 
-    const isPresenter = await canManageWebinar(req, webinar.id)
-    if (!isPresenter && !(await canAccessWebinar(req, webinar.id))) {
-      return fail(403, 'You do not have access to this class.')
-    }
+    const { presenter: isPresenter, allowed } = await webinarRole(req, webinar, user)
+    if (!allowed) return fail(403, 'You do not have access to this class.')
     if (webinar.status === 'cancelled')
       return fail(409, 'This class was cancelled.', { code: 'cancelled' })
     if (!isPresenter && isRemoved(webinar, user.id)) {
@@ -148,17 +184,20 @@ const join: Endpoint = {
     }
 
     const meetingId = await ensureMeeting(req, webinar)
-    // Token valid for the class time plus a buffer (at least 3 hours from now)
+    // Tokens last the class time plus a buffer (see tokens.ts)
     const start = webinar.startTime ? new Date(webinar.startTime).getTime() : Date.now()
     const classEnd = start + (webinar.duration || 60) * 60_000
-    const expiresOn = new Date(Math.max(classEnd + 2 * 3600_000, Date.now() + 3 * 3600_000))
     // Chat / whiteboard toggles are enforced by the preset (RealtimeKit permissions)
     const preset = presetFor(isPresenter ? 'presenter' : 'viewer', webinar.features)
-    const { token, participantId } = await addParticipant(meetingId, {
-      userId: String(user.id),
+    // Reuses the stored token on a reload / rejoin: no RealtimeKit call (account rate limit)
+    const { token, participantId, expiresOn } = await getParticipantToken(req, {
+      webinarId: webinar.id,
+      meetingId,
+      userId: Number(user.id),
+      userStamp: user.createdAt ?? null,
       name: user.name || user.username || `User ${user.id}`,
       preset,
-      expiresOn,
+      classEnd,
     })
     return json({
       authToken: token,
@@ -171,6 +210,45 @@ const join: Endpoint = {
       webinar: publicWebinar(webinar),
     })
   }),
+}
+
+/* ---------------- live status (waiting room polling) ---------------- */
+
+/**
+ * Cheap status for the waiting room: same access rules as the live page, no RealtimeKit call,
+ * no writes. Students who cannot see the class (no access, or a draft) get 403.
+ */
+const liveStatus: Endpoint = {
+  path: '/:id/live-status',
+  method: 'get',
+  handler: async (req) => {
+    const user = req.user as User | null
+    if (!user) return fail(401, 'Please log in.')
+    const id = Number(req.routeParams?.id)
+    if (!Number.isInteger(id) || id <= 0) return fail(404, 'Webinar not found.')
+    const webinar = (await req.payload
+      .findByID({
+        collection: 'webinars',
+        id,
+        depth: 0,
+        overrideAccess: true,
+        select: { ...accessSelect, startTime: true, removedStudents: true },
+        req,
+      })
+      .catch((): null => null)) as Webinar | null
+    if (!webinar) return fail(404, 'Webinar not found.')
+    const { presenter, allowed } = await webinarRole(req, webinar, user)
+    if (!allowed) return fail(403, 'You do not have access to this class.')
+    const status = webinar.status
+    const canJoin =
+      isRealtimeConfigured() &&
+      status !== 'cancelled' &&
+      (presenter || (status === 'live' && !isRemoved(webinar, Number(user.id))))
+    return Response.json(
+      { status, startTime: webinar.startTime ?? null, canJoin },
+      { headers: { 'Cache-Control': 'private, max-age=5' } },
+    )
+  },
 }
 
 /* ---------------- start / end ---------------- */
@@ -204,6 +282,8 @@ const start: Endpoint = {
     }
     const meetingId = await ensureMeeting(req, webinar)
     await setMeetingStatus(meetingId, 'ACTIVE')
+    // Restart: tokens from the last run are not reused (the next join refreshes them)
+    if (webinar.status === 'ended') await clearClassTokens(req, webinar.id)
     const updated = await setStatus(req, webinar.id, 'live')
     return json({ ok: true, webinar: publicWebinar(updated as Webinar) })
   }),
@@ -250,6 +330,10 @@ export const endWebinar = async (req: PayloadRequest, webinar: Webinar) => {
       warnings.push(`Could not close meeting: ${String(err)}`)
     }
   }
+  // Stored participant tokens are not reused after the class ends
+  await clearClassTokens(req, webinar.id).catch((err: unknown) =>
+    warnings.push(`Could not clear tokens: ${String(err)}`),
+  )
   for (const w of warnings) req.payload.logger.warn(w)
   const updated = await setStatus(req, webinar.id, 'ended')
   return { updated, warnings }
@@ -299,6 +383,12 @@ const removeStudent: Endpoint = {
       } catch (err) {
         warnings.push(`Could not remove participant: ${String(err)}`)
       }
+    }
+    // Never hand a stored token to a removed student (join also refuses them first)
+    if (!allow) {
+      await forgetParticipant(req, webinar.id, userId).catch((err: unknown) =>
+        warnings.push(`Could not forget participant token: ${String(err)}`),
+      )
     }
     for (const w of warnings) req.payload.logger.warn(w)
     return json({
@@ -386,6 +476,7 @@ const syncRecordings: Endpoint = {
 
 export const webinarEndpoints: Endpoint[] = [
   join,
+  liveStatus,
   start,
   end,
   removeStudent,
@@ -411,6 +502,30 @@ const webhook: Endpoint = {
     }
     if (!ok) return fail(401, 'Invalid signature.')
 
+    let event: WebhookEvent
+    try {
+      event = JSON.parse(new TextDecoder().decode(body))
+    } catch {
+      return fail(400, 'Invalid JSON.')
+    }
+
+    // Participant join/leave: the busiest events (one per student per connection). They are
+    // idempotent by peer id (unique attendance.peer_id), so they skip the delivery dedup
+    // writes and cost at most a few queries.
+    if (isParticipantEvent(event)) {
+      try {
+        const result = await handleParticipantEvent(req, event)
+        return json({ ok: true, result })
+      } catch (err) {
+        req.payload.logger.error({
+          err: String(err),
+          event: event.event,
+          msg: 'RealtimeKit webhook failed',
+        })
+        return fail(500, 'Webhook processing failed.')
+      }
+    }
+
     // Each delivery has a unique rtk-uuid: a repeated delivery is answered but not handled again
     const deliveryId = req.headers.get('rtk-uuid')?.trim() || null
     const deliveryKey = deliveryId ? `delivery:${deliveryId}` : null
@@ -418,12 +533,6 @@ const webhook: Endpoint = {
       return json({ ok: true, result: 'duplicate delivery' })
     }
 
-    let event: WebhookEvent
-    try {
-      event = JSON.parse(new TextDecoder().decode(body))
-    } catch {
-      return fail(400, 'Invalid JSON.')
-    }
     try {
       const result = await handleWebhookEvent(req, event, `body:${await sha256Hex(body)}`)
       if (deliveryKey) await claimOnce(req, deliveryKey, event.event).catch(() => false)
@@ -450,7 +559,7 @@ const setup: Endpoint = {
   handler: handleErrors(async (req) => {
     const denied = requireAdmin(req)
     if (denied) return denied
-    return json(await runAppSetup(req))
+    return json(await runAppSetup(req, { forcePresets: true }))
   }),
 }
 

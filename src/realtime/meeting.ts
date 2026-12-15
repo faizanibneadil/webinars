@@ -9,8 +9,9 @@ import {
   isRealtimeConfigured,
   listPresets,
   listWebhooks,
+  updatePreset,
 } from './client'
-import { presetDefinitions } from './presets'
+import { PRESETS_VERSION, presetDefinitions } from './presets'
 
 /** Production address, used when the request does not tell (e.g. the cron job). */
 export const PRODUCTION_URL = 'https://webinars.devslix.com'
@@ -67,7 +68,9 @@ export const ensureMeeting = async (
 
 export type SetupReport = {
   configured: boolean
-  presets: { name: string; status: 'exists' | 'created' | 'failed'; error?: string }[]
+  presets: { name: string; status: 'exists' | 'created' | 'updated' | 'failed'; error?: string }[]
+  /** PRESETS_VERSION when every preset matches the definitions (absent after a failure) */
+  presetsVersion?: string
   webhook: {
     url: string | null
     status: 'exists' | 'created' | 'skipped' | 'failed'
@@ -91,8 +94,15 @@ export const getPublicUrl = (req?: PayloadRequest): string | null => {
   return process.env.NODE_ENV === 'production' ? PRODUCTION_URL : null
 }
 
-/** Makes sure the presets exist and the webhook points at this app. Safe to run many times. */
-export const runAppSetup = async (req: PayloadRequest): Promise<SetupReport> => {
+/**
+ * Makes sure the presets exist (and match the definitions) and the webhook points at this app.
+ * Safe to run many times. Existing presets are updated when `appliedPresetsVersion` (from the
+ * last stored report) is not the current PRESETS_VERSION, or always with `forcePresets`.
+ */
+export const runAppSetup = async (
+  req: PayloadRequest,
+  opts: { appliedPresetsVersion?: string | null; forcePresets?: boolean } = {},
+): Promise<SetupReport> => {
   const report: SetupReport = {
     configured: isRealtimeConfigured(),
     presets: [],
@@ -100,10 +110,23 @@ export const runAppSetup = async (req: PayloadRequest): Promise<SetupReport> => 
   }
   if (!report.configured) return report
 
-  const existing = new Set((await listPresets()).map((p) => p.name))
+  const existing = new Map((await listPresets()).map((p) => [p.name, p.id]))
+  const update = opts.forcePresets || opts.appliedPresetsVersion !== PRESETS_VERSION
   for (const def of presetDefinitions) {
-    if (existing.has(def.name)) {
-      report.presets.push({ name: def.name, status: 'exists' })
+    const id = existing.get(def.name)
+    if (id) {
+      if (!update) {
+        report.presets.push({ name: def.name, status: 'exists' })
+        continue
+      }
+      try {
+        // Not the name: renaming would break the preset_name used at join
+        const { name: _name, ...changes } = def
+        await updatePreset(id, changes)
+        report.presets.push({ name: def.name, status: 'updated' })
+      } catch (err) {
+        report.presets.push({ name: def.name, status: 'failed', error: String(err) })
+      }
       continue
     }
     try {
@@ -113,6 +136,8 @@ export const runAppSetup = async (req: PayloadRequest): Promise<SetupReport> => 
       report.presets.push({ name: def.name, status: 'failed', error: String(err) })
     }
   }
+
+  if (report.presets.every((p) => p.status !== 'failed')) report.presetsVersion = PRESETS_VERSION
 
   const base = getPublicUrl(req)
   if (!base || !base.startsWith('https://')) {
@@ -146,10 +171,13 @@ export const ensureAppSetup = async (req: PayloadRequest) => {
   if (process.env.NODE_ENV !== 'production' || process.env.REALTIMEKIT_AUTO_SETUP === 'false')
     return
   if (!setupDone) {
-    setupDone = runAppSetup(req).catch((err) => {
-      setupDone = null
-      throw err
-    })
+    setupDone = getStoredSetupReport(req)
+      .catch((): null => null)
+      .then((stored) => runAppSetup(req, { appliedPresetsVersion: stored?.presetsVersion }))
+      .catch((err) => {
+        setupDone = null
+        throw err
+      })
   }
   return setupDone
 }
@@ -171,7 +199,11 @@ export type StoredSetupReport = SetupReport & {
 export const checkAndStoreSetup = async (req: PayloadRequest): Promise<StoredSetupReport> => {
   let report: StoredSetupReport
   try {
-    report = { ...(await runAppSetup(req)), checkedAt: new Date().toISOString() }
+    const stored = await getStoredSetupReport(req).catch((): null => null)
+    report = {
+      ...(await runAppSetup(req, { appliedPresetsVersion: stored?.presetsVersion })),
+      checkedAt: new Date().toISOString(),
+    }
   } catch (err) {
     report = {
       configured: isRealtimeConfigured(),

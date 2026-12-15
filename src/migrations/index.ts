@@ -8,6 +8,7 @@ import * as migration_20261214_221301_realtime_jobs from './20261214_221301_real
 import * as migration_20261214_234850_task4_qa_fixes from './20261214_234850_task4_qa_fixes'
 import * as migration_20261215_013409_task6_qa_fixes from './20261215_013409_task6_qa_fixes'
 import * as migration_20261215_053002_task8_qa_fixes from './20261215_053002_task8_qa_fixes'
+import * as migration_20261215_172442_w3_realtime from './20261215_172442_w3_realtime'
 
 export const migrations = [
   {
@@ -59,5 +60,10 @@ export const migrations = [
     up: migration_20261215_053002_task8_qa_fixes.up,
     down: migration_20261215_053002_task8_qa_fixes.down,
     name: '20261215_053002_task8_qa_fixes',
+  },
+  {
+    up: migration_20261215_172442_w3_realtime.up,
+    down: migration_20261215_172442_w3_realtime.down,
+    name: '20261215_172442_w3_realtime',
   },
 ]

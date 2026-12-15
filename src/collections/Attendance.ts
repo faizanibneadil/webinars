@@ -50,6 +50,8 @@ export const Attendance: CollectionConfig = {
       name: 'peerId',
       type: 'text',
       index: true,
+      // Unique: a repeated participantJoined webhook inserts nothing (ON CONFLICT DO NOTHING)
+      unique: true,
       // RealtimeKit session peer id, used to match join/leave webhooks
       admin: { readOnly: true, position: 'sidebar' },
     },

@@ -12,7 +12,17 @@
 // expires, so changing a toggle during a live class applies to the next join.
 //
 // Apps created in the Cloudflare dashboard already have presets with these names. The setup
-// endpoint (POST /api/realtimekit/setup) creates them from the definitions below when missing.
+// (POST /api/realtimekit/setup, the cron health check, first meeting of a Worker) creates them
+// from the definitions below when missing, and updates existing ones whenever PRESETS_VERSION
+// changes, so production picks up tuning changes.
+//
+// Tuned for 100-300 viewers per class: viewers decode at most 6 videos on desktop / 4 on
+// mobile; cameras send 20 fps (simulcast), screen share 10 fps (readable scrolling, light on
+// CPU). Viewers keep the participant list: the class roster is useful and the client only
+// renders it when the panel is open.
+
+/** Bump when a definition below changes */
+export const PRESETS_VERSION = '2026-12-15.w3'
 
 export const PRESENTER_PRESET = 'webinar_presenter'
 export const VIEWER_PRESET = 'webinar_viewer'
@@ -69,10 +79,10 @@ const definition = (
     config: {
       view_type: 'WEBINAR',
       max_screenshare_count: 1,
-      max_video_streams: { desktop: 9, mobile: 4 },
+      max_video_streams: presenter ? { desktop: 9, mobile: 4 } : { desktop: 6, mobile: 4 },
       media: {
-        video: { quality: 'hd', frame_rate: 24, simulcast: true },
-        screenshare: { quality: 'hd', frame_rate: 5 },
+        video: { quality: 'hd', frame_rate: 20, simulcast: true },
+        screenshare: { quality: 'hd', frame_rate: 10 },
       },
     },
     permissions: {

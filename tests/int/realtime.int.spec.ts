@@ -593,7 +593,9 @@ describe('RealtimeKit integration', () => {
     const first = await webhook(event, undefined, { 'rtk-uuid': 'uuid-m2' })
     expect(first.body.result).toBe('joined')
     const repeat = await webhook(event, undefined, { 'rtk-uuid': 'uuid-m2' })
-    expect(repeat.body.result).toBe('duplicate delivery')
+    // W3: participant events skip the delivery dedup rows; the unique peer id makes the
+    // repeat a no-op instead
+    expect(repeat.body.result).toBe('duplicate')
   })
 
   it('M2: a replayed meeting.started never restarts a recording the teacher stopped', async () => {
