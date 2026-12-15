@@ -4,6 +4,7 @@ import { useRouter } from 'next/navigation'
 import React, { useState, useTransition } from 'react'
 
 import { api } from '@/lib/api'
+import { formatSeconds } from '@/lib/duration'
 
 import { liveErrorText } from './errors'
 import { LocalTime } from './LocalTime'
@@ -24,12 +25,7 @@ export type ImportItem = {
   lastError: string | null
 }
 
-const length = (s: number | null) => {
-  if (!s) return null
-  const h = Math.floor(s / 3600)
-  const m = Math.round((s % 3600) / 60)
-  return h ? `${h} h ${m} min` : `${Math.max(m, 1)} min`
-}
+const length = formatSeconds
 
 /** Recordings of one class: watch, show to students, and fetch missing ones. */
 export function RecordingsPanel({
@@ -46,7 +42,10 @@ export function RecordingsPanel({
   const router = useRouter()
   const [items, setItems] = useState(recordings)
   const [syncing, setSyncing] = useState(false)
-  const [message, setMessage] = useState<{ kind: 'error' | 'success'; text: string } | null>(null)
+  const [message, setMessage] = useState<{
+    kind: 'error' | 'success'
+    text: string
+  } | null>(null)
   const [toggling, setToggling] = useState<number | null>(null)
   const [refreshing, startRefresh] = useTransition()
 

@@ -5,7 +5,8 @@ import React from 'react'
 
 import { LocalTime } from '@/components/teacher/LocalTime'
 import { getPayloadClient, requireStudent } from '@/lib/student'
-import { findRecordings, formatMinutes } from '@/lib/studentData'
+import { formatSeconds } from '@/lib/duration'
+import { findRecordings } from '@/lib/studentData'
 import type { Webinar } from '@/payload-types'
 
 export const metadata: Metadata = { title: 'Watch recording' }
@@ -24,9 +25,7 @@ export default async function WatchPage({ params }: { params: Promise<{ id: stri
   const others = (await findRecordings(payload, user, { webinarId: w.id })).filter(
     (r) => r.id !== m.id,
   )
-  const length = m.recordingDuration
-    ? formatMinutes(Math.max(1, Math.round(m.recordingDuration / 60)))
-    : null
+  const length = formatSeconds(m.recordingDuration)
   const isAudio = (m.mimeType ?? '').startsWith('audio/')
 
   return (

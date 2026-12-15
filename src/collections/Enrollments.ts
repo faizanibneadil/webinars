@@ -31,10 +31,27 @@ const staffWhere = async (req: Parameters<Access>[0]['req']): Promise<Where[]> =
   return parts
 }
 
-const readOrDelete: Access = async ({ req }) => {
+const read: Access = async ({ req }) => {
   if (!req.user) return false
   if (checkIsAdmin(req.user)) return true
-  return { or: [{ student: { equals: req.user.id } }, ...(await staffWhere(req))] }
+  return {
+    or: [{ student: { equals: req.user.id } }, ...(await staffWhere(req))],
+  }
+}
+
+// A student may only take back a request that is still waiting. Approved and rejected
+// answers are the teacher's: deleting a rejected one would let the student ask again.
+const remove: Access = async ({ req }) => {
+  if (!req.user) return false
+  if (checkIsAdmin(req.user)) return true
+  return {
+    or: [
+      {
+        and: [{ student: { equals: req.user.id } }, { status: { equals: 'pending' } }],
+      },
+      ...(await staffWhere(req)),
+    ],
+  }
 }
 
 const update: Access = async ({ req }) => {
@@ -96,6 +113,8 @@ const enforceEnrollment: CollectionBeforeChangeHook = async ({
               and: [
                 { id: { equals: webinar } },
                 { accessMode: { equals: 'enrollment' } },
+                // No requests for classes that are over or cancelled
+                { status: { in: ['scheduled', 'live'] } },
                 webinarVisibleWhere(scope),
               ],
             },
@@ -140,11 +159,18 @@ export const Enrollments: CollectionConfig = {
     defaultColumns: ['student', 'course', 'webinar', 'status', 'createdAt'],
   },
   access: {
-    read: readOrDelete,
+    read,
     create: ({ req: { user } }) => Boolean(user),
     update,
-    delete: readOrDelete,
+    delete: remove,
   },
+  // One enrollment per student per course/class, enforced by the database so parallel
+  // requests can't slip past the check in enforceEnrollment. (SQLite treats NULLs as
+  // distinct, so course rows don't clash on the empty webinar column and vice versa.)
+  indexes: [
+    { fields: ['student', 'webinar'], unique: true },
+    { fields: ['student', 'course'], unique: true },
+  ],
   fields: [
     {
       name: 'student',
@@ -153,8 +179,18 @@ export const Enrollments: CollectionConfig = {
       index: true,
       admin: { description: 'Set to the requesting student automatically.' },
     },
-    { name: 'course', type: 'relationship', relationTo: 'courses', index: true },
-    { name: 'webinar', type: 'relationship', relationTo: 'webinars', index: true },
+    {
+      name: 'course',
+      type: 'relationship',
+      relationTo: 'courses',
+      index: true,
+    },
+    {
+      name: 'webinar',
+      type: 'relationship',
+      relationTo: 'webinars',
+      index: true,
+    },
     {
       name: 'status',
       type: 'select',

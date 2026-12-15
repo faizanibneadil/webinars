@@ -35,12 +35,10 @@ export default async function MyClassesPage({
     const docs = await findClasses(payload, user, {
       where: {
         or: [
-          { status: { equals: 'ended' } },
+          // Cancelled classes live here (any date), never under "Coming up"
+          { status: { in: ['ended', 'cancelled'] } },
           {
-            and: [
-              { status: { in: ['scheduled', 'cancelled'] } },
-              { startTime: { less_than: now } },
-            ],
+            and: [{ status: { equals: 'scheduled' } }, { startTime: { less_than: now } }],
           },
         ],
       },
@@ -49,18 +47,11 @@ export default async function MyClassesPage({
     })
     list = docs.filter((w) => canJoinClass(w, mine) && (w.status !== 'scheduled' || isLongPast(w)))
   } else {
-    const [upcoming, cancelled] = await Promise.all([
-      findMyUpcoming(payload, user, mine),
-      findClasses(payload, user, {
-        where: { and: [{ status: { equals: 'cancelled' } }, { startTime: { greater_than: now } }] },
-        limit: 50,
-      }),
-    ])
+    const upcoming = await findMyUpcoming(payload, user, mine)
     const live = upcoming.filter((w) => w.status === 'live')
-    const rest = [
-      ...upcoming.filter((w) => w.status !== 'live'),
-      ...cancelled.filter((w) => canJoinClass(w, mine)),
-    ].sort((a, b) => (a.startTime < b.startTime ? -1 : 1))
+    const rest = upcoming
+      .filter((w) => w.status !== 'live')
+      .sort((a, b) => (a.startTime < b.startTime ? -1 : 1))
     list = [...live, ...rest]
   }
   const soon = list.some((w) => isSoon(w))

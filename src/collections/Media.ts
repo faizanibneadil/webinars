@@ -1,4 +1,10 @@
-import type { Access, CollectionBeforeChangeHook, CollectionConfig, Where } from 'payload'
+import type {
+  Access,
+  CollectionBeforeChangeHook,
+  CollectionConfig,
+  UploadConfig,
+  Where,
+} from 'payload'
 
 import { checkIsAdmin, isAdminField, isAdminOrApprovedTeacher, isAdminOrOwner } from '../access'
 import {
@@ -27,7 +33,9 @@ const read: Access = async ({ req }) => {
   const parts: Where[] = [{ isPublic: { equals: true } }, { owner: { equals: req.user.id } }]
   if (staffIds.length) parts.push({ webinar: { in: staffIds } })
   if (accessIds.length) {
-    parts.push({ and: [{ showToStudents: { equals: true } }, { webinar: { in: accessIds } }] })
+    parts.push({
+      and: [{ showToStudents: { equals: true } }, { webinar: { in: accessIds } }],
+    })
   }
   return { or: parts }
 }
@@ -77,6 +85,21 @@ const enforceMedia: CollectionBeforeChangeHook = async ({ data, operation, origi
   // Recordings are never public
   if (webinar) data.isPublic = false
   return data
+}
+
+/**
+ * Runs before the R2 file handler (which copies these headers into its response). Only
+ * public images may be kept by shared caches; recordings and other protected files must
+ * never be stored by a browser or proxy cache. Returns nothing, so the next handler serves
+ * the file. When Payload gives no document (e.g. an admin read), we assume protected.
+ */
+export const mediaCacheHeaders: NonNullable<UploadConfig['handlers']>[number] = (
+  _req,
+  { doc, headers },
+) => {
+  const isPublic = Boolean(doc && (doc as { isPublic?: boolean | null }).isPublic)
+  headers.set('Cache-Control', isPublic ? 'public, max-age=3600' : 'private, no-store')
+  return undefined
 }
 
 export const Media: CollectionConfig = {
@@ -183,5 +206,6 @@ export const Media: CollectionConfig = {
     // These are not supported on Workers yet due to lack of sharp
     crop: false,
     focalPoint: false,
+    handlers: [mediaCacheHeaders],
   },
 }

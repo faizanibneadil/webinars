@@ -8,6 +8,7 @@ import { EnrollButton } from '@/components/student/EnrollButton'
 import { JoinPanel } from '@/components/student/JoinPanel'
 import { LocalTime } from '@/components/teacher/LocalTime'
 import { IconRecording } from '@/components/ui/icons'
+import { formatSeconds } from '@/lib/duration'
 import { getPayloadClient, requireStudent } from '@/lib/student'
 import {
   canJoinClass,
@@ -23,9 +24,6 @@ import { getPeople, personLabel, relId } from '@/lib/teacher'
 
 export const metadata: Metadata = { title: 'Class' }
 export const dynamic = 'force-dynamic'
-
-const secondsText = (s?: number | null) =>
-  s ? formatMinutes(Math.max(1, Math.round(s / 60))) : null
 
 export default async function StudentClassPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params
@@ -63,9 +61,15 @@ export default async function StudentClassPage({ params }: { params: Promise<{ i
   return (
     <>
       {soon && canJoin ? <AutoRefresh /> : null}
-      <Link className="back-link" href="/student/classes">
-        ← My classes
-      </Link>
+      {canJoin ? (
+        <Link className="back-link" href="/student/classes">
+          ← My classes
+        </Link>
+      ) : (
+        <Link className="back-link" href="/student/browse">
+          ← Browse classes
+        </Link>
+      )}
       <div className="stack" style={{ gap: '2rem' }}>
         <JoinPanel webinar={w} canJoin={canJoin} teacher={teacher} asTitle>
           {state ? (
@@ -75,56 +79,58 @@ export default async function StudentClassPage({ params }: { params: Promise<{ i
           ) : null}
         </JoinPanel>
 
-        <div className="split">
-          <section className="stack" style={{ gap: '2rem' }}>
-            {w.description ? (
-              <div>
-                <h2 style={{ fontSize: '1.25rem', marginBottom: '0.75rem' }}>About this class</h2>
-                <p className="prose">{w.description}</p>
-              </div>
-            ) : null}
-
-            {canJoin ? (
-              <div>
-                <div className="section-title">
-                  <h2>Recordings</h2>
+        <div className={w.description || canJoin ? 'split' : undefined}>
+          {w.description || canJoin ? (
+            <section className="stack" style={{ gap: '2rem' }}>
+              {w.description ? (
+                <div>
+                  <h2 style={{ fontSize: '1.25rem', marginBottom: '0.75rem' }}>About this class</h2>
+                  <p className="prose">{w.description}</p>
                 </div>
-                {recordings.length ? (
-                  <ul className="rows">
-                    {recordings.map((m, i) => (
-                      <li key={m.id}>
-                        <Link className="row row-link" href={`/student/recordings/${m.id}`}>
-                          <span className="thumb">
-                            <IconRecording />
-                          </span>
-                          <div>
-                            <h3>
-                              {recordings.length > 1
-                                ? `Part ${recordings.length - i}`
-                                : 'Class recording'}
-                            </h3>
-                            <p className="meta">
-                              <LocalTime iso={m.createdAt} mode="date" />
-                              {secondsText(m.recordingDuration)
-                                ? ` · ${secondsText(m.recordingDuration)}`
-                                : ''}
-                            </p>
-                          </div>
-                          <span className="link small">Watch</span>
-                        </Link>
-                      </li>
-                    ))}
-                  </ul>
-                ) : (
-                  <p className="muted small">
-                    {w.status === 'ended'
-                      ? 'No recording has been shared for this class yet.'
-                      : 'If the teacher shares a recording, you can watch it here after the class.'}
-                  </p>
-                )}
-              </div>
-            ) : null}
-          </section>
+              ) : null}
+
+              {canJoin ? (
+                <div>
+                  <div className="section-title">
+                    <h2>Recordings</h2>
+                  </div>
+                  {recordings.length ? (
+                    <ul className="rows">
+                      {recordings.map((m, i) => (
+                        <li key={m.id}>
+                          <Link className="row row-link" href={`/student/recordings/${m.id}`}>
+                            <span className="thumb">
+                              <IconRecording />
+                            </span>
+                            <div>
+                              <h3>
+                                {recordings.length > 1
+                                  ? `Part ${recordings.length - i}`
+                                  : 'Class recording'}
+                              </h3>
+                              <p className="meta">
+                                <LocalTime iso={m.createdAt} mode="date" />
+                                {formatSeconds(m.recordingDuration)
+                                  ? ` · ${formatSeconds(m.recordingDuration)}`
+                                  : ''}
+                              </p>
+                            </div>
+                            <span className="link small">Watch</span>
+                          </Link>
+                        </li>
+                      ))}
+                    </ul>
+                  ) : (
+                    <p className="muted small">
+                      {w.status === 'ended'
+                        ? 'No recording has been shared for this class yet.'
+                        : 'If the teacher shares a recording, you can watch it here after the class.'}
+                    </p>
+                  )}
+                </div>
+              ) : null}
+            </section>
+          ) : null}
 
           <aside className="panel">
             <dl className="facts">

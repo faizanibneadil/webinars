@@ -29,12 +29,14 @@ export default async function StudentHome() {
   const later = upcoming.slice(1, 7)
   const people = await getPeople(next ? [relId(next.host)] : [])
 
-  // Requests that still matter: waiting ones, plus recent answers
+  // Requests that still matter: waiting ones, plus recent answers. A request still waiting
+  // for a class that is already over (or cancelled) can't be answered usefully: leave it out.
   const requests = mine.docs
-    .filter(
-      (e) =>
-        (e.webinar && typeof e.webinar === 'object') || (e.course && typeof e.course === 'object'),
-    )
+    .filter((e) => {
+      if (e.course && typeof e.course === 'object') return true
+      if (!e.webinar || typeof e.webinar !== 'object') return false
+      return !(e.status === 'pending' && ['ended', 'cancelled'].includes(e.webinar.status))
+    })
     .slice(0, 6)
 
   const firstName = (user.name || user.username).split(' ')[0]

@@ -85,10 +85,15 @@ export default async function StudentCoursePage({ params }: { params: Promise<{ 
                     key={w.id}
                     webinar={w}
                     showCourse={false}
+                    href={
+                      w.status === 'live' && canJoinClass(w, mine) ? `/live/${w.id}` : undefined
+                    }
                     side={
-                      canJoinClass(w, mine) ? undefined : (
+                      !canJoinClass(w, mine) ? (
                         <span className="access-note">Needs approval</span>
-                      )
+                      ) : w.status === 'live' ? (
+                        <span className="btn btn-primary btn-sm">Join class</span>
+                      ) : undefined
                     }
                   />
                 ))}
@@ -144,8 +149,8 @@ export default async function StudentCoursePage({ params }: { params: Promise<{ 
           </h2>
           {access ? (
             <p className="muted small">
-              You can join every class of this course that is open to course students. Live classes
-              show a Join button in My classes.
+              You can join every class of this course that is open to course students. A Join button
+              shows here and in My classes when the class is live.
             </p>
           ) : (
             <>

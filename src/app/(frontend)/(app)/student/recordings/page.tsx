@@ -5,7 +5,8 @@ import React from 'react'
 import { LocalTime } from '@/components/teacher/LocalTime'
 import { IconRecording } from '@/components/ui/icons'
 import { getPayloadClient, requireStudent } from '@/lib/student'
-import { findRecordings, formatMinutes } from '@/lib/studentData'
+import { formatSeconds } from '@/lib/duration'
+import { findRecordings } from '@/lib/studentData'
 import type { Webinar } from '@/payload-types'
 
 export const metadata: Metadata = { title: 'Recordings' }
@@ -30,9 +31,7 @@ export default async function RecordingsPage() {
         <ul className="rows">
           {recordings.map((m) => {
             const w = m.webinar as Webinar
-            const length = m.recordingDuration
-              ? formatMinutes(Math.max(1, Math.round(m.recordingDuration / 60)))
-              : null
+            const length = formatSeconds(m.recordingDuration)
             return (
               <li key={m.id}>
                 <Link className="row row-link" href={`/student/recordings/${m.id}`}>

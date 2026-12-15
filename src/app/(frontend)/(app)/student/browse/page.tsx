@@ -11,6 +11,7 @@ import {
   findCourses,
   getMyEnrollments,
   isUpcoming,
+  matchesSearch,
   searchWhere,
   upcomingWhere,
 } from '@/lib/studentData'
@@ -54,7 +55,7 @@ export default async function BrowsePage({ searchParams }: { searchParams: Promi
         },
       })
     )
-      .filter(isUpcoming)
+      .filter((w) => isUpcoming(w) && matchesSearch(w, q, ['title', 'topic', 'description']))
       .map((w) => ({ w, state: enrollState('webinar', w, mine) }))
       .filter((x) => keep(x.state))
     count = classes.length
@@ -73,8 +74,11 @@ export default async function BrowsePage({ searchParams }: { searchParams: Promi
     ) : null
   } else {
     const courses = (
-      await findCourses(payload, user, { where: searchWhere(q, ['title', 'description']) })
+      await findCourses(payload, user, {
+        where: searchWhere(q, ['title', 'description']),
+      })
     )
+      .filter((c) => matchesSearch(c, q, ['title', 'description']))
       .map((c) => ({ c, state: enrollState('course', c, mine) }))
       .filter((x) => keep(x.state))
     count = courses.length

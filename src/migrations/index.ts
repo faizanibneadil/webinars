@@ -1,11 +1,12 @@
-import * as migration_20250929_111647 from './20250929_111647';
-import * as migration_20261214_190823_v4_schema from './20261214_190823_v4_schema';
-import * as migration_20261214_193147_username_login from './20261214_193147_username_login';
-import * as migration_20261214_202045_roles_and_media_access from './20261214_202045_roles_and_media_access';
-import * as migration_20261214_204706_tasks2_courses_webinars from './20261214_204706_tasks2_courses_webinars';
-import * as migration_20261214_214859_realtimekit from './20261214_214859_realtimekit';
-import * as migration_20261214_221301_realtime_jobs from './20261214_221301_realtime_jobs';
-import * as migration_20261214_234850_task4_qa_fixes from './20261214_234850_task4_qa_fixes';
+import * as migration_20250929_111647 from './20250929_111647'
+import * as migration_20261214_190823_v4_schema from './20261214_190823_v4_schema'
+import * as migration_20261214_193147_username_login from './20261214_193147_username_login'
+import * as migration_20261214_202045_roles_and_media_access from './20261214_202045_roles_and_media_access'
+import * as migration_20261214_204706_tasks2_courses_webinars from './20261214_204706_tasks2_courses_webinars'
+import * as migration_20261214_214859_realtimekit from './20261214_214859_realtimekit'
+import * as migration_20261214_221301_realtime_jobs from './20261214_221301_realtime_jobs'
+import * as migration_20261214_234850_task4_qa_fixes from './20261214_234850_task4_qa_fixes'
+import * as migration_20261215_013409_task6_qa_fixes from './20261215_013409_task6_qa_fixes'
 
 export const migrations = [
   {
@@ -46,6 +47,11 @@ export const migrations = [
   {
     up: migration_20261214_234850_task4_qa_fixes.up,
     down: migration_20261214_234850_task4_qa_fixes.down,
-    name: '20261214_234850_task4_qa_fixes'
+    name: '20261214_234850_task4_qa_fixes',
   },
-];
+  {
+    up: migration_20261215_013409_task6_qa_fixes.up,
+    down: migration_20261215_013409_task6_qa_fixes.down,
+    name: '20261215_013409_task6_qa_fixes',
+  },
+]

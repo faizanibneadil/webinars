@@ -85,17 +85,45 @@ export const upcomingWhere = (): Where => ({
       and: [
         { status: { equals: 'scheduled' } },
         // Longest class is 10 h, plus the 6 h grace period of isLongPast
-        { startTime: { greater_than: new Date(Date.now() - 17 * 3600_000).toISOString() } },
+        {
+          startTime: {
+            greater_than: new Date(Date.now() - 17 * 3600_000).toISOString(),
+          },
+        },
       ],
     },
   ],
 })
 
-/** Text search over title, topic and description (null when the query is empty). */
+const searchWords = (q: string | null | undefined) =>
+  (q ?? '').trim().slice(0, 100).toLowerCase().split(/\s+/).filter(Boolean)
+
+/**
+ * Text search over title, topic and description (null when the query is empty). The
+ * database `like` treats `%` and `_` as wildcards and can't escape them, so those are sent
+ * as word breaks here and matchesSearch() then checks the real text.
+ */
 export const searchWhere = (q: string | null | undefined, fields: string[]): Where | null => {
-  const text = (q ?? '').trim().slice(0, 100)
-  if (!text) return null
+  const words = searchWords(q)
+    .flatMap((w) => w.split(/[%_\\]+/))
+    .filter(Boolean)
+  if (!searchWords(q).length) return null
+  // Only wildcard characters: nothing to narrow in the database, matchesSearch() does it
+  if (!words.length) return { or: fields.map((f) => ({ [f]: { exists: true } })) }
+  const text = words.join(' ')
   return { or: fields.map((f) => ({ [f]: { like: text } })) }
+}
+
+/** Same rule as the database `like` (every word in one field), but with literal text. */
+export const matchesSearch = (doc: object, q: string | null | undefined, fields: string[]) => {
+  const words = searchWords(q)
+  if (!words.length) return true
+  return fields.some((f) => {
+    const value = (doc as Record<string, unknown>)[f]
+    if (typeof value !== 'string') return false
+    const text = value.toLowerCase()
+    return words.every((w) => text.includes(w))
+  })
 }
 
 const and = (...parts: (Where | null | undefined)[]): Where | undefined => {

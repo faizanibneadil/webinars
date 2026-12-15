@@ -4,7 +4,7 @@ import React from 'react'
 import { LocalTime } from '@/components/teacher/LocalTime'
 import { StatusPill } from '@/components/teacher/StatusPill'
 import { IconCourse, IconLive } from '@/components/ui/icons'
-import type { EnrollState } from '@/lib/studentData'
+import { type EnrollState, isLongPast } from '@/lib/studentData'
 import type { Course, Webinar } from '@/payload-types'
 
 const thumbUrl = (m: unknown): string | null =>
@@ -50,7 +50,15 @@ export function StudentClassRow({
             {course ? ` · ${course}` : ''}
           </p>
         </div>
-        <div className="side">{side ?? <StatusPill status={webinar.status} />}</div>
+        <div className="side">
+          {side ??
+            (webinar.status === 'scheduled' && isLongPast(webinar) ? (
+              // Its time passed and the teacher never started it
+              <span className="status status-cancelled">Not held</span>
+            ) : (
+              <StatusPill status={webinar.status} />
+            ))}
+        </div>
       </Link>
     </li>
   )
