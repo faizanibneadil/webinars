@@ -5,6 +5,8 @@ import type { Meeting } from './useMeeting'
 export type Person = {
   peerId: string
   userId: string
+  /** Our app's user id (RealtimeKit custom participant id), when known. */
+  appUserId: number | null
   name: string
   isSelf: boolean
   presenter: boolean
@@ -23,6 +25,11 @@ type RemoteParticipant = ReturnType<Meeting['participants']['joined']['toArray']
 
 type Flags = { recorder?: unknown; hiddenParticipant?: unknown; hidden_participant?: unknown }
 
+const appId = (v: unknown) => {
+  const n = Number(v)
+  return Number.isInteger(n) && n > 0 ? n : null
+}
+
 const isHidden = (p: { flags?: Flags; presetName?: string }) =>
   Boolean(p.flags?.recorder || p.flags?.hiddenParticipant || p.flags?.hidden_participant)
 
@@ -33,6 +40,7 @@ export function readPeople(meeting: Meeting): Person[] {
   const me: Person = {
     peerId: self.id,
     userId: self.userId,
+    appUserId: appId((self as { customParticipantId?: string }).customParticipantId),
     name: self.name || 'You',
     isSelf: true,
     presenter: selfPresenter,
@@ -54,6 +62,7 @@ export function readPeople(meeting: Meeting): Person[] {
       return {
         peerId: p.id,
         userId: p.userId,
+        appUserId: appId(p.customParticipantId),
         name: p.name || 'Guest',
         isSelf: false,
         presenter,

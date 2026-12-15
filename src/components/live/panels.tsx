@@ -4,7 +4,7 @@ import React, { useEffect, useRef, useState } from 'react'
 
 import { IconHand } from '@/components/ui/icons'
 
-import { IconCam, IconMic, IconMicOff, IconSend } from './icons'
+import { IconCam, IconFile, IconMic, IconMicOff, IconSend } from './icons'
 import { initials, type Person } from './people'
 import type { StageAllowance } from './types'
 import type { Meeting } from './useMeeting'
@@ -127,6 +127,7 @@ export function PeoplePanel({
   onRemoveFromStage,
   onMute,
   onStopCam,
+  onRemoveFromClass,
 }: {
   people: Person[]
   presenter: boolean
@@ -137,7 +138,15 @@ export function PeoplePanel({
   onRemoveFromStage: (p: Person) => void
   onMute: (p: Person) => void
   onStopCam: (p: Person) => void
+  onRemoveFromClass?: (p: Person) => void
 }) {
+  // "Remove" asks once more before it acts (a second tap within 5 s)
+  const [confirming, setConfirming] = useState<string | null>(null)
+  useEffect(() => {
+    if (!confirming) return
+    const t = window.setTimeout(() => setConfirming(null), 5000)
+    return () => window.clearTimeout(t)
+  }, [confirming])
   const teachers = people.filter((p) => p.presenter)
   const onStage = people.filter((p) => !p.presenter && p.onStage)
   const hands = people.filter(
@@ -169,6 +178,25 @@ export function PeoplePanel({
             )}
             {p.video ? <IconCam width={18} height={18} aria-label="Camera on" /> : null}
           </span>
+        ) : null}
+        {presenter && onRemoveFromClass && !p.presenter && !p.isSelf ? (
+          <button
+            type="button"
+            className={`room-btn room-btn-danger person-remove${
+              confirming === p.peerId ? ' is-confirm' : ''
+            }`}
+            disabled={busy === `remove-${p.peerId}`}
+            aria-label={
+              confirming === p.peerId ? `Confirm: remove ${p.name}` : `Remove ${p.name} from class`
+            }
+            onClick={() => {
+              if (confirming !== p.peerId) return setConfirming(p.peerId)
+              setConfirming(null)
+              onRemoveFromClass(p)
+            }}
+          >
+            {confirming === p.peerId ? 'Sure?' : 'Remove'}
+          </button>
         ) : null}
       </div>
       {extra}
@@ -268,6 +296,8 @@ export function PeoplePanel({
 type ChatMessage = {
   id: string
   type: string
+  link?: string
+  name?: string
   displayName?: string
   userId?: string
   message?: string
@@ -321,7 +351,23 @@ export function ChatPanel({ meeting, selfUserId }: { meeting: Meeting; selfUserI
                 <p className="chat-meta">
                   <strong>{mine ? 'You' : m.displayName || 'Someone'}</strong> {timeOf(m.time)}
                 </p>
-                <p className="chat-text">{m.type === 'text' ? m.message : 'Shared a file'}</p>
+                <p className="chat-text">
+                  {m.type === 'text' ? (
+                    m.message
+                  ) : m.link && /^https:\/\//.test(m.link) ? (
+                    <a
+                      className="chat-file"
+                      href={m.link}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      <IconFile width={16} height={16} />
+                      {m.type === 'image' ? 'Open image' : m.name || 'Open file'}
+                    </a>
+                  ) : (
+                    'Shared a file'
+                  )}
+                </p>
               </li>
             )
           })}

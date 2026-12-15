@@ -18,13 +18,22 @@ import {
   IconScreen,
   IconSettings,
   IconSound,
+  IconStageDown,
 } from './icons'
 import type { EndReason } from './LiveRoom'
 import { ChatPanel, DevicesPanel, PeoplePanel, RequestsPanel } from './panels'
 import { readPeople, type Person } from './people'
 import { Stage } from './Stage'
 import type { RoomClass, RoomRole, StageAllowance } from './types'
-import { DEFAULT_ALLOWANCE, MSG_CLASS_ENDED, MSG_STAGE_ALLOW, WHITEBOARD_PLUGIN_ID } from './types'
+import {
+  DEFAULT_ALLOWANCE,
+  MSG_ALLOW_STATE,
+  MSG_ALLOW_SYNC,
+  MSG_CLASS_ENDED,
+  MSG_STAGE_ALLOW,
+  WHITEBOARD_PLUGIN_ID,
+  isPresenterPreset,
+} from './types'
 import { type Meeting, useMeetingEvent, useMeetingTick } from './useMeeting'
 
 type Panel = 'people' | 'requests' | 'chat' | 'devices'
@@ -39,6 +48,30 @@ const deviceErrorText = (kind: string, message: string) => {
     return `Could not start the ${what}. Another app may be using it.`
   if (message === 'NO_DEVICES_AVAILABLE') return `No ${what} found on this device.`
   return `There was a problem with the ${what}.`
+}
+
+const sameAllowance = (a: StageAllowance, b: StageAllowance) =>
+  a.audio === b.audio && a.video === b.video
+
+const allowanceText = (a: StageAllowance) =>
+  a.audio && a.video
+    ? 'Your mic and camera are allowed.'
+    : a.video
+      ? 'Your camera is allowed.'
+      : 'Your mic is allowed.'
+
+const readAllowance = (v: unknown): StageAllowance | null => {
+  if (!v || typeof v !== 'object') return null
+  const o = v as Record<string, unknown>
+  if (typeof o.audio !== 'boolean' || typeof o.video !== 'boolean') return null
+  if (!o.audio && !o.video) return null
+  return { audio: o.audio, video: o.video }
+}
+
+/** Wait until check() is true or the time is up. */
+const waitFor = async (check: () => boolean, ms: number) => {
+  const until = Date.now() + ms
+  while (!check() && Date.now() < until) await new Promise((r) => setTimeout(r, 100))
 }
 
 const errorText = (err: unknown) =>
@@ -66,7 +99,7 @@ export function Room({
   mock: boolean
   onExit: (reason: EndReason) => void
 }) {
-  useMeetingTick(meeting)
+  const tick = useMeetingTick(meeting)
   const presenter = role === 'presenter'
   // Desktop opens the side panel by default
   const [panel, setPanelState] = useState<Panel | null>(() =>
@@ -88,6 +121,28 @@ export function Room({
   const toastId = useRef(0)
   const panelRef = useRef<Panel | null>(panel)
   const onStageRef = useRef(false)
+  const allowancesRef = useRef(allowances)
+  useEffect(() => {
+    allowancesRef.current = allowances
+  }, [allowances])
+  // Student: when the hand went up, and when the teacher's allowance last arrived
+  const requestedAtRef = useRef(0)
+  const allowanceAtRef = useRef(0)
+  const roomRef = useRef<HTMLDivElement>(null)
+  const controlsRef = useRef<HTMLElement>(null)
+
+  // Phones and tablets: the panel sheet and toasts sit above the control bar, whose height
+  // changes when its buttons wrap. Keep it in a CSS variable.
+  useEffect(() => {
+    const nav = controlsRef.current
+    const root = roomRef.current
+    if (!nav || !root || typeof ResizeObserver === 'undefined') return
+    const ro = new ResizeObserver(() =>
+      root.style.setProperty('--room-controls-h', `${Math.ceil(nav.offsetHeight)}px`),
+    )
+    ro.observe(nav)
+    return () => ro.disconnect()
+  }, [])
 
   const setPanel = useCallback((next: Panel | null | ((cur: Panel | null) => Panel | null)) => {
     setPanelState((cur) => {
@@ -166,22 +221,90 @@ export function Room({
     useCallback(({ peerId }: { peerId: string }) => setSpeaker(peerId), []),
   )
 
+  /** Only presenters may send class messages (a student could send them from the console). */
+  const fromPresenter = useCallback(
+    (peerId: string) => {
+      try {
+        return isPresenterPreset(meeting.participants.joined.get(peerId)?.presetName)
+      } catch {
+        return false
+      }
+    },
+    [meeting],
+  )
+
   useMeetingEvent(
     meeting.participants,
     'broadcastedMessage',
     useCallback(
-      ({ type, payload }: { type: string; payload: Record<string, unknown> }) => {
+      ({
+        type,
+        payload,
+        peerId,
+      }: {
+        type: string
+        payload: Record<string, unknown>
+        peerId: string
+      }) => {
+        if (!fromPresenter(peerId)) return
         if (type === MSG_CLASS_ENDED) {
           endedRef.current = true
           return
         }
-        if (type === MSG_STAGE_ALLOW && !presenter && payload.userId === meeting.self.userId) {
-          setAllowance({ audio: payload.audio === true, video: payload.video === true })
+        if (type === MSG_STAGE_ALLOW) {
+          const a = readAllowance(payload)
+          const userId = typeof payload.userId === 'string' ? payload.userId : null
+          if (!a || !userId) return
+          if (presenter) {
+            // Another teacher allowed a student: keep every teacher's list the same
+            setAllowances((m) => ({ ...m, [userId]: a }))
+          } else if (userId === meeting.self.userId) {
+            allowanceAtRef.current = Date.now()
+            setAllowance(a)
+          }
+          return
+        }
+        if (!presenter) return
+        if (type === MSG_ALLOW_SYNC) {
+          if (!Object.keys(allowancesRef.current).length) return
+          void meeting.participants
+            .broadcastMessage(
+              MSG_ALLOW_STATE,
+              // Payload values must be flat, so the list travels as JSON text
+              { allowances: JSON.stringify(allowancesRef.current) },
+              { participantIds: [peerId] },
+            )
+            .catch((): undefined => undefined)
+          return
+        }
+        if (type === MSG_ALLOW_STATE) {
+          let list: unknown = null
+          try {
+            list = typeof payload.allowances === 'string' ? JSON.parse(payload.allowances) : null
+          } catch {
+            return
+          }
+          if (!list || typeof list !== 'object') return
+          const incoming: Record<string, StageAllowance> = {}
+          for (const [uid, v] of Object.entries(list as Record<string, unknown>)) {
+            const a = readAllowance(v)
+            if (a) incoming[uid] = a
+          }
+          // What this teacher already set wins
+          setAllowances((m) => ({ ...incoming, ...m }))
         }
       },
-      [meeting, presenter],
+      [fromPresenter, meeting, presenter],
     ),
   )
+
+  // A teacher who joins (or reloads) asks the other teachers what they allowed
+  useEffect(() => {
+    if (!presenter) return
+    void meeting.participants
+      .broadcastMessage(MSG_ALLOW_SYNC, { at: Date.now() })
+      .catch((): undefined => undefined)
+  }, [meeting, presenter])
 
   useMeetingEvent(
     meeting.stage,
@@ -191,7 +314,11 @@ export function Room({
         if (presenter) return
         // The teacher said yes: step onto the stage
         if (status === 'ACCEPTED_TO_JOIN_STAGE') {
-          meeting.stage.join().catch((err: unknown) => toast(errorText(err), 'error'))
+          // The allowance message can arrive just after the yes: wait for it briefly, so the
+          // student does not start with the default (mic) when only the camera was allowed
+          void waitFor(() => allowanceAtRef.current >= requestedAtRef.current, 2000)
+            .then(() => meeting.stage.join())
+            .catch((err: unknown) => toast(errorText(err), 'error'))
         }
         if (status === 'OFF_STAGE' && leavingRef.current === false && onStageRef.current) {
           toast('You are back in the audience.')
@@ -226,21 +353,17 @@ export function Room({
 
   // A student on stage: turn on what the teacher allowed, and keep the rest off
   const prevOnStage = useRef(false)
+  const prevAllowance = useRef<StageAllowance>(allowance)
   useEffect(() => {
     if (presenter) return
     const onStage = myStage === 'ON_STAGE'
     if (onStage && !prevOnStage.current) {
-      toast(
-        `You are on stage. ${
-          allowance.audio && allowance.video
-            ? 'Your mic and camera are allowed.'
-            : allowance.video
-              ? 'Your camera is allowed.'
-              : 'Your mic is allowed.'
-        }`,
-      )
+      toast(`You are on stage. ${allowanceText(allowance)}`)
       if (allowance.audio) meeting.self.enableAudio().catch((): undefined => undefined)
       if (allowance.video) meeting.self.enableVideo().catch((): undefined => undefined)
+    } else if (onStage && !sameAllowance(allowance, prevAllowance.current)) {
+      // The teacher changed what this student may use while on stage
+      toast(`Your teacher changed your access. ${allowanceText(allowance)}`)
     }
     if (onStage) {
       if (!allowance.audio && meeting.self.audioEnabled) void meeting.self.disableAudio()
@@ -248,8 +371,48 @@ export function Room({
     }
     if (!onStage && prevOnStage.current) setAllowance(DEFAULT_ALLOWANCE)
     prevOnStage.current = onStage
+    prevAllowance.current = allowance
     onStageRef.current = onStage
   }, [allowance, meeting, myStage, presenter, toast])
+
+  // Teachers: RealtimeKit lets a student on stage send both mic and camera, so the lead teacher
+  // (one per room, so teachers don't fight) turns off whatever that student was not allowed.
+  // A short grace period lets a new allowance reach every teacher first.
+  const enforceTimers = useRef(new Map<string, number>())
+  useEffect(() => {
+    if (!presenter) return
+    const teacherPeers = people
+      .filter((p) => p.presenter)
+      .map((p) => p.peerId)
+      .sort()
+    if (teacherPeers[0] !== me.peerId) return
+    for (const p of people) {
+      if (p.presenter || p.isSelf || !p.onStage || !p.remote) continue
+      const allowed = allowances[p.userId] ?? DEFAULT_ALLOWANCE
+      for (const kind of ['audio', 'video'] as const) {
+        const key = `${p.peerId}:${kind}`
+        if (!p[kind] || allowed[kind] || enforceTimers.current.has(key)) continue
+        const remote = p.remote
+        const userId = p.userId
+        const timer = window.setTimeout(() => {
+          enforceTimers.current.delete(key)
+          const now = allowancesRef.current[userId] ?? DEFAULT_ALLOWANCE
+          if (now[kind] || String(remote.stageStatus) !== 'ON_STAGE') return
+          if (kind === 'audio' && remote.audioEnabled)
+            void remote.disableAudio().catch((): undefined => undefined)
+          if (kind === 'video' && remote.videoEnabled)
+            void remote.disableVideo().catch((): undefined => undefined)
+        }, 2500)
+        enforceTimers.current.set(key, timer)
+      }
+    }
+    // people is rebuilt on every meeting change (tick)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tick, allowances, presenter, me.peerId])
+  useEffect(() => {
+    const timers = enforceTimers.current
+    return () => timers.forEach((t) => window.clearTimeout(t))
+  }, [])
 
   /* ---------- actions ---------- */
 
@@ -290,7 +453,11 @@ export function Room({
       toast(action === 'start' ? 'Recording is starting.' : 'Recording stopped.')
     })
 
-  const raiseHand = () => run('hand', () => meeting.stage.requestAccess())
+  const raiseHand = () =>
+    run('hand', () => {
+      requestedAtRef.current = Date.now()
+      return meeting.stage.requestAccess()
+    })
   const lowerHand = () => run('hand', () => meeting.stage.cancelRequestAccess())
   const leaveStage = () =>
     run('hand', async () => {
@@ -302,14 +469,9 @@ export function Room({
   const allow = (who: { userId: string; peerId: string }, a: StageAllowance) =>
     run(`allow-${who.userId}`, async () => {
       setAllowances((m) => ({ ...m, [who.userId]: a }))
+      // Sent to everyone: the student acts on it, other teachers keep their list in step
       await meeting.participants
-        .broadcastMessage(
-          MSG_STAGE_ALLOW,
-          { userId: who.userId, ...a },
-          {
-            participantIds: [who.peerId],
-          },
-        )
+        .broadcastMessage(MSG_STAGE_ALLOW, { userId: who.userId, ...a })
         .catch((): undefined => undefined)
       const p = meeting.participants.joined.get(who.peerId)
       if (p && String(p.stageStatus) === 'ON_STAGE') {
@@ -326,6 +488,20 @@ export function Room({
     run(`stage-${p.userId}`, () => meeting.stage.kick([p.userId]))
   const muteMic = (p: Person) => run(`mute-${p.peerId}`, async () => p.remote?.disableAudio())
   const stopCam = (p: Person) => run(`cam-${p.peerId}`, async () => p.remote?.disableVideo())
+  /** Presenter: remove a student from the class. The server keeps them out until let back in. */
+  const removeFromClass = (p: Person) =>
+    run(`remove-${p.peerId}`, async () => {
+      if (!mock) {
+        if (!p.appUserId) throw new Error('Could not identify this student. Try again.')
+        await api(`/webinars/${room.id}/remove-student`, {
+          method: 'POST',
+          body: { userId: p.appUserId },
+        })
+      }
+      // The server already took them out; kick here too so it shows at once
+      await p.remote?.kick().catch((): undefined => undefined)
+      toast(`${p.name} was removed from the class. Let them back in from the class page.`)
+    })
 
   const leave = () =>
     run('leave', async () => {
@@ -367,15 +543,14 @@ export function Room({
   const canCam = presenter || (me.onStage && allowance.video)
 
   return (
-    <div className={`room${panel ? ' has-panel' : ''}`}>
+    <div ref={roomRef} className={`room${panel ? ' has-panel' : ''}`}>
       <header className="room-top">
         <div className="room-title">
-          <h1>{room.title}</h1>
+          <h1 title={room.title}>{room.title}</h1>
           <p>
             {timer ? <span>{timer}</span> : null}
-            <span>
-              {people.length} in class{presenter ? ` · ${viewers} students` : ''}
-            </span>
+            <span>{people.length} in class</span>
+            {presenter ? <span className="hide-sm-text">{viewers} students</span> : null}
           </p>
         </div>
         <div className="room-status" aria-live="polite">
@@ -461,6 +636,7 @@ export function Room({
                 onRemoveFromStage={removeFromStage}
                 onMute={muteMic}
                 onStopCam={stopCam}
+                onRemoveFromClass={presenter ? removeFromClass : undefined}
               />
             ) : null}
             {panel === 'requests' && presenter ? (
@@ -476,7 +652,7 @@ export function Room({
         </aside>
       ) : null}
 
-      <nav className="room-controls" aria-label="Class controls">
+      <nav ref={controlsRef} className="room-controls" aria-label="Class controls">
         <div className="room-controls-group">
           {canMic ? (
             <Control
@@ -532,8 +708,13 @@ export function Room({
           ) : null}
           {!presenter ? (
             myStage === 'ON_STAGE' ? (
-              <Control label="Leave stage" onClick={leaveStage} disabled={busy === 'hand'}>
-                <IconHand width={22} height={22} />
+              <Control
+                label="Leave stage"
+                onClick={leaveStage}
+                disabled={busy === 'hand'}
+                className="keep-label"
+              >
+                <IconStageDown />
               </Control>
             ) : myStage === 'REQUESTED_TO_JOIN_STAGE' || myStage === 'ACCEPTED_TO_JOIN_STAGE' ? (
               <Control
@@ -542,11 +723,17 @@ export function Room({
                 tone="hand"
                 onClick={lowerHand}
                 disabled={busy === 'hand'}
+                className="keep-label"
               >
                 <IconHand width={22} height={22} />
               </Control>
             ) : (
-              <Control label="Raise hand" onClick={raiseHand} disabled={busy === 'hand'}>
+              <Control
+                label="Raise hand"
+                onClick={raiseHand}
+                disabled={busy === 'hand'}
+                className="keep-label"
+              >
                 <IconHand width={22} height={22} />
               </Control>
             )
@@ -598,35 +785,14 @@ export function Room({
       </nav>
 
       {confirmEnd ? (
-        <div className="room-dialog" role="dialog" aria-modal="true" aria-labelledby="end-title">
-          <div className="room-dialog-card">
-            <h2 id="end-title">End the class for everyone?</h2>
-            <p>
-              Students leave the room, recording stops and the class is marked as ended. You can
-              open it again later from the class page.
-            </p>
-            <div className="room-dialog-actions">
-              <button
-                type="button"
-                className="btn btn-ghost-dark"
-                onClick={() => setConfirmEnd(false)}
-              >
-                Keep teaching
-              </button>
-              <button
-                type="button"
-                className="room-end"
-                disabled={busy === 'end'}
-                onClick={() => {
-                  setConfirmEnd(false)
-                  void endClass()
-                }}
-              >
-                {busy === 'end' ? 'Ending…' : 'End class'}
-              </button>
-            </div>
-          </div>
-        </div>
+        <EndDialog
+          busy={busy === 'end'}
+          onCancel={() => setConfirmEnd(false)}
+          onConfirm={() => {
+            setConfirmEnd(false)
+            void endClass()
+          }}
+        />
       ) : null}
 
       <div className="room-toasts" aria-live="polite">
@@ -635,6 +801,76 @@ export function Room({
             {t.text}
           </p>
         ))}
+      </div>
+    </div>
+  )
+}
+
+/** "End class" confirmation: focus moves in, Escape closes, Tab stays inside. */
+function EndDialog({
+  busy,
+  onCancel,
+  onConfirm,
+}: {
+  busy: boolean
+  onCancel: () => void
+  onConfirm: () => void
+}) {
+  const cardRef = useRef<HTMLDivElement>(null)
+  const cancelRef = useRef<HTMLButtonElement>(null)
+  useEffect(() => {
+    const back = document.activeElement as HTMLElement | null
+    cancelRef.current?.focus()
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault()
+        onCancel()
+        return
+      }
+      if (e.key !== 'Tab' || !cardRef.current) return
+      const items = [...cardRef.current.querySelectorAll<HTMLElement>('button:not(:disabled)')]
+      if (!items.length) return
+      const first = items[0]
+      const last = items[items.length - 1]
+      if (e.shiftKey && document.activeElement === first) {
+        e.preventDefault()
+        last.focus()
+      } else if (!e.shiftKey && document.activeElement === last) {
+        e.preventDefault()
+        first.focus()
+      }
+    }
+    document.addEventListener('keydown', onKey)
+    return () => {
+      document.removeEventListener('keydown', onKey)
+      back?.focus?.()
+    }
+  }, [onCancel])
+  return (
+    <div
+      className="room-dialog"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="end-title"
+      aria-describedby="end-desc"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onCancel()
+      }}
+    >
+      <div className="room-dialog-card" ref={cardRef}>
+        <h2 id="end-title">End the class for everyone?</h2>
+        <p id="end-desc">
+          Students leave the room, recording stops and the class is marked as ended. You can open it
+          again later from the class page.
+        </p>
+        <div className="room-dialog-actions">
+          <button ref={cancelRef} type="button" className="btn btn-ghost-dark" onClick={onCancel}>
+            Keep teaching
+          </button>
+          <button type="button" className="room-end" disabled={busy} onClick={onConfirm}>
+            {busy ? 'Ending…' : 'End class'}
+          </button>
+        </div>
       </div>
     </div>
   )

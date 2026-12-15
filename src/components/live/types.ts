@@ -19,6 +19,10 @@ export type StageAllowance = { audio: boolean; video: boolean }
 /** Broadcast message types sent between participants of a class. */
 export const MSG_STAGE_ALLOW = 'class-stage-allow'
 export const MSG_CLASS_ENDED = 'class-ended'
+/** A presenter who just joined asks the other presenters for the allowances they know. */
+export const MSG_ALLOW_SYNC = 'class-allow-sync'
+/** Answer to MSG_ALLOW_SYNC: { allowances: JSON of Record<userId, StageAllowance> } */
+export const MSG_ALLOW_STATE = 'class-allow-state'
 
 /** Students get the mic only unless the presenter allowed more (user decision). */
 export const DEFAULT_ALLOWANCE: StageAllowance = { audio: true, video: false }

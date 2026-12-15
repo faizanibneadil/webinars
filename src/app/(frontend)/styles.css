@@ -2086,8 +2086,7 @@ select.input {
   display: grid;
   grid-template-rows: auto 1fr;
   background:
-    radial-gradient(120% 80% at 50% 0%, var(--board-2) 0%, var(--board) 60%),
-    var(--board);
+    radial-gradient(120% 80% at 50% 0%, var(--board-2) 0%, var(--board) 60%), var(--board);
   color: var(--chalk);
   padding: 1.25rem var(--gutter) 2.5rem;
 }
@@ -2482,12 +2481,14 @@ select.input {
   border-left: 1px solid var(--board-line);
 }
 @media (max-width: 1023.98px) {
+  /* The sheet stops above the control bar, so mute, record and leave stay reachable.
+     --room-controls-h is measured by the room (ResizeObserver). */
   .room-panel {
     position: fixed;
     left: 0;
     right: 0;
-    bottom: 0;
-    height: min(72dvh, 640px);
+    bottom: var(--room-controls-h, 72px);
+    height: min(calc(100dvh - var(--room-controls-h, 72px) - 64px), 640px);
     z-index: 30;
     border-left: 0;
     border-top: 1px solid var(--board-line);
@@ -2692,6 +2693,29 @@ select.input {
 }
 .room-btn:hover:not(:disabled) {
   background: var(--board-2);
+}
+.room-btn-danger {
+  color: #ffb4ab;
+  border-color: rgb(255 138 128 / 0.45);
+}
+.room-btn-danger.is-confirm {
+  background: #c62828;
+  border-color: #c62828;
+  color: #fff;
+}
+.person-remove {
+  flex-shrink: 0;
+  min-height: 32px;
+  padding: 0.25rem 0.6rem;
+}
+.chat-file {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  color: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 2px;
 }
 .room-btn-accent {
   background: var(--accent);
@@ -2901,8 +2925,22 @@ select.input {
     overflow-x: visible;
     gap: 0.4rem 0.75rem;
   }
-  .room-title p span + span {
+  .room-title .hide-sm-text {
     display: none;
+  }
+  /* The stage button changes meaning (raise hand, lower hand, leave stage): keep its words */
+  .room-ctl.keep-label {
+    min-width: 0;
+    flex-direction: row;
+    gap: 0.4rem;
+    padding: 0.4rem 0.75rem;
+  }
+  .room-ctl.keep-label .room-ctl-label {
+    position: static;
+    width: auto;
+    height: auto;
+    overflow: visible;
+    clip: auto;
   }
 }
 /* Phones cannot share their screen from the browser */
@@ -2961,7 +2999,7 @@ select.input {
 .room-toasts {
   position: fixed;
   left: 50%;
-  bottom: calc(88px + env(safe-area-inset-bottom));
+  bottom: calc(var(--room-controls-h, 76px) + 12px);
   transform: translateX(-50%);
   z-index: 40;
   display: grid;
@@ -2982,6 +3020,13 @@ select.input {
 .room-toast.is-error {
   background: #ffe1dd;
   color: #7a1712;
+}
+/* Phones and tablets: with the sheet open, toasts move to the top so they never cover it */
+@media (max-width: 1023.98px) {
+  .room.has-panel .room-toasts {
+    bottom: auto;
+    top: calc(8px + env(safe-area-inset-top));
+  }
 }
 @media (prefers-reduced-motion: no-preference) {
   .room-toast {

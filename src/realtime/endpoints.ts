@@ -9,6 +9,7 @@ import {
   getActiveRecording,
   isRealtimeConfigured,
   listMeetingRecordings,
+  removeParticipant,
   setMeetingStatus,
   startRecording,
   stopRecording,
@@ -17,6 +18,7 @@ import { SKIP_MEETING_HOOK, ensureMeeting, runAppSetup } from './meeting'
 import { presetFor } from './presets'
 import { listImportJobs, processRecordingImports, queueRecordingImport } from './recordings'
 import { runInBackground } from './background'
+import { isRemoved } from './removed'
 import {
   claimOnce,
   cleanUpDeliveries,
@@ -34,7 +36,9 @@ import {
 //                                          draft -> 409 (schedule it first); ended -> 409 unless
 //                                          body { restart: true }; cancelled -> 409
 //   POST /api/webinars/:id/end             staff: stops recording, closes meeting, status -> ended
-//                                          (cancelled/draft -> 409)
+//                                          (only live or ended; others -> 409)
+//   POST /api/webinars/:id/remove-student  staff: body { userId, allow? } remove a student from
+//                                          the live room (join refuses them) or let them back in
 //   GET  /api/webinars/:id/recording       staff: { recording: { id, status } | null, imports }
 //   POST /api/webinars/:id/recording       staff: body { action: 'start' | 'stop' }
 //   POST /api/webinars/:id/recordings/sync staff: queue + copy finished recordings that are missing
@@ -124,6 +128,9 @@ const join: Endpoint = {
     }
     if (webinar.status === 'cancelled')
       return fail(409, 'This class was cancelled.', { code: 'cancelled' })
+    if (!isPresenter && isRemoved(webinar, user.id)) {
+      return fail(403, 'Your teacher removed you from this class.', { code: 'removed' })
+    }
     if (!isPresenter && webinar.status !== 'live') {
       return fail(
         409,
@@ -213,6 +220,11 @@ const end: Endpoint = {
       return fail(409, 'This class was cancelled.', { code: 'cancelled' })
     if (webinar.status === 'draft')
       return fail(409, 'This class has not started yet.', { code: 'draft' })
+    // A class that never went live cannot end; cancel it instead
+    if (webinar.status === 'scheduled')
+      return fail(409, 'This class has not started yet. Cancel it instead.', {
+        code: 'not_started',
+      })
     const warnings: string[] = []
     if (webinar.meetingId && isRealtimeConfigured()) {
       try {
@@ -231,6 +243,60 @@ const end: Endpoint = {
     for (const w of warnings) req.payload.logger.warn(w)
     const updated = await setStatus(req, webinar.id, 'ended')
     return json({ ok: true, webinar: publicWebinar(updated as Webinar), warnings })
+  }),
+}
+
+/* ---------------- remove a student from the room ---------------- */
+
+const removeStudent: Endpoint = {
+  path: '/:id/remove-student',
+  method: 'post',
+  handler: handleErrors(async (req) => {
+    const staff = await requireStaff(req)
+    if ('error' in staff) return staff.error
+    const { webinar } = staff
+    const body = (await req.json?.().catch(() => ({}))) as { userId?: unknown; allow?: unknown }
+    const userId = Number(body?.userId)
+    if (!Number.isInteger(userId) || userId <= 0) return fail(400, 'userId is required.')
+    const allow = body?.allow === true
+    // Teachers of the class cannot be removed
+    if (!allow) {
+      const target = await req.payload
+        .findByID({ collection: 'users', id: userId, depth: 0, overrideAccess: true, req })
+        .catch((): null => null)
+      if (!target) return fail(404, 'User not found.')
+      if (await canManageWebinar(req, webinar.id, target as User)) {
+        return fail(409, 'Teachers of this class cannot be removed.', { code: 'staff' })
+      }
+    }
+    const current = (webinar.removedStudents ?? []).map((s) =>
+      typeof s === 'object' && s !== null ? s.id : s,
+    ) as number[]
+    const next = allow ? current.filter((id) => id !== userId) : [...new Set([...current, userId])]
+    const updated = await req.payload.update({
+      collection: 'webinars',
+      id: webinar.id,
+      data: { removedStudents: next },
+      overrideAccess: true,
+      depth: 0,
+      context: { [SKIP_MEETING_HOOK]: true },
+      req,
+    })
+    const warnings: string[] = []
+    // Revoke their tokens so an old token cannot bring them back
+    if (!allow && webinar.meetingId && isRealtimeConfigured()) {
+      try {
+        await removeParticipant(webinar.meetingId, String(userId))
+      } catch (err) {
+        warnings.push(`Could not remove participant: ${String(err)}`)
+      }
+    }
+    for (const w of warnings) req.payload.logger.warn(w)
+    return json({
+      ok: true,
+      removedStudents: (updated as Webinar).removedStudents ?? [],
+      warnings,
+    })
   }),
 }
 
@@ -313,6 +379,7 @@ export const webinarEndpoints: Endpoint[] = [
   join,
   start,
   end,
+  removeStudent,
   recordingStatus,
   recordingControl,
   syncRecordings,

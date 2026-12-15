@@ -7,6 +7,7 @@ import { checkIsAdmin } from '@/access'
 import { ClassControls } from '@/components/teacher/ClassControls'
 import { EnrollmentActions } from '@/components/teacher/EnrollmentActions'
 import { GateView } from '@/components/teacher/GateView'
+import { LetBackIn } from '@/components/teacher/LetBackIn'
 import { LocalTime } from '@/components/teacher/LocalTime'
 import { RecordingsPanel } from '@/components/teacher/RecordingsPanel'
 import { StatusPill } from '@/components/teacher/StatusPill'
@@ -94,7 +95,9 @@ export default async function ClassPage({ params }: { params: Promise<{ id: stri
   const hostId = relId(w.host)
   const coHostIds = (w.coHosts ?? []).map(relId)
   const selectedIds = (w.selectedStudents ?? []).map(relId)
+  const removedIds = (w.removedStudents ?? []).map(relId).filter((v): v is number => v !== null)
   const people = await getPeople([
+    ...removedIds,
     hostId,
     ...coHostIds,
     ...selectedIds,
@@ -290,6 +293,27 @@ export default async function ClassPage({ params }: { params: Promise<{ id: stri
               ) : (
                 <p className="muted small">No students picked yet. Edit the class to add some.</p>
               )}
+            </section>
+          ) : null}
+
+          {removedIds.length ? (
+            <section className="panel stack">
+              <h2 style={{ fontSize: '1.25rem' }}>Removed from the live room</h2>
+              <p className="muted small">
+                These students cannot join this class until you let them back in.
+              </p>
+              <ul className="rows" style={{ border: 0 }}>
+                {removedIds.map((sid) => (
+                  <li key={sid} className="row no-thumb" style={{ paddingInline: 0 }}>
+                    <div>
+                      <h3>{personLabel(people.get(sid))}</h3>
+                    </div>
+                    <div className="side">
+                      <LetBackIn webinarId={w.id} userId={sid} />
+                    </div>
+                  </li>
+                ))}
+              </ul>
             </section>
           ) : null}
 

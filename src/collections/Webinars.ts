@@ -259,6 +259,21 @@ export const Webinars: CollectionConfig = {
     accessModeField(true),
     selectedStudentsField('webinar'),
     {
+      // Students a teacher removed from the live room. The join API refuses them until a
+      // teacher lets them back in (POST /api/webinars/:id/remove-student { allow: true }).
+      name: 'removedStudents',
+      label: 'Removed from the live room',
+      type: 'relationship',
+      relationTo: 'users',
+      hasMany: true,
+      access: { create: () => false, update: () => false, read: isStaffOfDoc('webinar') },
+      admin: {
+        position: 'sidebar',
+        readOnly: true,
+        description: 'Let a student back in from the class page.',
+      },
+    },
+    {
       name: 'meetingId',
       label: 'RealtimeKit meeting ID',
       type: 'text',

@@ -28,6 +28,7 @@ type Call = { method: string; path: string; body: any }
 let calls: Call[] = []
 let activeRecording: any = null
 let meetingCounter = 0
+let participantsList: { id: string; custom_participant_id: string }[] = []
 const realFetch = globalThis.fetch
 
 // A "big" recording (3 parts of 5 MiB) served with HTTP Range support
@@ -89,6 +90,11 @@ const mockFetch = async (input: any, init: any = {}) => {
   if (method === 'POST' && path === '/meetings') return ok({ id: `meeting-${++meetingCounter}` })
   if (method === 'PATCH' && path.startsWith('/meetings/'))
     return ok({ id: path.split('/')[2], status: body.status })
+  if (method === 'GET' && path.endsWith('/participants')) {
+    const page = Number(url.searchParams.get('page_no') || 1)
+    return ok(page === 1 ? participantsList : [])
+  }
+  if (method === 'DELETE' && path.includes('/participants/')) return ok({})
   if (method === 'POST' && path.endsWith('/participants')) {
     return ok({
       id: `p-${body.custom_participant_id}`,
@@ -870,6 +876,102 @@ describe('RealtimeKit integration', () => {
     })
     expect(late.status).toBe(409)
     expect(late.body.code).toBe('ended')
+  })
+
+  it('task 7 QA L2: a scheduled class cannot be ended', async () => {
+    const w = await payload.create({
+      collection: 'webinars',
+      data: {
+        title: 'Never started',
+        startTime: new Date(Date.now() + 3600_000).toISOString(),
+        duration: 30,
+        status: 'scheduled',
+        accessMode: 'all',
+      } as any,
+      user: teacher,
+      overrideAccess: false,
+    })
+    webinars.push(w.id)
+    const res = await call(webinarEndpoints, '/:id/end', 'post', { user: teacher, id: w.id })
+    expect(res.status).toBe(409)
+    expect(res.body.code).toBe('not_started')
+    const after = await payload.findByID({ collection: 'webinars', id: w.id, overrideAccess: true })
+    expect(after.status).toBe('scheduled')
+  })
+
+  it('task 7 QA M2: a removed student cannot join again until let back in', async () => {
+    const w = await payload.create({
+      collection: 'webinars',
+      data: {
+        title: 'Remove test',
+        startTime: new Date().toISOString(),
+        duration: 30,
+        status: 'live',
+        accessMode: 'all',
+        coHosts: [coHost.id],
+      } as any,
+      user: teacher,
+      overrideAccess: false,
+    })
+    webinars.push(w.id)
+    const fresh = await payload.findByID({ collection: 'webinars', id: w.id, overrideAccess: true })
+    expect(fresh.meetingId).toBeTruthy()
+    const join = () => call(webinarEndpoints, '/:id/join', 'post', { user: student, id: w.id })
+    const remove = (user: any, body: object) =>
+      call(webinarEndpoints, '/:id/remove-student', 'post', { user, id: w.id, body })
+
+    expect((await join()).status).toBe(200)
+
+    // Only staff; teachers of the class cannot be removed; bad ids refused
+    expect((await remove(outsider, { userId: student.id })).status).toBe(403)
+    expect((await remove(teacher, { userId: coHost.id })).status).toBe(409)
+    expect((await remove(teacher, { userId: 'x' })).status).toBe(400)
+
+    participantsList = [
+      { id: 'rtk-student', custom_participant_id: String(student.id) },
+      { id: 'rtk-other', custom_participant_id: String(outsider.id) },
+    ]
+    calls = []
+    try {
+      const res = await remove(coHost, { userId: student.id })
+      expect(res.status).toBe(200)
+      expect(res.body.removedStudents).toEqual([student.id])
+    } finally {
+      participantsList = []
+    }
+    // Tokens revoked: the participant is deleted in RealtimeKit
+    expect(calls).toContainEqual({
+      method: 'DELETE',
+      path: `/meetings/${fresh.meetingId}/participants/rtk-student`,
+      body: undefined,
+    })
+    expect(calls.filter((c) => c.method === 'DELETE')).toHaveLength(1)
+
+    const refused = await join()
+    expect(refused.status).toBe(403)
+    expect(refused.body.code).toBe('removed')
+    // Students cannot read the list
+    const asStudent = await payload.findByID({
+      collection: 'webinars',
+      id: w.id,
+      user: student,
+      overrideAccess: false,
+    })
+    expect(asStudent.removedStudents).toBeUndefined()
+    // Nobody can set it through the normal API
+    await payload.update({
+      collection: 'webinars',
+      id: w.id,
+      data: { removedStudents: [] } as any,
+      user: teacher,
+      overrideAccess: false,
+    })
+    expect((await join()).status).toBe(403)
+
+    const back = await remove(teacher, { userId: student.id, allow: true })
+    expect(back.status).toBe(200)
+    expect(back.body.removedStudents).toEqual([])
+    expect((await join()).status).toBe(200)
   })
 
   it('meetingId stays hidden from students; setup/status are admin only', async () => {

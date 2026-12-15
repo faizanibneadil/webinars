@@ -88,3 +88,15 @@ export const IconSound = (p: P) => (
     <path d="M4 9v6h4l5 4V5L8 9zM16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12" />
   </svg>
 )
+/** Step down from the stage (arrow down onto a line). */
+export const IconStageDown = (p: P) => (
+  <svg {...base(p)}>
+    <path d="M12 3v11M7.5 9.5 12 14l4.5-4.5M4 19h16" />
+  </svg>
+)
+export const IconFile = (p: P) => (
+  <svg {...base(p)}>
+    <path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8l-5-5Z" />
+    <path d="M14 3v5h5" />
+  </svg>
+)

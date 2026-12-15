@@ -4,12 +4,16 @@ import React from 'react'
 import { BrandMark } from '@/components/ui/icons'
 import { site } from '@/lib/site'
 
-type Kind = 'denied' | 'cancelled' | 'not-configured'
+type Kind = 'denied' | 'cancelled' | 'not-configured' | 'removed'
 
 const copy: Record<Kind, (presenter: boolean) => { heading: string; body: string }> = {
   denied: () => ({
     heading: 'This room is closed to you',
     body: 'Ask your teacher to add you to the class, or request access from the class page.',
+  }),
+  removed: () => ({
+    heading: 'You were removed from this class',
+    body: 'Your teacher removed you from the live room. Talk to your teacher if you think this was a mistake.',
   }),
   cancelled: () => ({
     heading: 'This class was cancelled',

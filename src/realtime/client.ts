@@ -163,6 +163,20 @@ export const addParticipant = async (
   }
 }
 
+/**
+ * Deletes a user's participant from a meeting: revokes all their tokens and removes them from
+ * the live session at once. Returns false when the user was never added.
+ */
+export const removeParticipant = async (meetingId: string, userId: string): Promise<boolean> => {
+  const existing = (await listParticipants(meetingId)).filter(
+    (p) => p.custom_participant_id === userId,
+  )
+  for (const p of existing) {
+    await rtk(`/meetings/${meetingId}/participants/${p.id}`, { method: 'DELETE' })
+  }
+  return existing.length > 0
+}
+
 /* ---------------- recordings ---------------- */
 
 export type RtkRecording = {

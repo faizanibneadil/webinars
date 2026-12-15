@@ -11,6 +11,7 @@ import { requireUser } from '@/lib/session'
 import { getPayloadClient } from '@/lib/teacher'
 import type { User, Webinar } from '@/payload-types'
 import { isRealtimeConfigured } from '@/realtime/client'
+import { isRemoved } from '@/realtime/removed'
 
 export const metadata: Metadata = { title: 'Live class' }
 export const dynamic = 'force-dynamic'
@@ -49,24 +50,17 @@ export default async function LiveClassPage({
   const req = { payload, user, context: {} } as unknown as PayloadRequest
   const presenter = await canManageWebinar(req, num, user)
   const allowed = presenter || (await canAccessWebinar(req, num, user))
-  // Students who cannot see the class (drafts, no access) get the same answer as a
-  // missing class, so the page does not reveal that it exists.
-  if (!allowed) {
-    return (
-      <RoomNotice
-        kind="denied"
-        title=""
-        backHref={user.role === 'student' ? '/student/browse' : '/dashboard'}
-      />
-    )
-  }
+  // Users who cannot see the class (no access, or a draft for a student) get the same answer
+  // as a missing class, so the page does not reveal that it exists.
+  if (!allowed) notFound()
+  if (webinar.status === 'draft' && !presenter) notFound()
 
   const backHref = backPathFor(user, num, presenter)
   if (webinar.status === 'cancelled') {
     return <RoomNotice kind="cancelled" title={webinar.title} backHref={backHref} />
   }
-  if (webinar.status === 'draft' && !presenter) {
-    return <RoomNotice kind="denied" title="" backHref={backHref} />
+  if (!presenter && isRemoved(webinar, user.id)) {
+    return <RoomNotice kind="removed" title={webinar.title} backHref={backHref} />
   }
 
   const room: RoomClass = {

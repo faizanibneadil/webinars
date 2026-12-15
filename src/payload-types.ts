@@ -362,6 +362,10 @@ export interface Webinar {
    * Only used when "Who can join" is "Only selected students".
    */
   selectedStudents?: (number | User)[] | null;
+  /**
+   * Let a student back in from the class page.
+   */
+  removedStudents?: (number | User)[] | null;
   meetingId?: string | null;
   features?: {
     whiteboard?: boolean | null;
@@ -745,6 +749,7 @@ export interface WebinarsSelect<T extends boolean = true> {
   course?: T;
   accessMode?: T;
   selectedStudents?: T;
+  removedStudents?: T;
   meetingId?: T;
   features?:
     | T

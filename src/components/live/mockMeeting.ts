@@ -86,6 +86,7 @@ const canvasTrack = (label: string, color: string, screen = false): MediaStreamT
 class MockParticipant extends Emitter {
   id: string
   userId: string
+  customParticipantId: string
   name: string
   presetName: string
   picture = ''
@@ -107,6 +108,7 @@ class MockParticipant extends Emitter {
     super()
     this.id = opts.id
     this.userId = `u-${opts.id}`
+    this.customParticipantId = String(1000 + Number(opts.id.replace(/\D/g, '')))
     this.name = opts.name
     this.presetName = opts.presenter ? 'webinar_presenter' : 'webinar_viewer'
     this._stage = opts.presenter ? 'ON_STAGE' : 'OFF_STAGE'
@@ -137,11 +139,20 @@ class MockParticipant extends Emitter {
   async kick() {
     this.room.participants.joined.delete(this.id)
   }
+  /** Test helper: the student turns on media the teacher did not allow (console trick). */
+  cheat(kind: 'audio' | 'video') {
+    if (kind === 'video') this.setVideo(true)
+    else {
+      this.audioEnabled = true
+      this.room.participants.joined.emit('audioUpdate', this, { audioEnabled: true })
+    }
+  }
 }
 
 class MockSelf extends Emitter {
   id = 'self'
   userId: string
+  customParticipantId: string
   name: string
   presetName: string
   roomJoined = false
@@ -163,6 +174,7 @@ class MockSelf extends Emitter {
     super()
     this.name = name
     this.userId = 'u-self'
+    this.customParticipantId = '999'
     this.presetName = role === 'presenter' ? 'webinar_presenter' : 'webinar_viewer'
     this._stage = role === 'presenter' ? 'ON_STAGE' : 'OFF_STAGE'
   }
@@ -427,13 +439,20 @@ export class MockMeeting {
     return p
   }
 
+  teacherPeerId() {
+    return (
+      this.participants.joined.toArray().find((p) => p.presetName === 'webinar_presenter')?.id ??
+      'none'
+    )
+  }
+
   private grantSelf(audio: boolean, video: boolean) {
     if (this.self.stageStatus !== 'REQUESTED_TO_JOIN_STAGE' && this.self.stageStatus !== 'ON_STAGE')
       return
     this.participants.emit('broadcastedMessage', {
       type: MSG_STAGE_ALLOW,
       payload: { userId: this.self.userId, audio, video },
-      peerId: 'p-teacher',
+      peerId: this.teacherPeerId(),
       timestamp: Date.now(),
     })
     if (this.self.stageStatus === 'REQUESTED_TO_JOIN_STAGE') {
@@ -515,7 +534,7 @@ export class MockMeeting {
         room.participants.emit('broadcastedMessage', {
           type: MSG_CLASS_ENDED,
           payload: {},
-          peerId: 'p-t',
+          peerId: room.teacherPeerId(),
           timestamp: Date.now(),
         })
         void room.leave('kicked')
@@ -540,6 +559,22 @@ export class MockMeeting {
         })
       },
       grant: (audio = true, video = false) => room.grantSelf(audio, video),
+      /** A student (not a teacher) sends a fake "class ended" or allowance message */
+      spoof: (type = MSG_CLASS_ENDED, payload: any = {}) => {
+        const s = room.participants.joined.toArray().find((p) => p.presetName === 'webinar_viewer')
+        room.participants.emit('broadcastedMessage', {
+          type,
+          payload: { userId: room.self.userId, ...payload },
+          peerId: s?.id ?? 'x',
+          timestamp: Date.now(),
+        })
+      },
+      /** A student on stage turns on media that was not allowed */
+      cheat: (name: string, kind: 'audio' | 'video' = 'video') =>
+        room.participants.joined
+          .toArray()
+          .find((p) => p.name === name)
+          ?.cheat(kind),
       deny: () => {
         room.stage.emit('stageRequestRejected')
         room.self.setStage('OFF_STAGE')

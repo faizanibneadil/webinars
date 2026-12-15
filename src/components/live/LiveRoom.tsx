@@ -75,7 +75,10 @@ export function LiveRoom({
 }) {
   const presenter = role === 'presenter'
   const [status, setStatus] = useState(room.status)
-  const [phase, setPhase] = useState<Phase>({ kind: 'lobby' })
+  // A student opening an ended class goes straight to the "ended" screen (no join lobby)
+  const [phase, setPhase] = useState<Phase>(() =>
+    !presenter && room.status === 'ended' ? { kind: 'out', reason: 'ended' } : { kind: 'lobby' },
+  )
   const [devices, setDevices] = useState({ audio: presenter, video: presenter })
   const meetingRef = useRef<Meeting | null>(null)
 
@@ -137,6 +140,12 @@ export function LiveRoom({
       if (err instanceof ApiError) {
         if (err.code === 'not_started') return setPhase({ kind: 'waiting' })
         if (err.code === 'ended') return setPhase({ kind: 'out', reason: 'ended' })
+        if (err.code === 'removed')
+          return setPhase({
+            kind: 'blocked',
+            heading: 'You were removed from this class',
+            body: 'Your teacher removed you from the live room. Talk to your teacher if you think this was a mistake.',
+          })
         if (err.code === 'cancelled')
           return setPhase({
             kind: 'blocked',
@@ -299,7 +308,7 @@ function OutScreen({
     },
     removed: {
       h: 'You were removed from the class',
-      p: 'The teacher removed you from this class. You can try to join again.',
+      p: 'The teacher took you out of the live room. If this was a mistake, try joining again.',
       rejoin: true,
     },
     left: {
