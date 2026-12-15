@@ -256,7 +256,7 @@ img.thumb {
 
 .status-scheduled {
   background: #e3efe9;
-  color: var(--brand);
+  color: var(--success);
 }
 
 .status-live {

@@ -71,7 +71,11 @@ export function AccountMenu({
       <Menu
         label="Account menu"
         triggerClassName="avatar-btn"
-        trigger={<span className="avatar">{account.initials}</span>}
+        trigger={
+          <span className="avatar" aria-hidden>
+            {account.initials}
+          </span>
+        }
       >
         {items}
       </Menu>

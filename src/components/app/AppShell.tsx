@@ -20,6 +20,9 @@ export function AppShell({
 }) {
   return (
     <div className="app">
+      <a className="skip-link" href="#main">
+        Skip to content
+      </a>
       <Sidebar role={role} badges={badges} account={account} />
       <div className="app-column">
         <TopBar role={role} account={account} />

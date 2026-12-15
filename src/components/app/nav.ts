@@ -60,7 +60,7 @@ const teacher: NavItem[] = [
 ]
 
 const admin: NavItem[] = [
-  { href: '/manage', label: 'Overview', short: 'Home', title: 'Admin', icon: 'home', exact: true },
+  { href: '/manage', label: 'Overview', short: 'Home', title: 'Admin', icon: 'chart', exact: true },
   {
     href: '/manage/teachers',
     label: 'Teacher requests',
