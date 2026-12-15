@@ -1,0 +1,144 @@
+/* ---------- Logged-in app shell (tasks 5-7 reuse) ---------- */
+
+.app {
+  min-height: 100dvh;
+  background: var(--surface);
+}
+
+.app-header {
+  position: sticky;
+  top: 0;
+  z-index: 40;
+  height: 64px;
+}
+
+.app-header .container {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  height: 100%;
+}
+
+.app-header .brand {
+  font-size: 1.3rem;
+}
+
+.app-user {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  font-size: var(--text-sm);
+}
+
+.app-user {
+  min-width: 0;
+}
+
+.app-user .who {
+  display: grid;
+  min-width: 0;
+  max-width: 16rem;
+  text-align: right;
+  line-height: 1.3;
+}
+
+.app-user .who strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.app-user .who span {
+  color: var(--chalk-muted);
+}
+
+@media (width < 600px) {
+  .app-user .who {
+    display: none;
+  }
+}
+
+.app-nav {
+  display: flex;
+  gap: 0.25rem;
+  overflow-x: auto;
+}
+
+.app-main {
+  padding-block: clamp(1.75rem, 4vw, 3rem) 4rem;
+}
+
+.page-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 2rem;
+}
+
+.page-head h1 {
+  font-size: var(--text-heading);
+  font-weight: 800;
+}
+
+.page-head > div {
+  min-width: 0;
+}
+
+.page-head p {
+  margin-top: 0.5rem;
+  color: var(--text-muted);
+}
+
+.panel {
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: clamp(1.25rem, 3vw, 2rem);
+}
+
+.stack {
+  display: grid;
+  gap: 1.25rem;
+}
+
+.grid-2 {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
+  gap: 1.25rem;
+}
+
+.empty {
+  display: grid;
+  justify-items: center;
+  gap: 0.75rem;
+  padding: clamp(2.5rem, 6vw, 4rem) 1.5rem;
+  text-align: center;
+}
+
+.empty svg {
+  width: 56px;
+  height: 56px;
+  color: var(--brand);
+}
+
+.empty p {
+  color: var(--text-muted);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+

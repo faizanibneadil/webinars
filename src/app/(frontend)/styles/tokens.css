@@ -1,0 +1,55 @@
+/*
+ * Shared design system for the public site and the logged-in app (tasks 4-7).
+ *
+ * Direction: a classroom chalkboard. Deep forest-green "board" surfaces, chalk-white text,
+ * and one marigold highlighter accent. Light pages use crisp white on a cool stone tint.
+ *
+ * Type: two families (display + body, loaded with next/font in layout.tsx) and three body
+ * sizes: --text-heading, --text-body, --text-sm. Only the hero/page <h1> (--text-display)
+ * and the brand wordmark go bigger.
+ */
+
+:root {
+  /* Colors */
+  --board: #0e2a22; /* deep forest chalkboard */
+  --board-2: #143a2f; /* raised board surface */
+  --board-line: rgb(255 255 255 / 0.12);
+  --chalk: #f4f7f3; /* text on board */
+  --chalk-muted: #b9cbc2; /* muted text on board (AA on --board) */
+
+  --bg: #ffffff;
+  --surface: #eef2ef; /* subtle cool stone tint */
+  --line: #d9e1dc;
+  --text: #11201b;
+  --text-muted: #4d5f58; /* AA on white and --surface */
+
+  --accent: #ffc83d; /* marigold highlighter */
+  --accent-strong: #f2b300;
+  --on-accent: #1a1500;
+
+  --brand: #1f7a5a; /* links / focus on light surfaces */
+  --danger: #b42318;
+  --danger-bg: #fdecea;
+  --success: #146c43;
+  --success-bg: #e6f4ec;
+  --warning-bg: #fff5d6;
+  --warning: #6b4e00;
+
+  /* Type */
+  --font-display: var(--font-bricolage), 'Segoe UI', system-ui, sans-serif;
+  --font-body: var(--font-inter), 'Segoe UI', system-ui, sans-serif;
+  --text-display: clamp(3rem, 7.6vw, 7.25rem);
+  --text-heading: clamp(1.75rem, 3.2vw, 2.625rem);
+  --text-body: 1.0625rem;
+  --text-sm: 0.875rem;
+
+  /* Space and shape */
+  --radius: 14px;
+  --radius-sm: 10px;
+  --container: 1200px;
+  --gutter: clamp(1.25rem, 4vw, 2.5rem);
+  --header-h: 72px;
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --shadow: 0 1px 2px rgb(17 32 27 / 0.06), 0 8px 24px rgb(17 32 27 / 0.08);
+}
+

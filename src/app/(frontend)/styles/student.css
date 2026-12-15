@@ -1,0 +1,231 @@
+/* ---------- Student area (task 6) ---------- */
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* Teacher-written text keeps its line breaks */
+.prose {
+  max-width: 65ch;
+  white-space: pre-line;
+}
+
+.access-note {
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.next-action {
+  display: grid;
+  justify-items: end;
+}
+
+.next-class.is-live {
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+
+.join-wait {
+  display: grid;
+  justify-items: end;
+  gap: 0.4rem;
+  text-align: right;
+}
+
+.join-wait span {
+  color: var(--chalk-muted);
+  font-size: var(--text-sm);
+}
+
+.join-wait .btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.enroll-state {
+  display: grid;
+  gap: 0.6rem;
+  justify-items: start;
+  max-width: 40ch;
+}
+
+.on-board .enroll-state {
+  color: var(--chalk-muted);
+}
+
+.on-board .enroll-state .btn-ghost {
+  color: var(--chalk);
+  border-color: var(--board-line);
+}
+
+@media (width < 700px) {
+  .next-action,
+  .join-wait {
+    justify-items: start;
+    text-align: left;
+  }
+}
+
+.row.is-locked h3 {
+  color: var(--text-muted);
+}
+
+/* Browse: tabs + search on one line */
+.browse-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: start;
+  justify-content: space-between;
+  gap: 0 1rem;
+  margin-bottom: 0.5rem;
+}
+
+.filters {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 0.5rem;
+  margin-bottom: 1.25rem;
+}
+
+.filters .btn {
+  flex: none;
+}
+
+.filters input.input {
+  width: min(100%, 280px);
+}
+
+.filters select.input {
+  width: auto;
+}
+
+@media (width < 640px) {
+  .filters {
+    flex-wrap: wrap;
+    width: 100%;
+  }
+
+  .filters input.input {
+    width: 100%;
+  }
+
+  .filters select.input {
+    flex: 1;
+  }
+}
+
+/* Browse grid */
+.cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr));
+  gap: 1.25rem;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--bg);
+  color: inherit;
+  text-decoration: none;
+  transition:
+    border-color 160ms var(--ease),
+    transform 160ms var(--ease),
+    box-shadow 160ms var(--ease);
+}
+
+.card:hover {
+  border-color: #b8c5be;
+  transform: translateY(-2px);
+  box-shadow: var(--shadow);
+}
+
+.card-media {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  background: var(--board);
+}
+
+.card-media.placeholder {
+  aspect-ratio: 5 / 2;
+  display: grid;
+  place-items: center;
+  color: var(--accent);
+  background:
+    linear-gradient(var(--board-line) 1px, transparent 1px) 0 0 / 28px 28px,
+    linear-gradient(90deg, var(--board-line) 1px, transparent 1px) 0 0 / 28px 28px,
+    var(--board);
+}
+
+.card-media.placeholder svg {
+  width: 44px;
+  height: 44px;
+}
+
+.card-body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 0.3rem;
+  padding: 1rem 1.15rem 1.15rem;
+}
+
+.card-body h3 {
+  overflow-wrap: anywhere;
+}
+
+.card-body .when {
+  color: var(--brand);
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+
+.card-body .meta {
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+}
+
+.card-foot {
+  margin-top: auto;
+  padding-top: 0.75rem;
+}
+
+/* Recording player */
+.player {
+  overflow: hidden;
+  border-radius: var(--radius);
+  background: #000;
+}
+
+.player video {
+  display: block;
+  width: 100%;
+  max-height: 75vh;
+  aspect-ratio: 16 / 9;
+  background: #000;
+}
+
+.player-audio {
+  width: 100%;
+}
+
+.next-title {
+  margin-top: 0.5rem;
+}
+
