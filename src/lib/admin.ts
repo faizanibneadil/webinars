@@ -1,0 +1,32 @@
+import { redirect } from 'next/navigation'
+
+import { checkIsAdmin } from '@/access'
+import type { User } from '@/payload-types'
+
+import { homePathFor, requireUser } from './session'
+import { getPayloadClient } from './teacher'
+
+// Server helpers for the admin area (/manage). Admins can read every user, so these
+// queries run with the admin's own access (overrideAccess: false).
+
+/** Admins only. Everyone else goes to their own home page. */
+export const requireAdmin = async (path: string): Promise<User> => {
+  const user = await requireUser(path)
+  if (!checkIsAdmin(user)) redirect(homePathFor(user))
+  return user
+}
+
+/** People waiting for the admin to approve their teacher account. */
+export const countTeacherRequests = async (user: User): Promise<number> => {
+  const payload = await getPayloadClient()
+  const { totalDocs } = await payload.count({
+    collection: 'users',
+    where: { teacherStatus: { equals: 'pending' } },
+    user,
+    overrideAccess: false,
+  })
+  return totalDocs
+}
+
+/** Scheduled classes that started up to 6 hours ago still count as upcoming (teacher may start late). */
+export const upcomingSince = () => new Date(Date.now() - 6 * 3600_000).toISOString()

@@ -15,7 +15,7 @@ export const getSessionUser = cache(async (): Promise<User | null> => {
 
 /** Where a user lands after login. */
 export const homePathFor = (user: Pick<User, 'role'>): string => {
-  if (user.role === 'admin') return '/admin'
+  if (user.role === 'admin') return '/manage'
   if (user.role === 'teacher') return '/teacher'
   return '/student'
 }

@@ -17,9 +17,8 @@ export const metadata: Metadata = { title: 'Live class' }
 export const dynamic = 'force-dynamic'
 
 const backPathFor = (user: User, id: number, presenter: boolean) => {
-  if (user.role === 'admin' && !presenter) return '/admin'
-  if (presenter)
-    return user.role === 'admin' ? `/admin/collections/webinars/${id}` : `/teacher/classes/${id}`
+  if (user.role === 'admin' && !presenter) return '/manage'
+  if (presenter) return `/teacher/classes/${id}`
   return `/student/classes/${id}`
 }
 

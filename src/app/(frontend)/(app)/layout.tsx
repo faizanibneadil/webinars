@@ -1,20 +1,28 @@
 import React from 'react'
 
-import { checkCanTeach } from '@/access'
+import { checkCanTeach, checkIsAdmin } from '@/access'
+import { AdminNav } from '@/components/admin/AdminNav'
 import { AppHeader } from '@/components/app/AppHeader'
 import { StudentNav } from '@/components/student/StudentNav'
 import { TeacherNav } from '@/components/teacher/TeacherNav'
+import { countTeacherRequests } from '@/lib/admin'
 import { getSessionUser } from '@/lib/session'
 import { countWaitingRequests } from '@/lib/teacher'
 
-/** Logged-in area (student and teacher pages). Pages still check their own role. */
+/** Logged-in area (student, teacher and admin pages). Pages still check their own role. */
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const user = await getSessionUser()
   // Pages call requireUser(path), which redirects to /login?next=<path>
   if (!user) return <>{children}</>
 
   let nav: React.ReactNode = null
-  if (checkCanTeach(user)) {
+  if (checkIsAdmin(user)) {
+    const [teacherRequests, enrollmentRequests] = await Promise.all([
+      countTeacherRequests(user).catch(() => 0),
+      countWaitingRequests(user).catch(() => 0),
+    ])
+    nav = <AdminNav teacherRequests={teacherRequests} enrollmentRequests={enrollmentRequests} />
+  } else if (checkCanTeach(user)) {
     const totalDocs = await countWaitingRequests(user).catch(() => 0)
     nav = <TeacherNav pending={totalDocs} />
   } else if (user.role === 'student') {

@@ -8,7 +8,7 @@ import type { User } from '@/payload-types'
 
 type Props = { userId: number; status: User['teacherStatus'] }
 
-/** Lets a student ask to become a teacher (admin approves in the admin panel). */
+/** Lets a student ask to become a teacher (an admin approves it under /manage/teachers). */
 export function TeacherRequest({ userId, status }: Props) {
   const router = useRouter()
   const [pending, setPending] = useState(false)

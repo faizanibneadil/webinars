@@ -12,9 +12,12 @@ import { StatusPill } from './StatusPill'
 export function ClassRow({
   webinar,
   showCourse = true,
+  host,
 }: {
   webinar: Webinar
   showCourse?: boolean
+  /** Host name, shown in the admin area where classes of many teachers are listed. */
+  host?: string
 }) {
   const thumb = mediaUrl(webinar.thumbnail)
   const course =
@@ -35,6 +38,7 @@ export function ClassRow({
           <p className="meta">
             <LocalTime iso={webinar.startTime} /> · {webinar.duration} min
             {course ? ` · ${course}` : ''}
+            {host ? ` · ${host}` : ''}
           </p>
         </div>
         <div className="side">
