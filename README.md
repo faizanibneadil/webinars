@@ -195,3 +195,22 @@ app verifies it with RealtimeKit's public key.
   entry is created, linked to the webinar, owned by the host, with *Show to students* off.
   RealtimeKit keeps its copy for 7 days (an expired link is refreshed from the API), so
   `recordings/sync` can re-import within that time.
+
+## Live class room (`/live/:id`)
+
+A custom UI on the RealtimeKit **Web Core SDK** (`@cloudflare/realtimekit` v2, no prebuilt UI kit).
+Code: `src/app/(frontend)/live/[id]/page.tsx` (server access check) and `src/components/live/`.
+
+- Who enters: host, co-hosts, course staff and admins as presenters; students with access as
+  viewers (same rules as `POST /api/webinars/:id/join`). Others see "no access".
+- Presenters: video grid, screen share, mic/camera, whiteboard (Cloudflare-hosted plugin, only
+  when `features.whiteboard` is on), record start/stop (via `POST /api/webinars/:id/recording`),
+  people list, raised hands with "Mic only / Camera only / Mic and camera", mute, stop camera,
+  remove from stage, leave, end class (`POST /api/webinars/:id/end`, then everyone is removed).
+- Students: watch the stage with mic/camera off, raise/lower hand, step on stage when allowed
+  and only use what the teacher allowed (sent as a broadcast message `class-stage-allow`).
+- Chat panel only when `features.chat` is on. Waiting screen (checks every 15 s), ended,
+  not set up (503), no access, device errors, reconnecting banner, connection lost.
+- **Try it without RealtimeKit:** `pnpm dev`, then open `/live/<id>?mock=1` (development only;
+  production ignores `?mock`). `window.__mockRoom` has helpers: `raiseHand()`, `chat(name, text)`,
+  `reconnect()`, `drop()`, `endClass()`, `toggleWhiteboard()`, `shareScreen()`, `grant()`, `deny()`.

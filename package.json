@@ -26,6 +26,7 @@
     "migrate:preview": "cross-env NODE_ENV=production PAYLOAD_SECRET=ignore CLOUDFLARE_ENV=migrate-preview payload migrate"
   },
   "dependencies": {
+    "@cloudflare/realtimekit": "2.2.0",
     "@opennextjs/cloudflare": "^1.21.0",
     "@payloadcms/db-d1-sqlite": "4.0.0-beta.13",
     "@payloadcms/next": "4.0.0-beta.13",
