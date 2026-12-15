@@ -12,6 +12,9 @@ import {
 } from './client'
 import { presetDefinitions } from './presets'
 
+/** Production address, used when the request does not tell (e.g. the cron job). */
+export const PRODUCTION_URL = 'https://webinars.devslix.com'
+
 export const WEBHOOK_PATH = '/api/realtimekit/webhook'
 export const WEBHOOK_EVENTS = [
   'meeting.started',
@@ -77,10 +80,15 @@ export const getPublicUrl = (req?: PayloadRequest): string | null => {
   const fromEnv = process.env.PUBLIC_SERVER_URL || process.env.NEXT_PUBLIC_SERVER_URL
   if (fromEnv) return fromEnv.replace(/\/$/, '')
   try {
-    return req?.url ? new URL(req.url).origin : null
+    if (req?.url) {
+      const { origin, hostname } = new URL(req.url)
+      // In-process requests (the cron job) can arrive without a Host header: "https://undefined"
+      if (hostname.includes('.') && hostname !== 'undefined') return origin
+    }
   } catch {
-    return null
+    // fall through
   }
+  return process.env.NODE_ENV === 'production' ? PRODUCTION_URL : null
 }
 
 /** Makes sure the presets exist and the webhook points at this app. Safe to run many times. */

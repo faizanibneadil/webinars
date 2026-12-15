@@ -263,8 +263,14 @@ export type RtkWebhook = {
 }
 
 export const listWebhooks = async (): Promise<RtkWebhook[]> => {
-  const data = await rtk<RtkWebhook[]>('/webhooks')
-  return Array.isArray(data) ? data : []
+  try {
+    const data = await rtk<RtkWebhook[]>('/webhooks')
+    return Array.isArray(data) ? data : []
+  } catch (err) {
+    // RealtimeKit answers 404 "Webhook not found" when the app has no webhooks yet
+    if (err instanceof RealtimeError && err.status === 404) return []
+    throw err
+  }
 }
 
 export const createWebhook = (url: string, events: string[]) =>
