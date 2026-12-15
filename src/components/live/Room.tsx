@@ -82,8 +82,11 @@ function RoomInner({ meeting, room, role, mock, onExit, notice }: RoomProps) {
     return () => ro.disconnect()
   }, [])
 
+  const noticeShown = useRef(false)
   useEffect(() => {
-    if (notice) toast(notice)
+    if (!notice || noticeShown.current) return
+    noticeShown.current = true
+    toast(notice)
   }, [notice, toast])
 
   const setPanel = useCallback(
