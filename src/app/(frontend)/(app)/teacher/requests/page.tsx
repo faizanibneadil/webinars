@@ -6,7 +6,9 @@ import { EnrollmentActions } from '@/components/teacher/EnrollmentActions'
 import { GateView } from '@/components/teacher/GateView'
 import { LocalTime } from '@/components/teacher/LocalTime'
 import { StatusPill } from '@/components/teacher/StatusPill'
-import { IconCheck } from '@/components/ui/icons'
+import { EmptyState } from '@/components/ui/EmptyState'
+import { IconInbox } from '@/components/ui/icons'
+import { PageHeader } from '@/components/ui/PageHeader'
 import { getRequest } from '@/lib/request'
 import { getPayloadClient, getPeople, personLabel, relId, requireTeacher } from '@/lib/teacher'
 
@@ -48,12 +50,10 @@ export default async function RequestsPage({
 
   return (
     <>
-      <div className="page-head">
-        <div>
-          <h1>Enrollment requests</h1>
-          <p>Students asking to join your courses and classes that need approval.</p>
-        </div>
-      </div>
+      <PageHeader
+        title="Enrollment requests"
+        subtitle="Students asking to join your courses and classes that need approval."
+      />
       <nav className="tabs" aria-label="Filter requests">
         {TABS.map((t) => (
           <Link
@@ -79,7 +79,7 @@ export default async function RequestsPage({
                     }
                   : null
             return (
-              <li key={e.id} className="row no-thumb">
+              <li key={e.id} className="row no-thumb request-row">
                 <div>
                   <h3>{personLabel(people.get(relId(e.student) ?? -1))}</h3>
                   <p className="meta">
@@ -105,14 +105,16 @@ export default async function RequestsPage({
           })}
         </ul>
       ) : (
-        <section className="panel empty">
-          <IconCheck />
-          <p>
-            {tab === 'pending'
-              ? 'No one is waiting. Requests show up here when a class or course is set to "Students I approve".'
-              : 'Nothing here yet.'}
-          </p>
-        </section>
+        <EmptyState
+          icon={<IconInbox />}
+          title={tab === 'pending' ? 'No one is waiting' : 'Nothing here yet'}
+        >
+          {tab === 'pending'
+            ? 'Requests show up here when a class or course is set to \u201cStudents I approve\u201d.'
+            : tab === 'approved'
+              ? 'Students you approve are listed here.'
+              : 'Requests you reject are listed here.'}
+        </EmptyState>
       )}
     </>
   )

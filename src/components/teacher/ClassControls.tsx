@@ -2,31 +2,57 @@
 
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import React, { useEffect, useState, useTransition } from 'react'
+import React, { useEffect, useRef, useState, useTransition } from 'react'
 
+import { DateBlock } from '@/components/ui/DateBlock'
+import { IconArrowLeft, IconX } from '@/components/ui/icons'
+import { Menu, MenuItem } from '@/components/ui/Menu'
 import { api } from '@/lib/api'
 
-import { ConfirmButton } from './ConfirmButton'
 import { NOT_SET_UP, liveErrorText } from './errors'
 
 type Status = 'draft' | 'scheduled' | 'live' | 'ended' | 'cancelled'
 
-/** Start / end / cancel / delete a class, plus recording on/off while it is live. */
+type Confirm = { question: string; label: string; run: () => Promise<void> | void }
+
+/**
+ * Header of a class page: back link, date block, title, status and the actions (start,
+ * schedule, enter, edit; end, cancel and delete sit in the overflow menu and ask first),
+ * plus recording on/off while the class is live.
+ */
 export function ClassControls({
   id,
   status,
   realtimeReady,
   canDelete,
+  title,
+  startTime,
+  live,
+  badge,
+  meta,
 }: {
   id: number
   status: Status
   realtimeReady: boolean
   canDelete: boolean
+  title: string
+  startTime: string
+  /** Shown as live in the date block */
+  live: boolean
+  badge: React.ReactNode
+  meta: React.ReactNode
 }) {
   const router = useRouter()
   const [busy, setBusy] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
+  const [confirm, setConfirm] = useState<Confirm | null>(null)
+  const [confirming, setConfirming] = useState(false)
+  const keepRef = useRef<HTMLButtonElement>(null)
+  // The menu closes when an item is picked; move focus to the question so keyboard users land there
+  useEffect(() => {
+    if (confirm) keepRef.current?.focus()
+  }, [confirm])
   // Buttons stay disabled until the page has the new status (old buttons would act on stale state)
   const [refreshing, startRefresh] = useTransition()
 
@@ -50,7 +76,7 @@ export function ClassControls({
       'start',
       () =>
         api(`/webinars/${id}/start`, { method: 'POST', body: restart ? { restart: true } : {} }),
-      'The class is live. Use "Enter class" to go in.',
+      'The class is live. Use \u201cEnter class\u201d to go in.',
     )
   const end = () =>
     run(
@@ -71,105 +97,186 @@ export function ClassControls({
     }
   }
 
-  const b = busy !== null || refreshing
+  const ask = (c: Confirm) => {
+    setError(null)
+    setNotice(null)
+    setConfirm(c)
+  }
+
+  const b = busy !== null || refreshing || confirming
+  const canCancel = status === 'scheduled' || status === 'draft'
+  const canRemove = canDelete && status !== 'live'
+  const hasMenu = status === 'live' || canCancel || canRemove
 
   return (
-    <div className="stack" style={{ gap: '0.85rem' }}>
-      <div className="inline-actions">
-        {status === 'live' ? (
-          <>
+    <>
+      <header className="page-head detail-head">
+        <div>
+          <Link className="back-link" href="/teacher/classes">
+            <IconArrowLeft />
+            All classes
+          </Link>
+          <div className="detail-title">
+            <DateBlock iso={startTime} live={live} />
+            <div>
+              <div className="page-title-row">
+                <h1>{title}</h1>
+                {badge}
+              </div>
+              <p>{meta}</p>
+            </div>
+          </div>
+        </div>
+        <div className="actions">
+          {status !== 'live' ? (
+            <Link className="btn btn-secondary" href={`/teacher/classes/${id}/edit`}>
+              Edit
+            </Link>
+          ) : null}
+          {status === 'live' ? (
             <Link className="btn btn-primary" href={`/live/${id}`}>
               Enter class
             </Link>
-            <ConfirmButton
-              label="End class"
-              confirmLabel="Yes, end it"
-              question="End the class for everyone?"
-              className="btn btn-ghost"
+          ) : null}
+          {status === 'scheduled' ? (
+            <button type="button" className="btn btn-primary" disabled={b} onClick={() => start()}>
+              {busy === 'start' ? 'Starting…' : 'Start class'}
+            </button>
+          ) : null}
+          {status === 'draft' ? (
+            <button
+              type="button"
+              className="btn btn-primary"
               disabled={b}
-              onConfirm={end}
-            />
-          </>
-        ) : null}
-        {status === 'scheduled' ? (
-          <button type="button" className="btn btn-primary" disabled={b} onClick={() => start()}>
-            {busy === 'start' ? 'Starting…' : 'Start class'}
-          </button>
-        ) : null}
-        {status === 'draft' ? (
-          <button
-            type="button"
-            className="btn btn-primary"
-            disabled={b}
-            onClick={() =>
-              setStatus('scheduled', 'Scheduled. Students with access can now see it.')
-            }
-          >
-            {busy === 'scheduled' ? 'Scheduling…' : 'Schedule class'}
-          </button>
-        ) : null}
-        {status === 'ended' ? (
-          <button type="button" className="btn btn-ghost" disabled={b} onClick={() => start(true)}>
-            {busy === 'start' ? 'Opening…' : 'Open the class again'}
-          </button>
-        ) : null}
-        {status === 'cancelled' ? (
-          <button
-            type="button"
-            className="btn btn-ghost"
-            disabled={b}
-            onClick={() => setStatus('draft', 'Restored as a draft. Schedule it when ready.')}
-          >
-            {busy === 'draft' ? 'Restoring…' : 'Restore as draft'}
-          </button>
-        ) : null}
-        {status !== 'live' ? (
-          <Link className="btn btn-ghost" href={`/teacher/classes/${id}/edit`}>
-            Edit details
-          </Link>
-        ) : null}
-      </div>
+              onClick={() =>
+                setStatus('scheduled', 'Scheduled. Students with access can now see it.')
+              }
+            >
+              {busy === 'scheduled' ? 'Scheduling…' : 'Schedule class'}
+            </button>
+          ) : null}
+          {status === 'ended' ? (
+            <button
+              type="button"
+              className="btn btn-secondary"
+              disabled={b}
+              onClick={() => start(true)}
+            >
+              {busy === 'start' ? 'Opening…' : 'Open the class again'}
+            </button>
+          ) : null}
+          {status === 'cancelled' ? (
+            <button
+              type="button"
+              className="btn btn-secondary"
+              disabled={b}
+              onClick={() => setStatus('draft', 'Restored as a draft. Schedule it when ready.')}
+            >
+              {busy === 'draft' ? 'Restoring…' : 'Restore as draft'}
+            </button>
+          ) : null}
+          {hasMenu ? (
+            <Menu label="More class actions" triggerClassName="btn btn-secondary btn-icon">
+              {status === 'live' ? (
+                <MenuItem
+                  disabled={b}
+                  onSelect={() =>
+                    ask({ question: 'End the class for everyone?', label: 'End class', run: end })
+                  }
+                >
+                  End class
+                </MenuItem>
+              ) : null}
+              {canCancel ? (
+                <MenuItem
+                  danger
+                  disabled={b}
+                  onSelect={() =>
+                    ask({
+                      question: 'Cancel this class? Students will see it as cancelled.',
+                      label: 'Cancel class',
+                      run: () => setStatus('cancelled', 'The class was cancelled.'),
+                    })
+                  }
+                >
+                  Cancel class
+                </MenuItem>
+              ) : null}
+              {canRemove ? (
+                <MenuItem
+                  danger
+                  disabled={b}
+                  onSelect={() =>
+                    ask({
+                      question: 'Delete the class, its requests and attendance for good?',
+                      label: 'Delete class',
+                      run: remove,
+                    })
+                  }
+                >
+                  Delete class
+                </MenuItem>
+              ) : null}
+            </Menu>
+          ) : null}
+        </div>
+      </header>
 
-      {status === 'live' && realtimeReady ? <RecordingToggle id={id} /> : null}
+      {confirm ? (
+        <div className="alert alert-warning confirm-bar" role="alert">
+          <span>{confirm.question}</span>
+          <span className="inline-actions">
+            <button
+              ref={keepRef}
+              type="button"
+              className="btn btn-sm btn-quiet"
+              disabled={confirming}
+              onClick={() => setConfirm(null)}
+            >
+              <IconX />
+              Keep it
+            </button>
+            <button
+              type="button"
+              className="btn btn-sm btn-danger"
+              disabled={confirming}
+              onClick={async () => {
+                setConfirming(true)
+                try {
+                  await confirm.run()
+                } finally {
+                  setConfirming(false)
+                  setConfirm(null)
+                }
+              }}
+            >
+              {confirming ? 'Working…' : confirm.label}
+            </button>
+          </span>
+        </div>
+      ) : null}
 
       {!realtimeReady && (status === 'scheduled' || status === 'live') ? (
-        <div className="alert alert-warning">{NOT_SET_UP}</div>
+        <div className="alert alert-warning detail-callout">{NOT_SET_UP}</div>
       ) : null}
       {/* The yellow box above already says this */}
       {error && !(error === NOT_SET_UP && !realtimeReady) ? (
-        <div className="alert alert-error" role="alert">
+        <div className="alert alert-error detail-callout" role="alert">
           {error}
         </div>
       ) : null}
       {notice ? (
-        <div className="alert alert-success" role="status">
+        <div className="alert alert-success detail-callout" role="status">
           {notice}
         </div>
       ) : null}
 
-      {status === 'scheduled' || status === 'draft' || canDelete ? (
-        <div className="inline-actions" style={{ paddingTop: '0.25rem' }}>
-          {status === 'scheduled' || status === 'draft' ? (
-            <ConfirmButton
-              label="Cancel class"
-              confirmLabel="Yes, cancel"
-              question="Cancel this class?"
-              disabled={b}
-              onConfirm={() => setStatus('cancelled', 'The class was cancelled.')}
-            />
-          ) : null}
-          {canDelete && status !== 'live' ? (
-            <ConfirmButton
-              label="Delete"
-              confirmLabel="Delete for good"
-              question="Delete the class, its requests and attendance?"
-              disabled={b}
-              onConfirm={remove}
-            />
-          ) : null}
+      {status === 'live' && realtimeReady ? (
+        <div className="panel detail-callout">
+          <RecordingToggle id={id} />
         </div>
       ) : null}
-    </div>
+    </>
   )
 }
 
@@ -210,7 +317,7 @@ function RecordingToggle({ id }: { id: number }) {
   }
 
   return (
-    <div className="switch-row" style={{ borderTop: 0, paddingBlock: 0 }}>
+    <div className="switch-row recording-toggle">
       <span className="text">
         <strong>{recording ? 'Recording is on' : 'Recording is off'}</strong>
         <span>
@@ -222,7 +329,7 @@ function RecordingToggle({ id }: { id: number }) {
       </span>
       <button
         type="button"
-        className="btn btn-ghost btn-sm"
+        className="btn btn-secondary btn-sm"
         disabled={busy || state === null}
         onClick={toggle}
       >

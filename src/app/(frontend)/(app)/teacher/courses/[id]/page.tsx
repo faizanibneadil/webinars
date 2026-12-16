@@ -3,12 +3,14 @@ import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import React from 'react'
 
-import { checkIsAdmin } from '@/access'
 import { ClassRow } from '@/components/teacher/ClassRow'
-import { DeleteCourseButton } from '@/components/teacher/DeleteCourseButton'
 import { EnrollmentActions } from '@/components/teacher/EnrollmentActions'
 import { GateView } from '@/components/teacher/GateView'
 import { StatusPill } from '@/components/teacher/StatusPill'
+import { EmptyState } from '@/components/ui/EmptyState'
+import { IconLive, IconPlus } from '@/components/ui/icons'
+import { PageHeader } from '@/components/ui/PageHeader'
+import { Panel } from '@/components/ui/Panel'
 import { getRequest } from '@/lib/request'
 import {
   getMyCourses,
@@ -70,93 +72,59 @@ export default async function CoursePage({ params }: { params: Promise<{ id: str
     ...(enrollments?.docs ?? []).map((e) => relId(e.student)),
   ])
   const thumb = mediaUrl(course.thumbnail)
-  const canDelete = checkIsAdmin(user) || teacherId === user.id
   const waiting = (enrollments?.docs ?? []).filter((e) => e.status === 'pending').length
 
   return (
     <>
-      <Link className="back-link" href="/teacher/courses">
-        ← All courses
-      </Link>
-      <div className="page-head">
-        <div>
-          <h1>{course.title}</h1>
-          <p>
-            {classes.length} {classes.length === 1 ? 'class' : 'classes'} ·{' '}
-            {accessText[course.accessMode]}
-          </p>
-        </div>
-        <div className="actions">
-          <Link className="btn btn-primary" href={`/teacher/classes/new?course=${course.id}`}>
-            Add a class
-          </Link>
-          <Link className="btn btn-ghost" href={`/teacher/courses/${course.id}/edit`}>
+      <PageHeader
+        back={{ href: '/teacher/courses', label: 'All courses' }}
+        title={course.title}
+        subtitle={`${classes.length} ${classes.length === 1 ? 'class' : 'classes'} · ${accessText[course.accessMode]}`}
+        actions={
+          <Link className="btn btn-secondary" href={`/teacher/courses/${course.id}/edit`}>
             Edit course
           </Link>
-        </div>
-      </div>
+        }
+      />
 
-      <div className="split">
-        <section>
-          <div className="section-title">
-            <h2>Classes</h2>
-          </div>
-          {classes.length ? (
-            <ul className="rows">
-              {classes.map((w) => (
-                <ClassRow key={w.id} webinar={w} showCourse={false} />
-              ))}
-            </ul>
-          ) : (
-            <p className="muted small">No classes in this course yet.</p>
-          )}
-        </section>
-
+      <div className="split detail-split">
         <div className="stack">
-          <section className="panel stack">
-            {thumb ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img className="class-hero-thumb" src={thumb} alt="" />
-            ) : null}
-            <h2 style={{ fontSize: '1.25rem' }}>Details</h2>
-            <dl className="facts">
-              <dt>Teacher</dt>
-              <dd>{personLabel(people.get(teacherId ?? -1))}</dd>
-              <dt>Co-hosts</dt>
-              <dd>
-                {coHostIds.length
-                  ? coHostIds.map((c) => personLabel(people.get(c ?? -1))).join(', ')
-                  : 'None'}
-              </dd>
-              <dt>Who can join</dt>
-              <dd>{accessText[course.accessMode]}</dd>
-              {course.accessMode === 'selected' ? (
-                <>
-                  <dt>Students</dt>
-                  <dd>
-                    {selectedIds.length
-                      ? selectedIds.map((s) => personLabel(people.get(s ?? -1))).join(', ')
-                      : 'None yet'}
-                  </dd>
-                </>
-              ) : null}
-            </dl>
-            {course.description ? (
-              <p className="small" style={{ whiteSpace: 'pre-line' }}>
-                {course.description}
-              </p>
-            ) : null}
-          </section>
+          <Panel
+            title="Classes"
+            flush
+            actions={
+              <Link
+                className="btn btn-sm btn-primary"
+                href={`/teacher/classes/new?course=${course.id}`}
+              >
+                <IconPlus />
+                Add a class
+              </Link>
+            }
+          >
+            {classes.length ? (
+              <ul className="rows">
+                {classes.map((w) => (
+                  <ClassRow key={w.id} webinar={w} showCourse={false} />
+                ))}
+              </ul>
+            ) : (
+              <EmptyState bare icon={<IconLive />} title="No classes in this course yet">
+                Classes you add here use the course&rsquo;s students unless you pick others.
+              </EmptyState>
+            )}
+          </Panel>
 
           {enrollments ? (
-            <section className="panel stack">
-              <h2 style={{ fontSize: '1.25rem' }}>
-                Enrollment requests{waiting ? ` (${waiting} waiting)` : ''}
-              </h2>
+            <Panel
+              title="Enrollment requests"
+              flush
+              actions={waiting ? <span className="panel-count">{waiting} waiting</span> : undefined}
+            >
               {enrollments.docs.length ? (
-                <ul className="rows" style={{ border: 0 }}>
+                <ul className="rows">
                   {enrollments.docs.map((e) => (
-                    <li key={e.id} className="row no-thumb" style={{ paddingInline: 0 }}>
+                    <li key={e.id} className="row no-thumb request-row">
                       <div>
                         <h3>{personLabel(people.get(relId(e.student) ?? -1))}</h3>
                         <p className="meta">
@@ -170,22 +138,47 @@ export default async function CoursePage({ params }: { params: Promise<{ id: str
                   ))}
                 </ul>
               ) : (
-                <p className="muted small">No requests yet.</p>
+                <p className="panel-note">
+                  No requests yet. Students can ask to join once the course has classes.
+                </p>
               )}
-            </section>
-          ) : null}
-
-          {canDelete ? (
-            <section className="panel stack">
-              <h2 style={{ fontSize: '1.25rem' }}>Delete course</h2>
-              <p className="small muted">
-                A course can only be deleted when it has no classes. Its enrollment requests are
-                removed with it.
-              </p>
-              <DeleteCourseButton id={course.id} />
-            </section>
+            </Panel>
           ) : null}
         </div>
+
+        <aside className="stack">
+          <Panel title="Details">
+            <div className="stack detail-facts">
+              {thumb ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img className="class-hero-thumb" src={thumb} alt="" />
+              ) : null}
+              <dl className="facts">
+                <dt>Teacher</dt>
+                <dd>{personLabel(people.get(teacherId ?? -1))}</dd>
+                <dt>Co-hosts</dt>
+                <dd>
+                  {coHostIds.length
+                    ? coHostIds.map((c) => personLabel(people.get(c ?? -1))).join(', ')
+                    : 'None'}
+                </dd>
+                <dt>Who can join</dt>
+                <dd>{accessText[course.accessMode]}</dd>
+                {course.accessMode === 'selected' ? (
+                  <>
+                    <dt>Students</dt>
+                    <dd>
+                      {selectedIds.length
+                        ? selectedIds.map((s) => personLabel(people.get(s ?? -1))).join(', ')
+                        : 'None yet'}
+                    </dd>
+                  </>
+                ) : null}
+              </dl>
+              {course.description ? <p className="prose-small">{course.description}</p> : null}
+            </div>
+          </Panel>
+        </aside>
       </div>
     </>
   )

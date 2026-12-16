@@ -3,7 +3,9 @@ import Link from 'next/link'
 import React from 'react'
 
 import { GateView } from '@/components/teacher/GateView'
-import { IconCourse } from '@/components/ui/icons'
+import { EmptyState } from '@/components/ui/EmptyState'
+import { IconChevronRight, IconCourse } from '@/components/ui/icons'
+import { PageHeader } from '@/components/ui/PageHeader'
 import { getMyCourses, getMyWebinars, mediaUrl, requireTeacher } from '@/lib/teacher'
 
 export const metadata: Metadata = { title: 'Courses' }
@@ -33,15 +35,15 @@ export default async function CoursesPage() {
 
   return (
     <>
-      <div className="page-head">
-        <div>
-          <h1>Courses</h1>
-          <p>A course groups many classes with one set of students.</p>
-        </div>
-        <Link className="btn btn-primary" href="/teacher/courses/new">
-          New course
-        </Link>
-      </div>
+      <PageHeader
+        title="Courses"
+        subtitle="A course groups many classes with one set of students."
+        actions={
+          <Link className="btn btn-primary" href="/teacher/courses/new">
+            New course
+          </Link>
+        }
+      />
       {courses.length ? (
         <ul className="rows">
           {courses.map((c) => {
@@ -64,21 +66,17 @@ export default async function CoursesPage() {
                       {n} {n === 1 ? 'class' : 'classes'} · {accessText[c.accessMode]}
                     </p>
                   </div>
-                  <span />
+                  <IconChevronRight className="row-chevron" />
                 </Link>
               </li>
             )
           })}
         </ul>
       ) : (
-        <section className="panel empty">
-          <IconCourse />
-          <h2 style={{ fontSize: '1.25rem' }}>No courses yet</h2>
-          <p>Create a course when you teach a series of classes to the same group of students.</p>
-          <Link className="btn btn-dark" href="/teacher/courses/new">
-            Create a course
-          </Link>
-        </section>
+        <EmptyState icon={<IconCourse />} title="No courses yet">
+          Create a course when you teach a series of classes to the same group of students. Use
+          &ldquo;New course&rdquo; above to start.
+        </EmptyState>
       )}
     </>
   )

@@ -11,6 +11,7 @@ import { LetBackIn } from '@/components/teacher/LetBackIn'
 import { LocalTime } from '@/components/teacher/LocalTime'
 import { RecordingsPanel } from '@/components/teacher/RecordingsPanel'
 import { StatusPill } from '@/components/teacher/StatusPill'
+import { Panel } from '@/components/ui/Panel'
 import { displayStatus } from '@/lib/studentData'
 import { isRealtimeConfigured } from '@/realtime/client'
 import { listImportJobs } from '@/realtime/recordings'
@@ -141,18 +142,22 @@ export default async function ClassPage({ params }: { params: Promise<{ id: stri
   const canDelete = checkIsAdmin(user) || hostId === user.id
   const pendingRequests = (enrollments?.docs ?? []).filter((e) => e.status === 'pending')
 
+  const status = displayStatus(w)
+  const realtimeReady = isRealtimeConfigured()
+
   return (
     <>
-      <Link className="back-link" href="/teacher/classes">
-        ← All classes
-      </Link>
-      <div className="page-head">
-        <div>
-          <div style={{ marginBottom: '0.6rem' }}>
-            <StatusPill status={displayStatus(w)} />
-          </div>
-          <h1>{w.title}</h1>
-          <p>
+      <ClassControls
+        id={w.id}
+        status={w.status}
+        realtimeReady={realtimeReady}
+        canDelete={canDelete}
+        title={w.title}
+        startTime={w.startTime}
+        live={status === 'live'}
+        badge={<StatusPill status={status} />}
+        meta={
+          <>
             <LocalTime iso={w.startTime} /> · {w.duration} min
             {course ? (
               <>
@@ -162,25 +167,21 @@ export default async function ClassPage({ params }: { params: Promise<{ id: stri
                 </Link>
               </>
             ) : null}
-          </p>
-        </div>
-      </div>
+          </>
+        }
+      />
 
-      <div className="split">
+      <div className="split detail-split">
         <div className="stack">
-          <section className="panel stack">
-            <h2 style={{ fontSize: '1.25rem' }}>Class controls</h2>
-            <ClassControls
-              id={w.id}
-              status={w.status}
-              realtimeReady={isRealtimeConfigured()}
-              canDelete={canDelete}
-            />
-          </section>
+          {w.description ? (
+            <Panel title="About this class">
+              <p className="prose-small">{w.description}</p>
+            </Panel>
+          ) : null}
 
           <RecordingsPanel
             webinarId={w.id}
-            realtimeReady={isRealtimeConfigured()}
+            realtimeReady={realtimeReady}
             imports={imports.map((i) => ({
               recordingId: i.recordingId,
               status: i.status,
@@ -197,139 +198,20 @@ export default async function ClassPage({ params }: { params: Promise<{ id: stri
             }))}
           />
 
-          {attendanceOn ? (
-            <section className="panel stack">
-              <div className="section-title" style={{ marginBottom: 0 }}>
-                <h2>Attendance</h2>
-                <span className="small muted">
-                  {lines.size} {lines.size === 1 ? 'student' : 'students'}
-                </span>
-              </div>
-              {lines.size ? (
-                <div className="table-wrap">
-                  <table className="table">
-                    <thead>
-                      <tr>
-                        <th scope="col">Student</th>
-                        <th scope="col">First joined</th>
-                        <th scope="col">Left</th>
-                        <th scope="col">Time in class</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {[...lines.values()].map((l) => (
-                        <tr key={l.id}>
-                          <td>{personLabel(people.get(l.id))}</td>
-                          <td>
-                            <LocalTime iso={l.first} mode="time" />
-                          </td>
-                          <td>
-                            {l.inClass ? 'Still in class' : <LocalTime iso={l.last} mode="time" />}
-                          </td>
-                          <td>
-                            {l.minutes} min{l.joins > 1 ? ` (${l.joins} joins)` : ''}
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              ) : (
-                <p className="muted small">
-                  Students who join the live class are listed here with how long they stayed.
-                </p>
-              )}
-            </section>
-          ) : null}
-        </div>
-
-        <div className="stack">
-          <section className="panel stack">
-            {thumb ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img className="class-hero-thumb" src={thumb} alt="" />
-            ) : null}
-            <h2 style={{ fontSize: '1.25rem' }}>Details</h2>
-            <dl className="facts">
-              {w.topic ? (
-                <>
-                  <dt>Topic</dt>
-                  <dd>{w.topic}</dd>
-                </>
-              ) : null}
-              <dt>Host</dt>
-              <dd>{personLabel(people.get(hostId ?? -1))}</dd>
-              <dt>Co-hosts</dt>
-              <dd>
-                {coHostIds.length
-                  ? coHostIds.map((cid) => personLabel(people.get(cid ?? -1))).join(', ')
-                  : 'None'}
-              </dd>
-              <dt>Who can join</dt>
-              <dd>{accessText[w.accessMode]}</dd>
-              <dt>In class</dt>
-              <dd>
-                {[
-                  w.features?.whiteboard ? 'Whiteboard' : null,
-                  w.features?.chat ? 'Chat' : null,
-                  w.features?.autoRecording ? 'Auto recording' : null,
-                  w.features?.attendance ? 'Attendance' : null,
-                ]
-                  .filter(Boolean)
-                  .join(', ') || 'Video only'}
-              </dd>
-            </dl>
-            {w.description ? (
-              <p className="small" style={{ whiteSpace: 'pre-line' }}>
-                {w.description}
-              </p>
-            ) : null}
-          </section>
-
-          {w.accessMode === 'selected' ? (
-            <section className="panel stack">
-              <h2 style={{ fontSize: '1.25rem' }}>Students ({selectedIds.length})</h2>
-              {selectedIds.length ? (
-                <p className="small">
-                  {selectedIds.map((sid) => personLabel(people.get(sid ?? -1))).join(', ')}
-                </p>
-              ) : (
-                <p className="muted small">No students picked yet. Edit the class to add some.</p>
-              )}
-            </section>
-          ) : null}
-
-          {removedIds.length ? (
-            <section className="panel stack">
-              <h2 style={{ fontSize: '1.25rem' }}>Removed from the live room</h2>
-              <p className="muted small">
-                These students cannot join this class until you let them back in.
-              </p>
-              <ul className="rows" style={{ border: 0 }}>
-                {removedIds.map((sid) => (
-                  <li key={sid} className="row no-thumb" style={{ paddingInline: 0 }}>
-                    <div>
-                      <h3>{personLabel(people.get(sid))}</h3>
-                    </div>
-                    <div className="side">
-                      <LetBackIn webinarId={w.id} userId={sid} />
-                    </div>
-                  </li>
-                ))}
-              </ul>
-            </section>
-          ) : null}
-
           {enrollments ? (
-            <section className="panel stack">
-              <h2 style={{ fontSize: '1.25rem' }}>
-                Enrollment requests
-                {pendingRequests.length ? ` (${pendingRequests.length} waiting)` : ''}
-              </h2>
+            <Panel
+              title="Enrollment requests"
+              flush
+              actions={
+                pendingRequests.length ? (
+                  <span className="panel-count">{pendingRequests.length} waiting</span>
+                ) : undefined
+              }
+            >
               {enrollments.docs.length ? (
-                <ul className="rows" style={{ border: 0 }}>
+                <ul className="rows">
                   {enrollments.docs.map((e) => (
-                    <li key={e.id} className="row no-thumb" style={{ paddingInline: 0 }}>
+                    <li key={e.id} className="row no-thumb request-row">
                       <div>
                         <h3>{personLabel(people.get(relId(e.student) ?? -1))}</h3>
                         <p className="meta">
@@ -343,13 +225,138 @@ export default async function ClassPage({ params }: { params: Promise<{ id: stri
                   ))}
                 </ul>
               ) : (
-                <p className="muted small">
+                <p className="panel-note">
                   No requests yet. Students can ask to join once the class is scheduled.
                 </p>
               )}
-            </section>
+            </Panel>
+          ) : null}
+
+          {attendanceOn ? (
+            <Panel
+              title="Attendance"
+              flush
+              actions={
+                <span className="panel-count">
+                  {lines.size} {lines.size === 1 ? 'student' : 'students'}
+                </span>
+              }
+            >
+              {lines.size ? (
+                <div className="table-wrap">
+                  <table className="table">
+                    <thead>
+                      <tr>
+                        <th scope="col">Student</th>
+                        <th scope="col">First joined</th>
+                        <th scope="col">Left</th>
+                        <th scope="col" className="num">
+                          Time in class
+                        </th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {[...lines.values()].map((l) => (
+                        <tr key={l.id}>
+                          <td>{personLabel(people.get(l.id))}</td>
+                          <td>
+                            <LocalTime iso={l.first} mode="time" />
+                          </td>
+                          <td>
+                            {l.inClass ? 'Still in class' : <LocalTime iso={l.last} mode="time" />}
+                          </td>
+                          <td className="num">
+                            {l.minutes} min{l.joins > 1 ? ` (${l.joins} joins)` : ''}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              ) : (
+                <p className="panel-note">
+                  Students who join the live class are listed here with how long they stayed.
+                </p>
+              )}
+            </Panel>
+          ) : null}
+
+          {removedIds.length ? (
+            <Panel title="Removed from the live room" flush>
+              <p className="panel-note">
+                These students cannot join this class until you let them back in.
+              </p>
+              <ul className="rows">
+                {removedIds.map((sid) => (
+                  <li key={sid} className="row no-thumb">
+                    <div>
+                      <h3>{personLabel(people.get(sid))}</h3>
+                    </div>
+                    <div className="side">
+                      <LetBackIn webinarId={w.id} userId={sid} />
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            </Panel>
           ) : null}
         </div>
+
+        <aside className="stack">
+          <Panel title="Details">
+            <div className="stack detail-facts">
+              {thumb ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img className="class-hero-thumb" src={thumb} alt="" />
+              ) : null}
+              <dl className="facts">
+                <dt>When</dt>
+                <dd>
+                  <LocalTime iso={w.startTime} />
+                </dd>
+                <dt>Length</dt>
+                <dd>{w.duration} min</dd>
+                {w.topic ? (
+                  <>
+                    <dt>Topic</dt>
+                    <dd>{w.topic}</dd>
+                  </>
+                ) : null}
+                <dt>Host</dt>
+                <dd>{personLabel(people.get(hostId ?? -1))}</dd>
+                <dt>Co-hosts</dt>
+                <dd>
+                  {coHostIds.length
+                    ? coHostIds.map((cid) => personLabel(people.get(cid ?? -1))).join(', ')
+                    : 'None'}
+                </dd>
+                <dt>Who can join</dt>
+                <dd>{accessText[w.accessMode]}</dd>
+                {w.accessMode === 'selected' ? (
+                  <>
+                    <dt>Students</dt>
+                    <dd>
+                      {selectedIds.length
+                        ? selectedIds.map((sid) => personLabel(people.get(sid ?? -1))).join(', ')
+                        : 'None yet. Edit the class to pick some.'}
+                    </dd>
+                  </>
+                ) : null}
+                <dt>In class</dt>
+                <dd>
+                  {[
+                    w.features?.whiteboard ? 'Whiteboard' : null,
+                    w.features?.chat ? 'Chat' : null,
+                    w.features?.autoRecording ? 'Auto recording' : null,
+                    w.features?.attendance ? 'Attendance' : null,
+                  ]
+                    .filter(Boolean)
+                    .join(', ') || 'Video only'}
+                </dd>
+              </dl>
+            </div>
+          </Panel>
+        </aside>
       </div>
     </>
   )

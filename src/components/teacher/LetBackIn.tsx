@@ -29,10 +29,10 @@ export function LetBackIn({ webinarId, userId }: { webinarId: number; userId: nu
   }
 
   return (
-    <div className="inline-actions" style={{ alignItems: 'center' }}>
+    <div className="inline-actions">
       <button
         type="button"
-        className="btn btn-ghost btn-sm"
+        className="btn btn-secondary btn-sm"
         disabled={busy || refreshing}
         onClick={allow}
       >

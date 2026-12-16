@@ -5,18 +5,29 @@ import React from 'react'
 import { ClassRow } from '@/components/teacher/ClassRow'
 import { GateView } from '@/components/teacher/GateView'
 import { LocalTime } from '@/components/teacher/LocalTime'
-import { IconCourse, IconLive } from '@/components/ui/icons'
+import { StatusPill } from '@/components/teacher/StatusPill'
+import { EmptyState } from '@/components/ui/EmptyState'
+import { IconChevronRight, IconCourse, IconInbox, IconLive } from '@/components/ui/icons'
+import { PageHeader } from '@/components/ui/PageHeader'
+import { Section } from '@/components/ui/Section'
+import { StatGrid, StatTile } from '@/components/ui/StatTile'
 import {
   getMyCourses,
   getMyWebinars,
   countWaitingRequests,
   isLongPast,
   mediaUrl,
+  relId,
   requireTeacher,
 } from '@/lib/teacher'
 
 export const metadata: Metadata = { title: 'Teacher dashboard' }
 export const dynamic = 'force-dynamic'
+
+const WEEK = 7 * 24 * 3600_000
+
+/** Starts within the next week (kept outside render so the clock read is not in the component) */
+const withinWeek = (iso: string) => new Date(iso).getTime() - Date.now() < WEEK
 
 export default async function TeacherHome() {
   const gate = await requireTeacher('/teacher')
@@ -42,131 +53,137 @@ export default async function TeacherHome() {
   const next = live ?? upcoming[0]
   const later = active
     .filter((w) => w !== next && (w.status === 'live' || !isLongPast(w)))
-    .slice(0, 6)
+    .slice(0, 5)
+  const thisWeek = upcoming.filter((w) => withinWeek(w.startTime)).length
+  // Upcoming classes per course, for the course list
+  const perCourse = new Map<number, number>()
+  for (const w of active) {
+    const cid = relId(w.course)
+    if (cid !== null) perCourse.set(cid, (perCourse.get(cid) ?? 0) + 1)
+  }
   const firstName = (user.name || user.username).split(' ')[0]
+  const nextCourse = next?.course && typeof next.course === 'object' ? next.course.title : null
 
   return (
     <>
-      <div className="page-head">
-        <div>
-          <h1>Welcome, {firstName}</h1>
-          <p>Plan courses and classes, then go live with your students.</p>
-        </div>
-        <div className="actions">
-          <Link className="btn btn-primary" href="/teacher/classes/new">
-            New class
-          </Link>
-          <Link className="btn btn-ghost" href="/teacher/courses/new">
-            New course
-          </Link>
-        </div>
-      </div>
+      <PageHeader
+        title={`Welcome, ${firstName}`}
+        subtitle="Plan courses and classes, then go live with your students."
+        actions={
+          <>
+            <Link className="btn btn-secondary" href="/teacher/courses/new">
+              New course
+            </Link>
+            <Link className="btn btn-primary" href="/teacher/classes/new">
+              New class
+            </Link>
+          </>
+        }
+      />
 
-      <div className="stack" style={{ gap: '2rem' }}>
+      <div className="teacher-home">
         {next ? (
-          <section className="next-class on-board">
+          <section className="next-class on-board" aria-labelledby="next-class-title">
             <div>
-              <p className="when">
-                {next.status === 'live' ? (
-                  'Live now'
-                ) : (
-                  <>
-                    Next class, <LocalTime iso={next.startTime} />
-                  </>
-                )}
-              </p>
-              <h2 style={{ marginTop: '0.5rem' }}>{next.title}</h2>
+              <div className="next-class-title">
+                <h2 id="next-class-title">{next.title}</h2>
+                {next.status === 'live' ? <StatusPill status="live" /> : null}
+              </div>
               <p>
-                {next.duration} min
-                {next.course && typeof next.course === 'object' ? ` · ${next.course.title}` : ''}
+                {next.status === 'live' ? 'Started ' : 'Starts '}
+                <LocalTime iso={next.startTime} /> · {next.duration} min
+                {nextCourse ? ` · ${nextCourse}` : ''}
               </p>
             </div>
             <Link
-              className="btn btn-primary"
+              className="btn btn-lg btn-secondary"
               href={next.status === 'live' ? `/live/${next.id}` : `/teacher/classes/${next.id}`}
             >
               {next.status === 'live' ? 'Enter class' : 'Open class'}
             </Link>
           </section>
-        ) : (
-          <section className="panel empty">
-            <IconLive />
-            <h2 style={{ fontSize: '1.25rem' }}>No classes scheduled</h2>
-            <p>
-              Create a class, pick a time and who can join. Students see it once it is scheduled.
-            </p>
-            <Link className="btn btn-dark" href="/teacher/classes/new">
-              Plan a class
-            </Link>
-          </section>
-        )}
+        ) : null}
 
         {pending > 0 ? (
-          <div
-            className="alert alert-warning"
-            style={{
-              display: 'flex',
-              flexWrap: 'wrap',
-              gap: '0.75rem',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-            }}
-          >
+          <div className="alert alert-warning teacher-callout">
+            <IconInbox />
             <span>
               {pending === 1 ? '1 student is' : `${pending} students are`} waiting for you to
               approve their enrollment.
             </span>
-            <Link className="link" href="/teacher/requests">
-              Review requests
+            <Link className="btn btn-sm btn-secondary" href="/teacher/requests">
+              Review ({pending})
             </Link>
           </div>
         ) : null}
 
+        <StatGrid label="Your teaching at a glance">
+          <StatTile label="Upcoming classes" value={upcoming.length + (live ? 1 : 0)} />
+          <StatTile label="In the next 7 days" value={thisWeek} />
+          <StatTile
+            label="Waiting requests"
+            value={pending}
+            note={pending ? 'Review requests' : undefined}
+            href={pending ? '/teacher/requests' : undefined}
+          />
+          <StatTile label="Courses" value={courses.length} />
+        </StatGrid>
+
         <div className="split">
-          <section>
-            <div className="section-title">
-              <h2>Coming up</h2>
-              <Link className="link small" href="/teacher/classes">
-                All classes
-              </Link>
-            </div>
-            {later.length ? (
-              <ul className="rows">
-                {later.map((w) => (
-                  <ClassRow key={w.id} webinar={w} />
-                ))}
-              </ul>
-            ) : (
-              <p className="muted small">Nothing else on the calendar yet.</p>
-            )}
+          <div>
+            <Section
+              title="Coming up"
+              action={
+                <Link className="btn btn-quiet btn-sm" href="/teacher/classes">
+                  All classes
+                </Link>
+              }
+            >
+              {later.length ? (
+                <ul className="rows">
+                  {later.map((w) => (
+                    <ClassRow key={w.id} webinar={w} />
+                  ))}
+                </ul>
+              ) : (
+                <EmptyState icon={<IconLive />} title="Nothing else on the calendar">
+                  {next
+                    ? 'Your next class is above. Classes you schedule after it show up here.'
+                    : 'Create a class, pick a time and who can join. Students see it once it is scheduled.'}
+                </EmptyState>
+              )}
+            </Section>
             {drafts.length ? (
-              <>
-                <div className="section-title" style={{ marginTop: '2rem' }}>
-                  <h2>Drafts</h2>
-                  <Link className="link small" href="/teacher/classes?show=drafts">
+              <Section
+                title="Drafts"
+                action={
+                  <Link className="btn btn-quiet btn-sm" href="/teacher/classes?show=drafts">
                     All drafts
                   </Link>
-                </div>
+                }
+              >
                 <ul className="rows">
                   {drafts.map((w) => (
                     <ClassRow key={w.id} webinar={w} />
                   ))}
                 </ul>
-              </>
+              </Section>
             ) : null}
-          </section>
+          </div>
 
-          <section>
-            <div className="section-title">
-              <h2>Your courses</h2>
-              <Link className="link small" href="/teacher/courses">
+          <Section
+            title="Your courses"
+            action={
+              <Link className="btn btn-quiet btn-sm" href="/teacher/courses">
                 All courses
               </Link>
-            </div>
+            }
+          >
             {courses.length ? (
               <ul className="rows">
                 {courses.slice(0, 6).map((c) => {
                   const thumb = mediaUrl(c.thumbnail)
+                  const n = perCourse.get(c.id) ?? 0
                   return (
                     <li key={c.id}>
                       <Link className="row row-link" href={`/teacher/courses/${c.id}`}>
@@ -180,22 +197,32 @@ export default async function TeacherHome() {
                         )}
                         <div>
                           <h3>{c.title}</h3>
+                          <p className="meta">
+                            {n
+                              ? `${n} upcoming ${n === 1 ? 'class' : 'classes'}`
+                              : 'No upcoming classes'}
+                          </p>
                         </div>
-                        <span />
+                        <IconChevronRight className="row-chevron" />
                       </Link>
                     </li>
                   )
                 })}
               </ul>
             ) : (
-              <p className="muted small">
-                Courses group many classes under one title, with one set of students.{' '}
-                <Link className="link" href="/teacher/courses/new">
-                  Create a course
-                </Link>
-              </p>
+              <EmptyState
+                icon={<IconCourse />}
+                title="No courses yet"
+                action={
+                  <Link className="btn btn-sm btn-secondary" href="/teacher/courses/new">
+                    Create a course
+                  </Link>
+                }
+              >
+                Courses group many classes under one title, with one set of students.
+              </EmptyState>
             )}
-          </section>
+          </Section>
         </div>
       </div>
     </>

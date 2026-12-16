@@ -3,6 +3,7 @@
 import { useRouter } from 'next/navigation'
 import React, { useState, useTransition } from 'react'
 
+import { IconCheck } from '@/components/ui/icons'
 import { api } from '@/lib/api'
 
 /** Approve / reject (or undo) one enrollment request. */
@@ -33,28 +34,33 @@ export function EnrollmentActions({
   }
 
   return (
-    <div className="inline-actions" style={{ alignItems: 'center' }}>
+    <div className="inline-actions request-actions">
       {status !== 'approved' ? (
         <button
           type="button"
-          className="btn btn-dark btn-sm"
+          className="btn btn-secondary btn-sm btn-approve"
           disabled={busy !== null || refreshing}
           onClick={() => set('approved')}
         >
+          <IconCheck />
           {busy === 'approved' ? 'Approving…' : 'Approve'}
         </button>
       ) : null}
       {status !== 'rejected' ? (
         <button
           type="button"
-          className="btn btn-ghost btn-sm"
+          className="btn btn-quiet btn-sm"
           disabled={busy !== null || refreshing}
           onClick={() => set('rejected')}
         >
           {busy === 'rejected' ? 'Saving…' : status === 'approved' ? 'Remove access' : 'Reject'}
         </button>
       ) : null}
-      {error ? <span className="field-error">{error}</span> : null}
+      {error ? (
+        <span className="field-error" role="alert">
+          {error}
+        </span>
+      ) : null}
     </div>
   )
 }

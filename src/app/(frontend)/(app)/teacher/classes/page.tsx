@@ -5,7 +5,9 @@ import React from 'react'
 
 import { ClassRow } from '@/components/teacher/ClassRow'
 import { GateView } from '@/components/teacher/GateView'
-import { IconLive } from '@/components/ui/icons'
+import { EmptyState } from '@/components/ui/EmptyState'
+import { IconLive, IconSearch } from '@/components/ui/icons'
+import { PageHeader } from '@/components/ui/PageHeader'
 import { checkIsAdmin } from '@/access'
 import { getMyWebinars, getPeople, personLabel, relId, requireTeacher } from '@/lib/teacher'
 
@@ -46,33 +48,37 @@ const filters: Record<Tab, { where: Where; sort: string; empty: string }> = {
 export default async function ClassesPage({
   searchParams,
 }: {
-  searchParams: Promise<{ show?: string }>
+  searchParams: Promise<{ show?: string; q?: string }>
 }) {
   const gate = await requireTeacher('/teacher/classes')
   if (!gate.ok) return <GateView gate={gate} />
-  const { show } = await searchParams
+  const { show, q: rawQ } = await searchParams
   const tab: Tab = TABS.some((t) => t.key === show) ? (show as Tab) : 'upcoming'
   const f = filters[tab]
-  const classes = await getMyWebinars(gate.user, { extra: f.where, sort: f.sort })
+  const q = (rawQ ?? '').trim().slice(0, 100)
+  const classes = await getMyWebinars(gate.user, {
+    extra: q ? { and: [f.where, { title: { like: q } }] } : f.where,
+    sort: f.sort,
+  })
   // Admins see every teacher's classes, so each row names its host
   const isAdmin = checkIsAdmin(gate.user)
   const hosts = isAdmin ? await getPeople(classes.map((w) => relId(w.host))) : null
 
   return (
     <>
-      <div className="page-head">
-        <div>
-          <h1>Classes</h1>
-          <p>
-            {isAdmin
-              ? 'Every class in the school, from every teacher.'
-              : 'Every class you host, co-host or run through a course.'}
-          </p>
-        </div>
-        <Link className="btn btn-primary" href="/teacher/classes/new">
-          New class
-        </Link>
-      </div>
+      <PageHeader
+        title="Classes"
+        subtitle={
+          isAdmin
+            ? 'Every class in the school, from every teacher.'
+            : 'Every class you host, co-host or run through a course.'
+        }
+        actions={
+          <Link className="btn btn-primary" href="/teacher/classes/new">
+            New class
+          </Link>
+        }
+      />
       <nav className="tabs" aria-label="Filter classes">
         {TABS.map((t) => (
           <Link
@@ -84,6 +90,28 @@ export default async function ClassesPage({
           </Link>
         ))}
       </nav>
+      <form className="toolbar" action="/teacher/classes" role="search">
+        {tab !== 'upcoming' ? <input type="hidden" name="show" value={tab} /> : null}
+        <label className="search">
+          <IconSearch />
+          <span className="visually-hidden">Search classes by title</span>
+          <input
+            className="input"
+            type="search"
+            name="q"
+            defaultValue={q}
+            placeholder="Search by title"
+          />
+        </label>
+        {q ? (
+          <Link
+            className="btn btn-quiet btn-sm"
+            href={tab === 'upcoming' ? '/teacher/classes' : `/teacher/classes?show=${tab}`}
+          >
+            Clear
+          </Link>
+        ) : null}
+      </form>
       {classes.length ? (
         <ul className="rows">
           {classes.map((w) => (
@@ -95,10 +123,9 @@ export default async function ClassesPage({
           ))}
         </ul>
       ) : (
-        <section className="panel empty">
-          <IconLive />
-          <p>{f.empty}</p>
-        </section>
+        <EmptyState icon={<IconLive />} title={q ? 'No classes found' : 'No classes here'}>
+          {q ? `No class title matches \u201c${q}\u201d in this list.` : f.empty}
+        </EmptyState>
       )}
     </>
   )

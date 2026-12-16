@@ -3,6 +3,7 @@
 import { useRouter } from 'next/navigation'
 import React, { useState, useTransition } from 'react'
 
+import { Panel } from '@/components/ui/Panel'
 import { api } from '@/lib/api'
 import { formatSeconds } from '@/lib/duration'
 
@@ -99,40 +100,46 @@ export function RecordingsPanel({
   const copying = imports.filter((i) => i.status !== 'done')
 
   return (
-    <section className="panel stack">
-      <div className="section-title" style={{ marginBottom: 0 }}>
-        <h2>Recordings</h2>
-        {realtimeReady ? (
+    <Panel
+      title="Recordings"
+      flush
+      actions={
+        realtimeReady ? (
           <button
             type="button"
-            className="btn btn-ghost btn-sm"
+            className="btn btn-secondary btn-sm"
             disabled={syncing || refreshing}
             onClick={sync}
           >
             {syncing ? 'Checking…' : 'Check for recordings'}
           </button>
-        ) : null}
-      </div>
-
-      {copying.length ? (
-        <ul className="stack" style={{ listStyle: 'none', margin: 0, padding: 0, gap: '0.5rem' }}>
+        ) : undefined
+      }
+    >
+      {copying.length || message ? (
+        <div className="panel-alerts">
           {copying.map((j) => (
-            <li
+            <div
               key={j.recordingId}
               className={`alert ${j.status === 'failed' ? 'alert-error' : 'alert-info'}`}
             >
               {j.status === 'failed'
-                ? `A recording could not be saved${j.lastError ? `: ${j.lastError}` : ''}. "Check for recordings" tries again.`
+                ? `A recording could not be saved${j.lastError ? `: ${j.lastError}` : ''}. \u201cCheck for recordings\u201d tries again.`
                 : `A recording is being saved (${Math.round(j.progress * 100)}%).`}
-            </li>
+            </div>
           ))}
-        </ul>
+          {message ? (
+            <div className={`alert alert-${message.kind}`} role="status">
+              {message.text}
+            </div>
+          ) : null}
+        </div>
       ) : null}
 
       {items.length ? (
-        <ul className="rows" style={{ border: 0 }}>
+        <ul className="rows">
           {items.map((r) => (
-            <li key={r.id} className="row no-thumb" style={{ paddingInline: 0 }}>
+            <li key={r.id} className="row no-thumb recording-row">
               <div>
                 <h3>{r.title}</h3>
                 <p className="meta">
@@ -142,12 +149,12 @@ export function RecordingsPanel({
               </div>
               <div className="side">
                 {r.url ? (
-                  <a className="btn btn-ghost btn-sm" href={r.url} target="_blank" rel="noreferrer">
+                  <a className="btn btn-quiet btn-sm" href={r.url} target="_blank" rel="noreferrer">
                     Watch
                   </a>
                 ) : null}
-                <label className="inline-actions" style={{ alignItems: 'center', gap: '0.5rem' }}>
-                  <span className="small">Show to students</span>
+                <label className="switch-label">
+                  <span>Show to students</span>
                   <input
                     type="checkbox"
                     role="switch"
@@ -162,18 +169,12 @@ export function RecordingsPanel({
           ))}
         </ul>
       ) : (
-        <p className="muted small">
+        <p className="panel-note">
           No recordings yet. Turn on recording during class, or switch on &ldquo;Record
           automatically&rdquo;. Students only see a recording after you switch on &ldquo;Show to
           students&rdquo;.
         </p>
       )}
-
-      {message ? (
-        <div className={`alert alert-${message.kind}`} role="status">
-          {message.text}
-        </div>
-      ) : null}
-    </section>
+    </Panel>
   )
 }

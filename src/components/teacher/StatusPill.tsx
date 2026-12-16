@@ -13,6 +13,8 @@ const labels: Record<string, string> = {
   missed: 'Start time passed',
 }
 
-export const StatusPill = ({ status }: { status: string }) => (
-  <span className={`status status-${status}`}>{labels[status] ?? status}</span>
+export const StatusPill = ({ status, className }: { status: string; className?: string }) => (
+  <span className={`status status-${status}${className ? ` ${className}` : ''}`}>
+    {labels[status] ?? status}
+  </span>
 )

@@ -14,14 +14,12 @@ export function GateView({ gate: g }: { gate: TeacherGate }) {
         ? 'Your teacher request was not approved. Please contact the admin if you think this is a mistake.'
         : 'Your teacher access is switched off right now. Please contact the admin.'
   return (
-    <section className="panel empty" style={{ maxWidth: 640, marginInline: 'auto' }}>
+    <section className="panel empty gate-view">
       <IconClock />
-      <h1 style={{ fontSize: 'var(--text-heading)' }}>
-        {gate.reason === 'pending' ? 'Almost there' : 'Teacher tools are not available'}
-      </h1>
+      <h1>{gate.reason === 'pending' ? 'Almost there' : 'Teacher tools are not available'}</h1>
       <p>{text}</p>
       {gate.user.role === 'student' ? (
-        <Link className="btn btn-dark" href="/student">
+        <Link className="btn btn-primary" href="/student">
           Go to my classes
         </Link>
       ) : null}
