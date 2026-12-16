@@ -20,8 +20,22 @@ const body = Inter({
 })
 
 export const metadata: Metadata = {
-  title: { default: `${site.name}: live online classes`, template: `%s | ${site.name}` },
+  metadataBase: new URL(site.url),
+  title: { default: `${site.name}: free live online classes`, template: `%s | ${site.name}` },
   description: site.description,
+  applicationName: site.name,
+  openGraph: {
+    type: 'website',
+    siteName: site.name,
+    locale: 'en',
+    title: `${site.name}: free live online classes`,
+    description: site.description,
+  },
+  twitter: {
+    card: 'summary_large_image',
+    title: `${site.name}: free live online classes`,
+    description: site.description,
+  },
 }
 
 export const viewport: Viewport = {
