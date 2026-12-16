@@ -25,7 +25,6 @@ export function RoomPanel({
 }) {
   const meeting = useMeetingObject()
   const hands = useHands(meeting, presenter).length
-  const unread = useChatUnread(meeting)
   return (
     <aside className="room-panel" aria-label="Class panel">
       <div className="room-panel-head">
@@ -41,9 +40,7 @@ export function RoomPanel({
             >
               {t.label}
               {t.id === 'requests' && hands ? <span className="room-count">{hands}</span> : null}
-              {t.id === 'chat' && unread && panel !== 'chat' ? (
-                <span className="room-count">{unread}</span>
-              ) : null}
+              {t.id === 'chat' && panel !== 'chat' ? <ChatTabBadge /> : null}
             </button>
           ))}
         </div>
@@ -54,4 +51,10 @@ export function RoomPanel({
       <div className="room-panel-body">{children}</div>
     </aside>
   )
+}
+
+/** Unread count on the Chat tab, subscribed on its own so messages don't re-render the panel */
+function ChatTabBadge() {
+  const unread = useChatUnread(useMeetingObject())
+  return unread ? <span className="room-count">{unread}</span> : null
 }

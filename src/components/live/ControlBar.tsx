@@ -55,7 +55,6 @@ export const ControlBar = React.memo(
     // Badges and recording state come from their own subscriptions
     const recState = useRecording(meeting)
     const hands = useHands(meeting, p.presenter).length
-    const unread = useChatUnread(meeting)
     const recording = recState === 'RECORDING' || recState === 'STOPPING'
     return (
       <nav ref={ref} className="room-controls" aria-label="Class controls">
@@ -155,16 +154,7 @@ export const ControlBar = React.memo(
           >
             <IconPeople />
           </Control>
-          {p.chat ? (
-            <Control
-              label="Chat"
-              on={p.panel === 'chat'}
-              onClick={() => p.onTogglePanel('chat')}
-              badge={p.panel === 'chat' ? 0 : unread}
-            >
-              <IconChat />
-            </Control>
-          ) : null}
+          {p.chat ? <ChatControl open={p.panel === 'chat'} onToggle={p.onTogglePanel} /> : null}
           <Control
             label="Devices"
             on={p.panel === 'devices'}
@@ -193,6 +183,22 @@ export const ControlBar = React.memo(
     )
   }),
 )
+
+/** Chat button: owns the unread subscription so a chat message re-renders only this button */
+const ChatControl = React.memo(function ChatControl({
+  open,
+  onToggle,
+}: {
+  open: boolean
+  onToggle: (id: Panel) => void
+}) {
+  const unread = useChatUnread(useMeetingObject())
+  return (
+    <Control label="Chat" on={open} onClick={() => onToggle('chat')} badge={open ? 0 : unread}>
+      <IconChat />
+    </Control>
+  )
+})
 
 export function Control({
   label,

@@ -280,9 +280,15 @@ export function LiveRoom({
       leaveQuietly(meetingRef.current)
       meetingRef.current = null
     }
+    // Back/forward cache: a restored page holds a room we already left, so load it fresh
+    const onShow = (e: PageTransitionEvent) => {
+      if (e.persisted) window.location.reload()
+    }
     window.addEventListener('pagehide', onHide)
+    window.addEventListener('pageshow', onShow)
     return () => {
       window.removeEventListener('pagehide', onHide)
+      window.removeEventListener('pageshow', onShow)
       onHide()
       void preparedRef.current?.meeting.then(leaveQuietly, (): undefined => undefined)
       preparedRef.current = null

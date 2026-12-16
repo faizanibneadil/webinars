@@ -33,7 +33,23 @@ export type ParticipantToken = {
   reused: boolean
 }
 
-export const getParticipantToken = async (
+// Joins for the same class + user that are already running in this isolate (double click,
+// two tabs at once): they share one result instead of creating two participants
+const inFlight = new Map<string, Promise<ParticipantToken>>()
+
+export const getParticipantToken = (
+  req: PayloadRequest,
+  input: Parameters<typeof loadParticipantToken>[1],
+): Promise<ParticipantToken> => {
+  const key = `${participantKey(input.webinarId, input.userId)}:${input.meetingId}:${input.preset}`
+  const running = inFlight.get(key)
+  if (running) return running
+  const p = loadParticipantToken(req, input).finally(() => inFlight.delete(key))
+  inFlight.set(key, p)
+  return p
+}
+
+const loadParticipantToken = async (
   req: PayloadRequest,
   input: {
     webinarId: number
