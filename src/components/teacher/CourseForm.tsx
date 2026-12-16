@@ -9,6 +9,7 @@ import { AccessChoices, type AccessMode } from './AccessChoices'
 import { DeleteCourseButton } from './DeleteCourseButton'
 import { PeoplePicker, type PickedPerson } from './PeoplePicker'
 import { ThumbnailField, type Thumb } from './ThumbnailField'
+import { useFocusFirstError } from './useFocusFirstError'
 
 export type CourseFormValues = {
   id?: number
@@ -34,6 +35,7 @@ export function CourseForm({
   const isEdit = Boolean(initial.id)
   const [v, setV] = useState(initial)
   const [errors, setErrors] = useState<Record<string, string>>({})
+  const formRef = useFocusFirstError(errors)
   const [formError, setFormError] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
 
@@ -77,7 +79,7 @@ export function CourseForm({
   }
 
   return (
-    <form className="settings-form" noValidate onSubmit={submit}>
+    <form ref={formRef} className="settings-form" noValidate onSubmit={submit}>
       <div className="settings-grid">
         <div className="settings-main">
           <section className="panel settings-panel" aria-labelledby="c-about">

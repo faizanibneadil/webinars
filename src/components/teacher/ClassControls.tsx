@@ -139,7 +139,13 @@ export function ClassControls({
             </Link>
           ) : null}
           {status === 'scheduled' ? (
-            <button type="button" className="btn btn-primary" disabled={b} onClick={() => start()}>
+            <button
+              type="button"
+              className="btn btn-primary"
+              disabled={b || !realtimeReady}
+              aria-describedby={realtimeReady ? undefined : 'live-not-set-up'}
+              onClick={() => start()}
+            >
               {busy === 'start' ? 'Starting…' : 'Start class'}
             </button>
           ) : null}
@@ -257,7 +263,9 @@ export function ClassControls({
       ) : null}
 
       {!realtimeReady && (status === 'scheduled' || status === 'live') ? (
-        <div className="alert alert-warning detail-callout">{NOT_SET_UP}</div>
+        <div id="live-not-set-up" className="alert alert-warning detail-callout">
+          {NOT_SET_UP}
+        </div>
       ) : null}
       {/* The yellow box above already says this */}
       {error && !(error === NOT_SET_UP && !realtimeReady) ? (

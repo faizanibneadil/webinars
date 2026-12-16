@@ -118,15 +118,30 @@ export default async function TeacherHome() {
         ) : null}
 
         <StatGrid label="Your teaching at a glance">
-          <StatTile label="Upcoming classes" value={upcoming.length + (live ? 1 : 0)} />
-          <StatTile label="In the next 7 days" value={thisWeek} />
+          <StatTile
+            label="Upcoming classes"
+            value={upcoming.length + (live ? 1 : 0)}
+            note="All classes"
+            href="/teacher/classes"
+          />
+          <StatTile
+            label="In the next 7 days"
+            value={thisWeek}
+            note="See schedule"
+            href="/teacher/classes"
+          />
           <StatTile
             label="Waiting requests"
             value={pending}
-            note={pending ? 'Review requests' : undefined}
-            href={pending ? '/teacher/requests' : undefined}
+            note={pending ? 'Review requests' : 'Past requests'}
+            href={pending ? '/teacher/requests' : '/teacher/requests?show=approved'}
           />
-          <StatTile label="Courses" value={courses.length} />
+          <StatTile
+            label="Courses"
+            value={courses.length}
+            note="Your courses"
+            href="/teacher/courses"
+          />
         </StatGrid>
 
         <div className="split">

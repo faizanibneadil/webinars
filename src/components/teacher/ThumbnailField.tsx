@@ -56,6 +56,7 @@ export function ThumbnailField({
               ref={input}
               id={id}
               type="file"
+              tabIndex={-1}
               accept="image/*"
               className="visually-hidden"
               onChange={(e) => pick(e.target.files?.[0])}

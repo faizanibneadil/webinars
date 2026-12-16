@@ -8,6 +8,7 @@ import { ApiError, api } from '@/lib/api'
 import { AccessChoices, type AccessMode } from './AccessChoices'
 import { PeoplePicker, type PickedPerson } from './PeoplePicker'
 import { ThumbnailField, type Thumb } from './ThumbnailField'
+import { useFocusFirstError } from './useFocusFirstError'
 
 export type WebinarFormValues = {
   id?: number
@@ -76,6 +77,7 @@ export function WebinarForm({
   const [editedStart, setStartLocal] = useState<string | null>(null)
   const startLocal = editedStart ?? (inBrowser ? toLocalInput(initial.startTime) : '')
   const [errors, setErrors] = useState<Record<string, string>>({})
+  const formRef = useFocusFirstError(errors)
   const [formError, setFormError] = useState<string | null>(null)
   const [saving, setSaving] = useState<string | null>(null)
   // Computed once in the browser (re-renders don't move it forward)
@@ -171,6 +173,7 @@ export function WebinarForm({
 
   return (
     <form
+      ref={formRef}
       className="settings-form"
       noValidate
       onSubmit={(e) => {
