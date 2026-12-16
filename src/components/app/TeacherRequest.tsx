@@ -4,6 +4,7 @@ import { useRouter } from 'next/navigation'
 import React, { useState } from 'react'
 
 import { api } from '@/lib/api'
+import { site } from '@/lib/site'
 import type { User } from '@/payload-types'
 
 type Props = { userId: number; status: User['teacherStatus'] }
@@ -27,59 +28,57 @@ export function TeacherRequest({ userId, status }: Props) {
     }
   }
 
+  let title = `Teach on ${site.name}`
+  let body: React.ReactNode
   if (status === 'pending') {
-    return (
-      <section className="panel stack" aria-live="polite">
-        <h2 style={{ fontSize: '1.25rem' }}>Teacher request sent</h2>
-        <div className="alert alert-warning">
-          Your request to become a teacher is waiting for admin approval. You can keep using the
-          site as a student until then. Refresh this page after you are approved.
-        </div>
-      </section>
+    title = 'Teacher request sent'
+    body = (
+      <p>
+        An admin will look at your request. You can keep using the site as a student until then.
+      </p>
     )
-  }
-
-  if (status === 'removed') {
-    return (
-      <section className="panel stack">
-        <h2 style={{ fontSize: '1.25rem' }}>Teacher access</h2>
-        <div className="alert alert-info">
-          Your teacher access was removed by the admin, so you are a student again. Please contact
-          the admin if you want to teach again.
-        </div>
-      </section>
+  } else if (status === 'removed') {
+    title = 'Teacher access'
+    body = (
+      <p>
+        The admin removed your teacher access, so you are a student again. Contact the admin if you
+        want to teach again.
+      </p>
     )
-  }
-
-  if (status === 'rejected') {
-    return (
-      <section className="panel stack">
-        <h2 style={{ fontSize: '1.25rem' }}>Teacher request</h2>
-        <div className="alert alert-info">
-          Your teacher request was not approved. Please contact the admin if you think this is a
-          mistake.
+  } else if (status === 'rejected') {
+    title = 'Teacher request'
+    body = (
+      <p>
+        Your teacher request was not approved. Contact the admin if you think this is a mistake.
+      </p>
+    )
+  } else {
+    body = (
+      <>
+        <p>Run your own live classes and courses. An admin approves teacher access.</p>
+        <div>
+          <button
+            type="button"
+            className="btn btn-secondary btn-sm"
+            onClick={request}
+            disabled={pending}
+          >
+            {pending ? 'Sending…' : 'Request teacher access'}
+          </button>
         </div>
-      </section>
+      </>
     )
   }
 
   return (
-    <section className="panel stack" id="teacher-access">
-      <h2 style={{ fontSize: '1.25rem' }}>Want to teach?</h2>
-      <p className="muted">
-        Ask to become a teacher. After the admin approves, you can create courses and run live
-        classes.
-      </p>
+    <section className="teach-callout" id="teacher-access" aria-live="polite">
+      <h2>{title}</h2>
+      {body}
       {error ? (
         <div className="alert alert-error" role="alert">
           {error}
         </div>
       ) : null}
-      <div>
-        <button type="button" className="btn btn-dark" onClick={request} disabled={pending}>
-          {pending ? 'Sending…' : 'Request teacher access'}
-        </button>
-      </div>
     </section>
   )
 }

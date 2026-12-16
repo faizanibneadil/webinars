@@ -1,13 +1,12 @@
 import type { Metadata } from 'next'
-import Link from 'next/link'
 import React from 'react'
 
-import { LocalTime } from '@/components/teacher/LocalTime'
+import { RecordingCard } from '@/components/student/parts'
+import { EmptyState } from '@/components/ui/EmptyState'
 import { IconRecording } from '@/components/ui/icons'
+import { PageHeader } from '@/components/ui/PageHeader'
 import { getPayloadClient, requireStudent } from '@/lib/student'
-import { formatSeconds } from '@/lib/duration'
 import { findRecordings } from '@/lib/studentData'
-import type { Webinar } from '@/payload-types'
 
 export const metadata: Metadata = { title: 'Recordings' }
 export const dynamic = 'force-dynamic'
@@ -19,44 +18,20 @@ export default async function RecordingsPage() {
 
   return (
     <>
-      <div className="page-head">
-        <div>
-          <h1>Recordings</h1>
-          <p>
-            Class recordings your teachers shared with you. Only you and your class can watch them.
-          </p>
-        </div>
-      </div>
+      <PageHeader
+        title="Recordings"
+        subtitle="Class recordings your teachers shared. Only you and your class can watch them."
+      />
       {recordings.length ? (
-        <ul className="rows">
-          {recordings.map((m) => {
-            const w = m.webinar as Webinar
-            const length = formatSeconds(m.recordingDuration)
-            return (
-              <li key={m.id}>
-                <Link className="row row-link" href={`/student/recordings/${m.id}`}>
-                  <span className="thumb">
-                    <IconRecording />
-                  </span>
-                  <div>
-                    <h3>{w.title}</h3>
-                    <p className="meta">
-                      Class on <LocalTime iso={w.startTime} mode="date" />
-                      {length ? ` · ${length}` : ''}
-                    </p>
-                  </div>
-                  <span className="link small">Watch</span>
-                </Link>
-              </li>
-            )
-          })}
+        <ul className="bcards">
+          {recordings.map((m) => (
+            <RecordingCard key={m.id} media={m} />
+          ))}
         </ul>
       ) : (
-        <section className="panel empty">
-          <IconRecording />
-          <h2 style={{ fontSize: '1.25rem' }}>No recordings yet</h2>
-          <p>After a class, your teacher can share its recording. It will show up here.</p>
-        </section>
+        <EmptyState icon={<IconRecording />} title="No recordings yet">
+          After a class, your teacher can share its recording. It will show up here.
+        </EmptyState>
       )}
     </>
   )
