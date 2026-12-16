@@ -1,18 +1,33 @@
 import Link from 'next/link'
 import React from 'react'
 
+import { site } from '@/lib/site'
+
 import { Brand } from './Brand'
 
 export const SiteFooter = () => (
   <footer className="site-footer on-board">
     <div className="container">
-      <Brand />
+      <div className="footer-id">
+        <Brand />
+        <p>
+          Free live classes
+          {site.teacherName ? ` by ${site.teacherName}` : ''}
+          {site.subjects ? ` in ${site.subjects}` : ''}.
+        </p>
+      </div>
       <nav aria-label="Footer">
-        <Link href="/#features">Features</Link>
+        <Link href="/#classes">Classes</Link>
         <Link href="/#how-it-works">How it works</Link>
+        <Link href="/#questions">Questions</Link>
+        <Link href="/#teach">Teach here</Link>
         <Link href="/login">Log in</Link>
         <Link href="/signup">Sign up</Link>
+        {site.contactUrl ? <a href={site.contactUrl}>Contact</a> : null}
       </nav>
+      <p className="footer-legal">
+        © {new Date().getFullYear()} {site.name}
+      </p>
     </div>
   </footer>
 )

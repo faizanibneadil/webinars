@@ -1,52 +1,39 @@
-'use client'
-
 import Link from 'next/link'
-import React, { useEffect, useState } from 'react'
+import React from 'react'
 
 import { Brand } from './Brand'
 
 type Props = {
-  /** Path of the logged-in user's dashboard, or null when logged out */
-  dashboardHref: string | null
   /** Always show the solid header (pages without a dark hero) */
   solid?: boolean
 }
 
-export function SiteHeader({ dashboardHref, solid = false }: Props) {
-  const [scrolled, setScrolled] = useState(false)
-
-  useEffect(() => {
-    const onScroll = () => setScrolled(window.scrollY > 8)
-    onScroll()
-    window.addEventListener('scroll', onScroll, { passive: true })
-    return () => window.removeEventListener('scroll', onScroll)
-  }, [])
-
+/**
+ * Public site header. A server component, the same for everyone (no session lookup): a
+ * logged-in visitor who presses Log in lands on their dashboard. The solid background on
+ * scroll comes from a CSS scroll-driven animation (site.css), with no client JavaScript.
+ */
+export function SiteHeader({ solid = false }: Props) {
   return (
-    <header className="site-header" data-scrolled={scrolled} data-solid={solid}>
+    <header className="site-header" data-solid={solid}>
       <div className="container">
         <Brand />
         <nav className="nav" aria-label="Main">
-          <Link className="nav-link hide-sm" href="/#features">
-            Features
+          <Link className="nav-link hide-sm" href="/#classes">
+            Classes
           </Link>
           <Link className="nav-link hide-sm" href="/#how-it-works">
             How it works
           </Link>
-          {dashboardHref ? (
-            <Link className="btn btn-primary btn-sm btn-pill" href={dashboardHref}>
-              My dashboard
-            </Link>
-          ) : (
-            <>
-              <Link className="nav-link" href="/login">
-                Log in
-              </Link>
-              <Link className="btn btn-primary btn-sm btn-pill" href="/signup">
-                Sign up
-              </Link>
-            </>
-          )}
+          <Link className="nav-link hide-sm" href="/#questions">
+            Questions
+          </Link>
+          <Link className="nav-link" href="/login">
+            Log in
+          </Link>
+          <Link className="btn btn-primary btn-sm nav-cta" href="/signup">
+            Sign up
+          </Link>
         </nav>
       </div>
     </header>

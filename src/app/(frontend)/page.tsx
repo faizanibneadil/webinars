@@ -1,189 +1,217 @@
+import type { Metadata } from 'next'
 import Link from 'next/link'
 import React from 'react'
 
-import { AudienceSwitch } from '@/components/site/AudienceSwitch'
 import { ClassroomPreview } from '@/components/site/ClassroomPreview'
+import { Faq, faq } from '@/components/site/Faq'
+import { LiveRoomShowcase } from '@/components/site/LiveRoomShowcase'
+import { Shot } from '@/components/site/Shot'
 import { SiteFooter } from '@/components/site/SiteFooter'
 import { SiteHeader } from '@/components/site/SiteHeader'
-import {
-  IconBoard,
-  IconCalendar,
-  IconCourse,
-  IconHand,
-  IconLive,
-  IconRecording,
-} from '@/components/ui/icons'
-import { getSessionUser, homePathFor } from '@/lib/session'
+import { TeachSection } from '@/components/site/TeachSection'
+import { UpcomingClasses } from '@/components/site/UpcomingClasses'
+import { type LandingData, getLandingData } from '@/lib/landing'
+import { site, withTeacher } from '@/lib/site'
 
-export const dynamic = 'force-dynamic'
+// Static page, rebuilt at most every 5 minutes (and when a class or course changes, through
+// the `landing` cache tag). No session lookup: the same HTML for every visitor.
+export const revalidate = 300
 
-const features = [
+const title = site.teacherName
+  ? `Free live online classes with ${site.teacherName}`
+  : 'Free live online classes'
+
+export const metadata: Metadata = {
+  title: { absolute: `${title} | ${site.name}` },
+  description: site.description,
+  alternates: { canonical: '/' },
+  openGraph: {
+    type: 'website',
+    url: '/',
+    siteName: site.name,
+    locale: 'en',
+    title,
+    description: site.description,
+  },
+  twitter: { card: 'summary_large_image', title, description: site.description },
+}
+
+const SIGNUP = '/signup'
+
+const jsonLd = ({ classes }: LandingData) => [
   {
-    icon: IconLive,
-    title: 'Live classes in the browser',
-    text: 'Teach face to face with video, audio and screen sharing. Students join from a phone or laptop without installing anything.',
+    '@context': 'https://schema.org',
+    '@type': 'EducationalOrganization',
+    name: site.name,
+    url: site.url,
+    logo: `${site.url}/landing/logo.png`,
+    description: site.description,
+    isAccessibleForFree: true,
   },
   {
-    icon: IconBoard,
-    title: 'A whiteboard everyone can see',
-    text: 'Explain on a shared whiteboard while you talk, just like in a classroom.',
+    '@context': 'https://schema.org',
+    '@type': 'FAQPage',
+    mainEntity: faq.map(({ q, a }) => ({
+      '@type': 'Question',
+      name: q,
+      acceptedAnswer: { '@type': 'Answer', text: a },
+    })),
   },
-  {
-    icon: IconHand,
-    title: 'Questions without the chaos',
-    text: 'Students stay muted and raise a hand. You choose who speaks, and chat keeps quick questions flowing.',
-  },
-  {
-    icon: IconRecording,
-    title: 'Recordings you control',
-    text: 'Classes can record automatically. You decide which recordings students can watch, and they stay private.',
-  },
-  {
-    icon: IconCourse,
-    title: 'Courses or single classes',
-    text: 'Group many classes into a course, or run a one-off session. Students enroll once and see every class.',
-  },
+  ...classes.map((c) => ({
+    '@context': 'https://schema.org',
+    '@type': 'Event',
+    name: c.title,
+    startDate: c.startTime,
+    endDate: new Date(new Date(c.startTime).getTime() + c.duration * 60_000).toISOString(),
+    eventAttendanceMode: 'https://schema.org/OnlineEventAttendanceMode',
+    eventStatus: 'https://schema.org/EventScheduled',
+    isAccessibleForFree: true,
+    location: { '@type': 'VirtualLocation', url: `${site.url}/signup` },
+    organizer: { '@type': 'EducationalOrganization', name: site.name, url: site.url },
+  })),
 ]
 
 export default async function HomePage() {
-  const user = await getSessionUser()
-  const dashboardHref = user ? homePathFor(user) : null
-  const ctaHref = dashboardHref ?? '/signup'
+  const data = await getLandingData()
+  const sub = `Learn ${site.subjects ? `${site.subjects} ` : ''}live ${withTeacher()}. Raise your hand, ask in chat, follow the whiteboard, and rewatch any class you missed.`
 
   return (
     <>
-      <SiteHeader dashboardHref={dashboardHref} />
-      <main>
-        <section className="hero on-board">
+      <script
+        type="application/ld+json"
+        // JSON-LD: escape "<" so the text can never close the script tag
+        dangerouslySetInnerHTML={{
+          __html: JSON.stringify(jsonLd(data)).replace(/</g, '\\u003c'),
+        }}
+      />
+      <a className="skip-link" href="#main">
+        Skip to content
+      </a>
+      <SiteHeader />
+      <main id="main">
+        <section className="hero on-board" aria-labelledby="hero-title">
           <div className="container hero-copy">
-            <h1 className="rise">
-              Your classroom, <span className="hl">live</span> online
+            <h1 id="hero-title">
+              Free live classes you can join <span className="hl">from your phone</span>
             </h1>
-            <p className="hero-sub rise rise-2">
-              Teach live classes with a whiteboard, raised hands and chat. Every class can be
-              recorded for students who want to watch again.
-            </p>
-            <div className="rise rise-3">
-              <Link className="btn btn-primary btn-lg btn-pill" href={ctaHref}>
-                {dashboardHref ? 'Go to my dashboard' : 'Create your free account'}
+            <p className="hero-sub">{sub}</p>
+            <div className="cta-with-note">
+              <Link className="btn btn-primary btn-xl" href={SIGNUP}>
+                Create a free student account
               </Link>
+              <p className="note">No fees, no ads, nothing to install.</p>
             </div>
           </div>
-          <div className="container hero-stage rise rise-4">
+          <div className="container hero-stage">
             <ClassroomPreview />
           </div>
         </section>
 
-        <section className="section" id="features">
-          <div className="container features">
-            <div className="features-aside">
-              <h2>Everything a real class needs, nothing you have to pay for</h2>
+        <UpcomingClasses classes={data.classes} />
+
+        <LiveRoomShowcase />
+
+        <section className="section recordings" aria-labelledby="rec-title">
+          <div className="container rec-split">
+            <div className="split-head">
+              <h2 id="rec-title">Missed a class? Watch it again</h2>
               <p>
-                Built for one teacher and their students. No payments, no ads, and no extra apps to
-                install.
+                Classes are recorded. When the teacher shares a recording, it appears in your
+                Recordings page, ready to watch on any device, as many times as you need.
               </p>
-              <div>
-                <Link className="btn btn-dark btn-lg btn-pill" href={ctaHref}>
-                  {dashboardHref ? 'Open my dashboard' : 'Get started'}
-                </Link>
-              </div>
+              <p>
+                Recordings stay private to students of that class. They are never posted publicly.
+              </p>
             </div>
-            <ul className="feature-list">
-              {features.map(({ icon: Icon, title, text }) => (
-                <li key={title}>
-                  <span className="feature-icon">
-                    <Icon />
-                  </span>
-                  <div>
-                    <h3>{title}</h3>
-                    <p>{text}</p>
-                  </div>
-                </li>
-              ))}
-            </ul>
+            <Shot
+              className="shot shot-rec"
+              desktop={{ src: '/landing/recordings-desktop', width: 1040, height: 400 }}
+              phone={{ src: '/landing/recordings-phone', width: 780, height: 660 }}
+              alt="The Recordings page: past classes with their date and length, each with a Watch link"
+            />
           </div>
         </section>
 
-        <section className="section on-board" id="how-it-works">
+        <section className="section section-tint" id="courses" aria-labelledby="courses-title">
           <div className="container">
-            <div className="section-head">
-              <h2>From sign up to your first class</h2>
-              <p>Three steps, the same for every class you teach.</p>
+            <div className="courses-head">
+              <h2 id="courses-title">Join a full course or a single class</h2>
+              <p>
+                Some classes stand alone. Others belong to a course, so you enroll once and every
+                class in it appears on your dashboard.
+              </p>
             </div>
+            <div className="join-modes">
+              <div>
+                <h3>Open classes</h3>
+                <p>Anyone with a student account can join.</p>
+              </div>
+              <div>
+                <h3>Approval classes</h3>
+                <p>
+                  You ask to join and the teacher approves you. You get access to every class in the
+                  course.
+                </p>
+              </div>
+            </div>
+            {data.courses.length ? (
+              <ul className="course-list" aria-label="Courses you can join">
+                {data.courses.map((c) => (
+                  <li key={c.id}>
+                    <strong>{c.title}</strong>
+                    <span>
+                      {c.classCount} {c.classCount === 1 ? 'class' : 'classes'} ·{' '}
+                      {c.join === 'open' ? 'Open' : 'Ask to join'}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            ) : null}
+            <div className="section-cta">
+              <Link className="btn btn-dark btn-lg" href="/student/browse">
+                Browse courses
+              </Link>
+            </div>
+          </div>
+        </section>
+
+        <section className="section on-board" id="how-it-works" aria-labelledby="steps-title">
+          <div className="container">
+            <h2 id="steps-title" className="steps-title">
+              From sign up to your first class
+            </h2>
             <ol className="steps">
               <li>
-                <h3>Create an account</h3>
-                <p>
-                  Sign up as a student, or as a teacher. Teacher accounts are checked and approved
-                  by the admin first.
-                </p>
+                <h3>Create your account.</h3>
+                <p>Sign up for free. Students can start right away.</p>
               </li>
               <li>
-                <h3>Plan your classes</h3>
-                <p>
-                  Teachers create a course or a single class, set the time, and choose which
-                  students can join.
-                </p>
+                <h3>Pick your classes.</h3>
+                <p>Join open classes, or ask to join a course.</p>
               </li>
               <li>
-                <h3>Go live and record</h3>
+                <h3>Join at class time.</h3>
                 <p>
-                  Students join from their dashboard at class time, and the recording is ready
-                  afterwards for anyone you allow.
+                  Open your dashboard, press Join, and you are in. When a class takes attendance,
+                  yours is saved automatically.
                 </p>
               </li>
             </ol>
           </div>
         </section>
 
-        <section className="section section-tint">
-          <div className="container audience">
-            <AudienceSwitch />
-            <div className="panel" aria-hidden style={{ boxShadow: 'var(--shadow)' }}>
-              <div className="stack">
-                <h3 style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                  <IconCalendar width={22} height={22} /> This week
-                </h3>
-                {[
-                  ['Mon', '7:00 PM', 'Algebra basics, class 4', 'Join now'],
-                  ['Wed', '7:00 PM', 'Algebra basics, class 5', 'Upcoming'],
-                  ['Sat', '11:00 AM', 'Exam prep Q and A', 'Upcoming'],
-                ].map(([day, time, title, state], i) => (
-                  <div
-                    key={title}
-                    style={{
-                      display: 'grid',
-                      gridTemplateColumns: '64px 1fr auto',
-                      gap: '1rem',
-                      alignItems: 'center',
-                      paddingTop: '1rem',
-                      borderTop: '1px solid var(--line)',
-                    }}
-                  >
-                    <div>
-                      <strong>{day}</strong>
-                      <div className="small muted">{time}</div>
-                    </div>
-                    <div>{title}</div>
-                    <span
-                      className={i === 0 ? 'btn btn-primary btn-sm btn-pill' : 'small muted'}
-                      style={i === 0 ? { pointerEvents: 'none' } : undefined}
-                    >
-                      {state}
-                    </span>
-                  </div>
-                ))}
-              </div>
-            </div>
-          </div>
-        </section>
+        <TeachSection />
 
-        <section className="cta-band">
+        <Faq />
+
+        <section className="final-cta on-board" aria-labelledby="final-title">
           <div className="container">
-            <h2>Start teaching your next class here</h2>
-            <p>Free for students and teachers. Set up takes about a minute.</p>
-            <Link className="btn btn-dark btn-lg btn-pill" href={ctaHref}>
-              {dashboardHref ? 'Go to my dashboard' : 'Create your free account'}
+            <h2 id="final-title">
+              Your next class <span className="underline">starts soon</span>
+            </h2>
+            <p>Create a free account to see the schedule and join live.</p>
+            <Link className="btn btn-primary btn-xl" href={SIGNUP}>
+              Create a free student account
             </Link>
           </div>
         </section>
