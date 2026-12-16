@@ -1,1 +1,518 @@
-/* Admin-only styles (owned by the admin pages workstream). */
+/* Admin-only styles (owned by the admin pages workstream, W6). */
+
+.admin-vh {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* ---------- Overview ---------- */
+
+.admin-overview {
+  display: grid;
+  gap: var(--space-6);
+}
+
+.admin-main,
+.admin-aside {
+  display: grid;
+  gap: var(--space-5);
+  min-width: 0;
+}
+
+/* Setup callout: icon, one sentence, and a "How to set up" disclosure */
+.admin-callout {
+  display: grid;
+  grid-template-columns: 16px minmax(0, 1fr);
+  gap: var(--space-3);
+  align-items: start;
+}
+
+.admin-callout-icon {
+  display: grid;
+  height: 20px;
+  place-items: center;
+}
+
+.admin-callout-icon svg {
+  width: 16px;
+  height: 16px;
+}
+
+.admin-callout p {
+  max-width: 80ch;
+}
+
+.admin-disclosure {
+  margin-top: var(--space-2);
+}
+
+.admin-disclosure summary {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  border-radius: var(--radius-xs);
+  font-weight: var(--fw-semibold);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.admin-disclosure summary::marker,
+.admin-disclosure summary::-webkit-details-marker {
+  display: none;
+  content: '';
+}
+
+.admin-disclosure summary::after {
+  content: '';
+  width: 6px;
+  height: 6px;
+  margin-left: 2px;
+  border-right: 1.5px solid currentcolor;
+  border-bottom: 1.5px solid currentcolor;
+  transform: translateY(-2px) rotate(45deg);
+  transition: transform var(--dur) var(--ease);
+}
+
+.admin-disclosure[open] summary::after {
+  transform: translateY(1px) rotate(-135deg);
+}
+
+.admin-disclosure ol {
+  display: grid;
+  gap: var(--space-1);
+  max-width: 80ch;
+  margin: var(--space-2) 0 0;
+  padding-left: 1.25rem;
+}
+
+.admin-callout code {
+  padding: 1px 4px;
+  border-radius: var(--radius-xs);
+  background: rgb(0 0 0 / 0.06);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: var(--fs-sm);
+  overflow-wrap: anywhere;
+}
+
+/* Panel header links: chevron after the text */
+.admin-overview .panel-actions .btn svg {
+  width: 14px;
+  height: 14px;
+  margin-right: -4px;
+}
+
+.panel-foot {
+  padding: var(--space-3) var(--space-4);
+  border-top: 1px solid var(--line);
+  font-size: var(--fs-sm);
+}
+
+@media (width >= 1024px) {
+  .panel-foot {
+    padding-inline: var(--space-5);
+  }
+}
+
+.admin-overview .panel .empty {
+  padding-block: var(--space-6);
+}
+
+/* Request rows on the overview: admin-person on the left, Approve / Reject on the right */
+.admin-request {
+  min-height: 60px;
+}
+
+/* Live classes status */
+.admin-status {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-2);
+}
+
+.admin-status p {
+  color: var(--text-muted);
+  font-size: var(--fs-md);
+  line-height: 20px;
+}
+
+.admin-status .badge svg {
+  width: 12px;
+  height: 12px;
+  margin-left: -2px;
+}
+
+/* Quick links */
+.admin-links {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.admin-links li + li {
+  border-top: 1px solid var(--line);
+}
+
+.admin-links a {
+  display: grid;
+  grid-template-columns: 16px minmax(0, 1fr) 16px;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 44px;
+  padding: 0 var(--space-4);
+  color: var(--text);
+  font-size: var(--fs-md);
+  font-weight: var(--fw-medium);
+  text-decoration: none;
+  transition: background-color var(--dur) var(--ease);
+}
+
+.admin-links a:hover {
+  background: var(--surface-2);
+}
+
+.admin-links a:focus-visible {
+  outline-offset: -3px;
+}
+
+.admin-links svg {
+  width: 16px;
+  height: 16px;
+  color: var(--text-muted);
+}
+
+@media (width >= 1024px) {
+  .admin-links a {
+    padding-inline: var(--space-5);
+  }
+}
+
+/* ---------- Person cell (avatar + name) ---------- */
+
+.admin-person {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.admin-person-avatar {
+  display: inline-grid;
+  flex: none;
+  width: 28px;
+  height: 28px;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--surface);
+  color: var(--board);
+  font-size: 11px;
+  font-weight: var(--fw-bold);
+  letter-spacing: 0.02em;
+}
+
+.admin-person-text {
+  display: grid;
+  min-width: 0;
+}
+
+.admin-person-name {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  font-size: var(--fs-md);
+  font-weight: var(--fw-semibold);
+  line-height: 20px;
+}
+
+.admin-person-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.admin-person-meta {
+  display: block;
+  color: var(--text-muted);
+  font-size: var(--fs-sm);
+  line-height: 18px;
+}
+
+.admin-person-meta.on-phones {
+  display: none;
+}
+
+/* ---------- Row actions (Approve / Reject / overflow menu) ---------- */
+
+.row-actions {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-2);
+}
+
+.row-actions .icon-success {
+  color: var(--success);
+}
+
+.row-actions .field-error {
+  max-width: 220px;
+  white-space: normal;
+}
+
+/* ---------- Tables (teacher requests, people) ---------- */
+
+/* Overflow menus must not be clipped, so the wrapper does not scroll: columns are
+   dropped on small screens instead (see below). */
+.admin-table-wrap {
+  padding: 0;
+  overflow: visible;
+}
+
+.admin-table thead th:first-child {
+  border-top-left-radius: calc(var(--radius-lg) - 1px);
+}
+
+.admin-table thead th:last-child {
+  border-top-right-radius: calc(var(--radius-lg) - 1px);
+}
+
+.admin-table tbody tr:last-child td:first-child {
+  border-bottom-left-radius: calc(var(--radius-lg) - 1px);
+}
+
+.admin-table tbody tr:last-child td:last-child {
+  border-bottom-right-radius: calc(var(--radius-lg) - 1px);
+}
+
+.admin-table td {
+  white-space: nowrap;
+}
+
+.admin-table td:first-child {
+  max-width: 280px;
+  white-space: normal;
+}
+
+.admin-table .muted {
+  color: var(--text-muted);
+}
+
+.admin-table .col-actions {
+  width: 1%;
+  text-align: right;
+}
+
+/* Tablet: drop the least useful column */
+@media (width < 900px) {
+  .admin-table th.col-wide:nth-child(2),
+  .admin-table td.col-wide:nth-child(2) {
+    display: none;
+  }
+}
+
+/* Phones: the table becomes a list of rows (name + meta line, actions on the right) */
+@media (width < 640px) {
+  .admin-table thead {
+    display: none;
+  }
+
+  .admin-table,
+  .admin-table tbody {
+    display: block;
+  }
+
+  /* Line 1: person + overflow menu. Line 2: the main action buttons, under the name. */
+  .admin-table tbody tr {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+    padding: var(--space-3) var(--space-4);
+    border-top: 1px solid var(--line);
+  }
+
+  .admin-table tbody tr:first-child {
+    border-top: 0;
+  }
+
+  .admin-table td {
+    height: auto;
+    padding: 0;
+    border: 0;
+  }
+
+  .admin-table td:first-child {
+    flex: 1 0 calc(100% - 40px);
+    max-width: calc(100% - 40px);
+    padding: 0;
+  }
+
+  .admin-table td.col-actions,
+  .admin-table td.col-actions > .row-actions {
+    display: contents;
+  }
+
+  .admin-table .row-actions > .menu {
+    order: -1;
+    margin-left: auto;
+  }
+
+  .admin-table td:first-child {
+    order: -2;
+  }
+
+  .admin-table .row-actions > .btn:first-of-type {
+    margin-left: 40px;
+  }
+
+  .admin-table .row-actions .field-error {
+    flex-basis: 100%;
+    max-width: none;
+    padding-left: 40px;
+  }
+
+  .admin-table .col-wide {
+    display: none;
+  }
+
+  .admin-table .admin-person {
+    align-items: flex-start;
+  }
+
+  .admin-table .admin-person-avatar {
+    margin-top: 2px;
+  }
+
+  .admin-person-meta.on-phones {
+    display: block;
+  }
+
+  .admin-person-meta .badge {
+    margin-left: var(--space-2);
+    vertical-align: 1px;
+  }
+}
+
+/* ---------- People toolbar: role tabs + search in one row ---------- */
+
+.people-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--space-3) var(--space-4);
+  margin-bottom: var(--space-4);
+  border-bottom: 1px solid var(--line);
+}
+
+.people-bar .tabs {
+  margin-bottom: -1px;
+  border-bottom: 0;
+}
+
+.people-search {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding-bottom: var(--space-2);
+}
+
+.people-search .search {
+  width: 300px;
+}
+
+@media (width < 640px) {
+  .people-bar {
+    flex-direction: column-reverse;
+    align-items: stretch;
+  }
+
+  .people-search {
+    padding-bottom: 0;
+  }
+
+  .people-search .search {
+    flex: 1;
+    width: auto;
+  }
+}
+
+/* ---------- Confirm dialog ---------- */
+
+.admin-dialog {
+  width: min(440px, calc(100vw - 32px));
+  max-width: none;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--bg);
+  color: var(--text);
+  box-shadow: var(--shadow-md);
+}
+
+.admin-dialog::backdrop {
+  background: rgb(14 42 34 / 0.45);
+}
+
+.admin-dialog-body {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-5);
+}
+
+.admin-dialog h2 {
+  font-size: var(--fs-lg);
+  font-weight: var(--fw-bold);
+  letter-spacing: -0.01em;
+  line-height: 22px;
+  white-space: normal;
+}
+
+.admin-dialog p {
+  color: var(--text-muted);
+  font-size: var(--fs-md);
+  line-height: 20px;
+  white-space: normal;
+}
+
+.admin-dialog p.field-error {
+  color: var(--danger);
+  font-size: var(--fs-sm);
+}
+
+.admin-dialog-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+}
+
+@media (width < 480px) {
+  .admin-dialog-actions {
+    flex-direction: column-reverse;
+  }
+
+  .admin-dialog-actions .btn {
+    width: 100%;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .admin-dialog[open] {
+    animation: admin-dialog-in 180ms var(--ease);
+  }
+}
+
+@keyframes admin-dialog-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}

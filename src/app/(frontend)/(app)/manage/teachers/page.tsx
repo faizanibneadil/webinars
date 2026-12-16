@@ -1,10 +1,14 @@
 import type { Metadata } from 'next'
-import Link from 'next/link'
 import React from 'react'
 
+import { DateCell, PersonCell } from '@/components/admin/PersonCell'
 import { TeacherApproval } from '@/components/admin/TeacherApproval'
 import { LocalTime } from '@/components/teacher/LocalTime'
-import { IconCheck } from '@/components/ui/icons'
+import { Badge } from '@/components/ui/Badge'
+import { EmptyState } from '@/components/ui/EmptyState'
+import { IconCheck, IconInbox, IconUsers } from '@/components/ui/icons'
+import { PageHeader } from '@/components/ui/PageHeader'
+import { Tabs } from '@/components/ui/Tabs'
 import { countActiveHostedClasses, requireAdmin } from '@/lib/admin'
 import { getPayloadClient } from '@/lib/teacher'
 
@@ -18,6 +22,27 @@ const TABS = [
 ] as const
 type Tab = (typeof TABS)[number]['key']
 
+const statusWhere = (tab: Tab) => ({
+  and: [
+    tab === 'rejected'
+      ? { teacherStatus: { in: ['rejected', 'removed'] } }
+      : { teacherStatus: { equals: tab } },
+    { role: { not_equals: 'admin' } },
+  ],
+})
+
+const EMPTY: Record<Tab, { title: string; body: string }> = {
+  pending: {
+    title: 'No one is waiting',
+    body: 'People who sign up as a teacher, or students who ask for teacher access, show up here.',
+  },
+  approved: { title: 'No teachers yet', body: 'Approved teachers show up here.' },
+  rejected: {
+    title: 'Nothing here',
+    body: 'Rejected requests and teachers whose access was removed show up here.',
+  },
+}
+
 export default async function TeacherRequestsPage({
   searchParams,
 }: {
@@ -28,93 +53,150 @@ export default async function TeacherRequestsPage({
   const tab: Tab = TABS.some((t) => t.key === show) ? (show as Tab) : 'pending'
 
   const payload = await getPayloadClient()
-  const res = await payload.find({
-    collection: 'users',
-    where: {
-      and: [
-        tab === 'rejected'
-          ? { teacherStatus: { in: ['rejected', 'removed'] } }
-          : { teacherStatus: { equals: tab } },
-        { role: { not_equals: 'admin' } },
-      ],
-    },
-    // Waiting list: first come, first served (by the time they asked, which edits don't move)
-    sort: tab === 'pending' ? ['teacherRequestedAt', 'createdAt'] : '-updatedAt',
-    limit: 200,
-    depth: 0,
-    user,
-    overrideAccess: false,
-  })
+  const opts = { user, overrideAccess: false } as const
+  const [res, ...counts] = await Promise.all([
+    payload.find({
+      collection: 'users',
+      where: statusWhere(tab),
+      // Waiting list: first come, first served (by the time they asked, which edits don't move)
+      sort: tab === 'pending' ? ['teacherRequestedAt', 'createdAt'] : '-updatedAt',
+      limit: 200,
+      depth: 0,
+      select: {
+        name: true,
+        username: true,
+        role: true,
+        teacherStatus: true,
+        teacherRequestedAt: true,
+        createdAt: true,
+        updatedAt: true,
+      },
+      ...opts,
+    }),
+    // Tab counts. The current tab's count comes from the find above.
+    ...TABS.filter((t) => t.key !== tab).map((t) =>
+      payload.count({ collection: 'users', where: statusWhere(t.key), ...opts }),
+    ),
+  ])
+  const countFor = (key: Tab) => {
+    if (key === tab) return res.totalDocs
+    const i = TABS.filter((t) => t.key !== tab).findIndex((t) => t.key === key)
+    return counts[i]?.totalDocs ?? 0
+  }
 
   const activeClasses =
     tab === 'approved' ? await countActiveHostedClasses(res.docs.map((u) => u.id)) : null
-
-  const empty =
-    tab === 'pending'
-      ? 'No one is waiting. People who sign up as a teacher, or students who ask for teacher access, show up here.'
-      : tab === 'approved'
-        ? 'No approved teachers yet.'
-        : 'No rejected requests and no removed teachers.'
+  const empty = EMPTY[tab]
+  const dateLabel = tab === 'pending' ? 'Asked' : tab === 'approved' ? 'Updated' : 'Changed'
 
   return (
     <>
-      <div className="page-head">
-        <div>
-          <h1>Teacher requests</h1>
-          <p>
-            Approved teachers can create courses and run live classes. Everyone else stays a
-            student.
-          </p>
-        </div>
-      </div>
-      <nav className="tabs" aria-label="Filter teacher requests">
-        {TABS.map((t) => (
-          <Link
-            key={t.key}
-            href={t.key === 'pending' ? '/manage/teachers' : `/manage/teachers?show=${t.key}`}
-            aria-current={tab === t.key ? 'page' : undefined}
-          >
-            {t.label}
-          </Link>
-        ))}
-      </nav>
+      <PageHeader
+        title="Teacher requests"
+        subtitle="Approved teachers can create courses and run live classes. Everyone else stays a student."
+      />
+      <Tabs
+        label="Filter teacher requests"
+        items={TABS.map((t) => ({
+          href: t.key === 'pending' ? '/manage/teachers' : `/manage/teachers?show=${t.key}`,
+          label: t.label,
+          count: countFor(t.key),
+          current: tab === t.key,
+        }))}
+      />
+
       {res.docs.length ? (
-        <ul className="rows">
-          {res.docs.map((u) => (
-            <li key={u.id} className="row no-thumb">
-              <div>
-                <h3>{u.name || u.username}</h3>
-                <p className="meta">
-                  @{u.username} ·{' '}
-                  {tab === 'pending' ? (
-                    <>
-                      asked <LocalTime iso={u.teacherRequestedAt || u.createdAt} />
-                    </>
-                  ) : (
-                    <>
-                      {u.teacherStatus === 'removed' ? 'access removed' : 'updated'}{' '}
-                      <LocalTime iso={u.updatedAt} />
-                    </>
-                  )}{' '}
-                  · joined <LocalTime iso={u.createdAt} />
-                </p>
-              </div>
-              <div className="side">
-                <TeacherApproval
-                  id={u.id}
-                  status={u.teacherStatus}
-                  role={u.role}
-                  activeClasses={activeClasses?.get(u.id) ?? 0}
-                />
-              </div>
-            </li>
-          ))}
-        </ul>
+        <div className="panel table-wrap admin-table-wrap">
+          <table className="table admin-table">
+            <thead>
+              <tr>
+                <th scope="col">Name</th>
+                <th scope="col" className="col-wide">
+                  Username
+                </th>
+                <th scope="col" className="col-wide">
+                  {dateLabel}
+                </th>
+                <th scope="col" className="col-wide">
+                  Joined
+                </th>
+                {tab === 'approved' ? (
+                  <th scope="col" className="col-wide num">
+                    Active classes
+                  </th>
+                ) : null}
+                {tab === 'rejected' ? (
+                  <th scope="col" className="col-wide">
+                    Status
+                  </th>
+                ) : null}
+                <th scope="col" className="col-actions">
+                  <span className="admin-vh">Actions</span>
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {res.docs.map((u) => {
+                const when = tab === 'pending' ? u.teacherRequestedAt || u.createdAt : u.updatedAt
+                return (
+                  <tr key={u.id}>
+                    <td>
+                      <PersonCell
+                        name={u.name}
+                        username={u.username}
+                        metaOnPhones
+                        meta={
+                          <>
+                            @{u.username} · {dateLabel.toLowerCase()} <LocalTime iso={when} />
+                            {u.teacherStatus === 'removed' ? ' · access removed' : ''}
+                          </>
+                        }
+                      />
+                    </td>
+                    <td className="col-wide muted">@{u.username}</td>
+                    <td className="col-wide">
+                      <LocalTime iso={when} />
+                    </td>
+                    <td className="col-wide">
+                      <DateCell iso={u.createdAt} />
+                    </td>
+                    {tab === 'approved' ? (
+                      <td className="col-wide num">{activeClasses?.get(u.id) ?? 0}</td>
+                    ) : null}
+                    {tab === 'rejected' ? (
+                      <td className="col-wide">
+                        {u.teacherStatus === 'removed' ? (
+                          <Badge>Access removed</Badge>
+                        ) : (
+                          <Badge tone="danger">Rejected</Badge>
+                        )}
+                      </td>
+                    ) : null}
+                    <td className="col-actions">
+                      <TeacherApproval
+                        id={u.id}
+                        name={u.name || u.username}
+                        status={u.teacherStatus}
+                        role={u.role}
+                        activeClasses={activeClasses?.get(u.id) ?? 0}
+                        showReject
+                      />
+                    </td>
+                  </tr>
+                )
+              })}
+            </tbody>
+          </table>
+        </div>
       ) : (
-        <section className="panel empty">
-          <IconCheck />
-          <p>{empty}</p>
-        </section>
+        <EmptyState
+          icon={
+            tab === 'pending' ? <IconInbox /> : tab === 'approved' ? <IconUsers /> : <IconCheck />
+          }
+          title={empty.title}
+        >
+          {empty.body}
+        </EmptyState>
       )}
     </>
   )

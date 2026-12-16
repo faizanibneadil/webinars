@@ -4,9 +4,13 @@ import { redirect } from 'next/navigation'
 import type { Where } from 'payload'
 import React from 'react'
 
+import { DateCell, PersonCell } from '@/components/admin/PersonCell'
 import { TeacherApproval } from '@/components/admin/TeacherApproval'
-import { LocalTime } from '@/components/teacher/LocalTime'
-import { IconCheck } from '@/components/ui/icons'
+import { Badge, type BadgeTone } from '@/components/ui/Badge'
+import { EmptyState } from '@/components/ui/EmptyState'
+import { IconSearch, IconUsers } from '@/components/ui/icons'
+import { PageHeader } from '@/components/ui/PageHeader'
+import { Tabs } from '@/components/ui/Tabs'
 import { countActiveHostedClasses, requireAdmin } from '@/lib/admin'
 import { matchesSearch, searchWhere } from '@/lib/studentData'
 import { getPayloadClient } from '@/lib/teacher'
@@ -22,8 +26,31 @@ const TABS = [
   { key: 'admin', label: 'Admins' },
 ] as const
 type Tab = (typeof TABS)[number]['key']
-const PAGE_SIZE = 50
+const PAGE_SIZE = 25
 const roleLabel = { admin: 'Admin', teacher: 'Teacher', student: 'Student' } as const
+const roleTone: Record<User['role'], BadgeTone> = {
+  admin: 'accent',
+  teacher: 'brand',
+  student: 'neutral',
+}
+
+const select = {
+  name: true,
+  username: true,
+  role: true,
+  teacherStatus: true,
+  createdAt: true,
+} as const
+
+/** Teacher-account state worth a badge (approved teachers already show it in their role). */
+const StatusBadge = ({ status }: { status: User['teacherStatus'] }) =>
+  status === 'pending' ? (
+    <Badge tone="warning">Wants to teach</Badge>
+  ) : status === 'rejected' ? (
+    <Badge tone="danger">Request rejected</Badge>
+  ) : status === 'removed' ? (
+    <Badge>Access removed</Badge>
+  ) : null
 
 export default async function PeoplePage({
   searchParams,
@@ -43,11 +70,11 @@ export default async function PeoplePage({
 
   const payload = await getPayloadClient()
   const where = parts.length ? { and: parts } : undefined
-  const common = { collection: 'users', where, sort: '-createdAt', depth: 0, user } as const
+  const common = { collection: 'users', where, sort: '-createdAt', depth: 0, select, user } as const
   // `%` and `_` can't be searched literally in the database, so matchesSearch() filters
   // those searches here. Filter the whole list first, then page it, so counts stay right.
   const literal = /[%_\\]/.test(q)
-  let people: User[]
+  let people: Pick<User, keyof typeof select | 'id'>[]
   let total: number
   if (literal) {
     const all = await payload.find({
@@ -66,122 +93,168 @@ export default async function PeoplePage({
   }
   const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE))
 
-  const href = (next: { role?: Tab; page?: number }) => {
+  const href = (next: { role?: Tab; page?: number; q?: string }) => {
     const params = new URLSearchParams()
     const role = next.role ?? tab
+    const query = next.q ?? q
     if (role !== 'all') params.set('role', role)
-    if (q) params.set('q', q)
+    if (query) params.set('q', query)
     if (next.page && next.page > 1) params.set('page', String(next.page))
     const s = params.toString()
     return s ? `/manage/people?${s}` : '/manage/people'
   }
 
+  // Past the last page (an old link, or a list that got shorter): go to the last page
+  if (page > totalPages) redirect(href({ page: totalPages }))
+
   const activeClasses = await countActiveHostedClasses(
     people.filter((u) => u.teacherStatus === 'approved').map((u) => u.id),
   )
 
-  // Past the last page (an old link, or a list that got shorter): go to the last page
-  if (page > totalPages) redirect(href({ page: totalPages }))
-
   return (
     <>
-      <div className="page-head">
-        <div>
-          <h1>People</h1>
-          <p>
-            Everyone with an account. {total === 1 ? '1 person matches.' : `${total} people match.`}
-          </p>
-        </div>
-      </div>
-      <div className="browse-bar">
-        <nav className="tabs" aria-label="Filter by role">
-          {TABS.map((t) => (
-            <Link
-              key={t.key}
-              href={href({ role: t.key })}
-              aria-current={tab === t.key ? 'page' : undefined}
-            >
-              {t.label}
-            </Link>
-          ))}
-        </nav>
-        <form className="filters" action="/manage/people" method="get" role="search">
+      <PageHeader
+        title="People"
+        subtitle={`Everyone with an account. ${total === 1 ? '1 person matches.' : `${total} people match.`}`}
+      />
+
+      <div className="people-bar">
+        <Tabs
+          label="Filter by role"
+          items={TABS.map((t) => ({
+            href: href({ role: t.key, page: 1 }),
+            label: t.label,
+            current: tab === t.key,
+          }))}
+        />
+        <form className="people-search" action="/manage/people" method="get" role="search">
           {tab !== 'all' ? <input type="hidden" name="role" value={tab} /> : null}
-          <label className="sr-only" htmlFor="people-q">
-            Search people
-          </label>
-          <input
-            id="people-q"
-            className="input"
-            type="search"
-            name="q"
-            defaultValue={q}
-            maxLength={100}
-            placeholder="Search name or username"
-          />
-          <button type="submit" className="btn btn-dark">
-            Search
-          </button>
+          <div className="search">
+            <IconSearch />
+            <input
+              className="input"
+              type="search"
+              name="q"
+              defaultValue={q}
+              maxLength={100}
+              placeholder="Search name or username"
+              aria-label="Search people by name or username"
+              enterKeyHint="search"
+            />
+          </div>
+          {q ? (
+            <Link className="btn btn-quiet btn-sm" href={href({ q: '', page: 1 })}>
+              Clear
+            </Link>
+          ) : null}
         </form>
       </div>
 
       {people.length ? (
-        <ul className="rows">
-          {people.map((u) => (
-            <li key={u.id} className="row no-thumb">
-              <div>
-                <h3>
-                  {u.name || u.username}
-                  {u.id === user.id ? ' (you)' : ''}
-                </h3>
-                <p className="meta">
-                  @{u.username} · {roleLabel[u.role]} · joined <LocalTime iso={u.createdAt} />
-                </p>
-              </div>
-              <div className="side">
-                {u.teacherStatus === 'pending' ? (
-                  <span className="status status-pending">Wants to teach</span>
-                ) : u.teacherStatus === 'rejected' ? (
-                  <span className="status status-rejected">Teacher request rejected</span>
-                ) : u.teacherStatus === 'removed' ? (
-                  <span className="status status-removed">Teacher access removed</span>
-                ) : null}
-                <TeacherApproval
-                  id={u.id}
-                  status={u.teacherStatus}
-                  role={u.role}
-                  activeClasses={activeClasses.get(u.id) ?? 0}
-                />
-                {/* Payload admin has its own root layout: full page load */}
-                <a className="link small" href={`/admin/collections/users/${u.id}`}>
-                  Edit
-                </a>
-              </div>
-            </li>
-          ))}
-        </ul>
+        <div className="panel table-wrap admin-table-wrap">
+          <table className="table admin-table">
+            <thead>
+              <tr>
+                <th scope="col">Name</th>
+                <th scope="col" className="col-wide">
+                  Username
+                </th>
+                <th scope="col" className="col-wide">
+                  Role
+                </th>
+                <th scope="col" className="col-wide">
+                  Status
+                </th>
+                <th scope="col" className="col-wide">
+                  Joined
+                </th>
+                <th scope="col" className="col-actions">
+                  <span className="admin-vh">Actions</span>
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {people.map((u) => (
+                <tr key={u.id}>
+                  <td>
+                    <PersonCell
+                      name={u.name}
+                      username={u.username}
+                      isYou={u.id === user.id}
+                      metaOnPhones
+                      meta={
+                        <>
+                          <span>
+                            @{u.username} · {roleLabel[u.role]}
+                          </span>
+                          <StatusBadge status={u.teacherStatus} />
+                        </>
+                      }
+                    />
+                  </td>
+                  <td className="col-wide muted">@{u.username}</td>
+                  <td className="col-wide">
+                    <Badge tone={roleTone[u.role]}>{roleLabel[u.role]}</Badge>
+                  </td>
+                  <td className="col-wide">
+                    <StatusBadge status={u.teacherStatus} />
+                  </td>
+                  <td className="col-wide">
+                    <DateCell iso={u.createdAt} />
+                  </td>
+                  <td className="col-actions">
+                    <TeacherApproval
+                      id={u.id}
+                      name={u.name || u.username}
+                      status={u.teacherStatus}
+                      role={u.role}
+                      activeClasses={activeClasses.get(u.id) ?? 0}
+                    />
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       ) : (
-        <section className="panel empty">
-          <IconCheck />
-          <p>{q ? 'No one matches that search.' : 'No one here yet.'}</p>
-        </section>
+        <EmptyState
+          icon={q ? <IconSearch /> : <IconUsers />}
+          title={q ? 'No one matches that search' : 'No one here yet'}
+          action={
+            q ? (
+              <Link className="btn btn-secondary btn-sm" href={href({ q: '', page: 1 })}>
+                Clear search
+              </Link>
+            ) : undefined
+          }
+        >
+          {q ? 'Try part of a name or a username.' : 'People show up here once they sign up.'}
+        </EmptyState>
       )}
 
       {totalPages > 1 ? (
-        <nav className="inline-actions" aria-label="Pages" style={{ marginTop: '1.5rem' }}>
+        <nav className="pagination" aria-label="Pages">
           {page > 1 ? (
-            <Link className="btn btn-ghost btn-sm" href={href({ page: page - 1 })}>
+            <Link className="btn btn-secondary btn-sm" href={href({ page: page - 1 })}>
               Previous
             </Link>
-          ) : null}
-          <span className="small muted" style={{ alignSelf: 'center' }}>
+          ) : (
+            <span className="btn btn-secondary btn-sm" aria-disabled="true">
+              Previous
+            </span>
+          )}
+          <span>
             Page {page} of {totalPages}
           </span>
           {page < totalPages ? (
-            <Link className="btn btn-ghost btn-sm" href={href({ page: page + 1 })}>
+            <Link className="btn btn-secondary btn-sm" href={href({ page: page + 1 })}>
               Next
             </Link>
-          ) : null}
+          ) : (
+            <span className="btn btn-secondary btn-sm" aria-disabled="true">
+              Next
+            </span>
+          )}
         </nav>
       ) : null}
     </>
