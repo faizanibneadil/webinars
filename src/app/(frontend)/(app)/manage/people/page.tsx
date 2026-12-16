@@ -220,13 +220,6 @@ export default async function PeoplePage({
         <EmptyState
           icon={q ? <IconSearch /> : <IconUsers />}
           title={q ? 'No one matches that search' : 'No one here yet'}
-          action={
-            q ? (
-              <Link className="btn btn-secondary btn-sm" href={href({ q: '', page: 1 })}>
-                Clear search
-              </Link>
-            ) : undefined
-          }
         >
           {q ? 'Try part of a name or a username.' : 'People show up here once they sign up.'}
         </EmptyState>

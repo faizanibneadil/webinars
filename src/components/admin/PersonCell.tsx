@@ -5,8 +5,9 @@ import { Badge } from '@/components/ui/Badge'
 
 /** Two letters for the avatar: first and last word, or the first two letters of one word. */
 export const initials = (name: string) => {
-  const parts = name
-    .replace(/[^\p{L}\p{N}\s]/gu, ' ')
+  // Letters only ("Student 3" -> "ST"); digits only when the name has no letters at all
+  const lettersOnly = name.replace(/[^\p{L}\s]/gu, ' ').trim()
+  const parts = (lettersOnly || name.replace(/[^\p{N}\s]/gu, ' '))
     .trim()
     .split(/\s+/)
     .filter(Boolean)

@@ -117,7 +117,7 @@ export default async function TeacherRequestsPage({
                 <th scope="col" className="col-wide">
                   {dateLabel}
                 </th>
-                <th scope="col" className="col-wide">
+                <th scope="col" className="col-wide col-joined">
                   Joined
                 </th>
                 {tab === 'approved' ? (
@@ -157,7 +157,7 @@ export default async function TeacherRequestsPage({
                     <td className="col-wide">
                       <LocalTime iso={when} />
                     </td>
-                    <td className="col-wide">
+                    <td className="col-wide col-joined">
                       <DateCell iso={u.createdAt} />
                     </td>
                     {tab === 'approved' ? (

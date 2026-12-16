@@ -27,12 +27,17 @@ export function ConfirmDialog({
   error?: string | null
 }) {
   const ref = useRef<HTMLDialogElement>(null)
+  const cancelRef = useRef<HTMLButtonElement>(null)
   const titleId = useId()
 
   useEffect(() => {
     const dialog = ref.current
     if (!dialog) return
-    if (open && !dialog.open) dialog.showModal()
+    if (open && !dialog.open) {
+      dialog.showModal()
+      // Safe default: focus Cancel so a stray Enter can't run the destructive action
+      cancelRef.current?.focus()
+    }
     if (!open && dialog.open) dialog.close()
   }, [open])
 
@@ -60,7 +65,13 @@ export function ConfirmDialog({
         ) : null}
         <div className="admin-dialog-actions">
           {actions}
-          <button type="button" className="btn btn-quiet" disabled={busy} onClick={onCancel}>
+          <button
+            type="button"
+            className="btn btn-quiet"
+            disabled={busy}
+            onClick={onCancel}
+            ref={cancelRef}
+          >
             {cancelLabel}
           </button>
         </div>

@@ -311,7 +311,8 @@
 /* Tablet: drop the least useful column */
 @media (width < 900px) {
   .admin-table th.col-wide:nth-child(2),
-  .admin-table td.col-wide:nth-child(2) {
+  .admin-table td.col-wide:nth-child(2),
+  .admin-table .col-joined {
     display: none;
   }
 }
@@ -347,9 +348,10 @@
     border: 0;
   }
 
+  /* Leave room for the overflow button (up to 40 px on touch) plus the 8 px gap */
   .admin-table td:first-child {
-    flex: 1 0 calc(100% - 40px);
-    max-width: calc(100% - 40px);
+    flex: 1 0 calc(100% - 52px);
+    max-width: calc(100% - 52px);
     padding: 0;
   }
 
@@ -447,6 +449,7 @@
 
 .admin-dialog {
   width: min(440px, calc(100vw - 32px));
+  text-align: start;
   max-width: none;
   padding: 0;
   border: 1px solid var(--line);
@@ -514,5 +517,12 @@
   from {
     opacity: 0;
     transform: translateY(6px);
+  }
+}
+
+/* Below 1024 the 56 px top bar is sticky: keep the table header under it, not behind it */
+@media (640px <= width < 1024px) {
+  .admin-table thead th {
+    top: var(--topbar-h);
   }
 }

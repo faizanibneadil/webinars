@@ -389,7 +389,7 @@ select.input {
 
 .badge-brand {
   background: #e3efe9;
-  color: var(--brand);
+  color: var(--success);
 }
 
 .badge-accent {
