@@ -3,8 +3,12 @@ import Link from 'next/link'
 import React from 'react'
 
 import { AutoRefresh } from '@/components/student/AutoRefresh'
+import { DateGroups } from '@/components/student/DateGroups'
 import { StudentClassRow } from '@/components/student/parts'
+import { EmptyState } from '@/components/ui/EmptyState'
 import { IconCalendar } from '@/components/ui/icons'
+import { PageHeader } from '@/components/ui/PageHeader'
+import { Tabs } from '@/components/ui/Tabs'
 import { getPayloadClient, requireStudent } from '@/lib/student'
 import {
   canJoinClass,
@@ -65,52 +69,51 @@ export default async function MyClassesPage({
   return (
     <>
       {!past && soon ? <AutoRefresh /> : null}
-      <div className="page-head">
-        <div>
-          <h1>My classes</h1>
-          <p>Classes you can join. The Join button opens when your teacher starts the class.</p>
-        </div>
-      </div>
-      <nav className="tabs" aria-label="Which classes">
-        <Link href="/student/classes" aria-current={!past ? 'page' : undefined}>
-          Coming up
-        </Link>
-        <Link href="/student/classes?show=past" aria-current={past ? 'page' : undefined}>
-          Past
-        </Link>
-      </nav>
+      <PageHeader title="My classes" />
+      <Tabs
+        label="Which classes"
+        items={[
+          { href: '/student/classes', label: 'Upcoming', current: !past },
+          { href: '/student/classes?show=past', label: 'Past', current: past },
+        ]}
+      />
       {list.length ? (
-        <ul className="rows">
-          {list.map((w) => (
-            <StudentClassRow
-              key={w.id}
-              webinar={w}
-              href={w.status === 'live' ? `/live/${w.id}` : undefined}
-              side={
-                w.status === 'live' ? (
-                  <span className="btn btn-primary btn-sm">Join class</span>
-                ) : undefined
-              }
-            />
-          ))}
-        </ul>
+        <DateGroups
+          past={past}
+          items={list.map((w) => ({
+            key: w.id,
+            iso: w.startTime,
+            live: w.status === 'live',
+            node: (
+              <StudentClassRow
+                webinar={w}
+                // A live row opens the class room directly
+                href={w.status === 'live' ? `/live/${w.id}` : undefined}
+                action={
+                  w.status === 'live' ? (
+                    <span className="btn btn-primary btn-sm">Join</span>
+                  ) : undefined
+                }
+              />
+            ),
+          }))}
+        />
       ) : (
-        <section className="panel empty">
-          <IconCalendar />
-          <h2 style={{ fontSize: '1.25rem' }}>
-            {past ? 'No past classes yet' : 'No classes coming up'}
-          </h2>
-          <p>
-            {past
-              ? 'Classes you could join show up here after they end, with their recordings.'
-              : 'Browse open classes and courses, or ask to join one that needs approval.'}
-          </p>
-          {past ? null : (
-            <Link className="btn btn-dark" href="/student/browse">
-              Browse classes
-            </Link>
-          )}
-        </section>
+        <EmptyState
+          icon={<IconCalendar />}
+          title={past ? 'No past classes yet' : 'No classes coming up'}
+          action={
+            past ? null : (
+              <Link className="btn btn-secondary btn-sm" href="/student/browse">
+                Browse classes
+              </Link>
+            )
+          }
+        >
+          {past
+            ? 'Classes you could join show up here after they end, with their recordings.'
+            : 'Browse open classes and courses, or ask to join one that needs approval. The Join button opens when your teacher starts the class.'}
+        </EmptyState>
       )}
     </>
   )

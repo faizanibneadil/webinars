@@ -5,10 +5,13 @@ import React from 'react'
 import { TeacherRequest } from '@/components/app/TeacherRequest'
 import { AutoRefresh } from '@/components/student/AutoRefresh'
 import { JoinPanel } from '@/components/student/JoinPanel'
-import { StudentClassRow } from '@/components/student/parts'
+import { RecordingRow, StudentClassRow, StudentRow } from '@/components/student/parts'
 import { LocalTime } from '@/components/teacher/LocalTime'
 import { StatusPill } from '@/components/teacher/StatusPill'
+import { EmptyState } from '@/components/ui/EmptyState'
 import { IconCalendar, IconRecording } from '@/components/ui/icons'
+import { PageHeader } from '@/components/ui/PageHeader'
+import { Section } from '@/components/ui/Section'
 import { getPayloadClient, requireStudent } from '@/lib/student'
 import {
   findRecordings,
@@ -33,7 +36,7 @@ export default async function StudentHome() {
   ])
   const upcoming = pickUpcoming(classes, mine)
   const next = upcoming[0]
-  const later = upcoming.slice(1, 7)
+  const later = upcoming.slice(1, 6)
   const people = await getPeople(next ? [relId(next.host)] : [])
 
   // Requests that still matter: waiting ones, plus recent answers. A request still waiting
@@ -52,47 +55,29 @@ export default async function StudentHome() {
   return (
     <>
       {soon ? <AutoRefresh /> : null}
-      <div className="page-head">
-        <div>
-          <h1>Hi {firstName}</h1>
-          <p>Your live classes, requests and recordings in one place.</p>
-        </div>
-        <div className="actions">
-          <Link className="btn btn-ghost" href="/student/browse">
+      <PageHeader
+        title={`Hi ${firstName}`}
+        actions={
+          <Link className="btn btn-secondary" href="/student/browse">
             Browse classes
           </Link>
-        </div>
-      </div>
+        }
+      />
 
-      <div className="stack" style={{ gap: '2rem' }}>
-        {next ? (
-          <JoinPanel
-            webinar={next}
-            canJoin
-            teacher={personLabel(people.get(relId(next.host) ?? -1))}
-            showDetailsLink
-          />
-        ) : (
-          <section className="panel empty">
-            <IconCalendar />
-            <h2 style={{ fontSize: '1.25rem' }}>No classes coming up</h2>
-            <p>
-              Find a class or course to join. Classes your teachers add you to show up here too.
-            </p>
-            <Link className="btn btn-dark" href="/student/browse">
-              Browse classes
-            </Link>
-          </section>
-        )}
+      {next ? (
+        <JoinPanel webinar={next} teacher={personLabel(people.get(relId(next.host) ?? -1))} />
+      ) : null}
 
-        <div className="split">
-          <section>
-            <div className="section-title">
-              <h2>Coming up</h2>
-              <Link className="link small" href="/student/classes">
+      <div className="home-grid">
+        <div className="home-main">
+          <Section
+            title="Coming up"
+            action={
+              <Link className="btn btn-quiet btn-sm" href="/student/classes">
                 All my classes
               </Link>
-            </div>
+            }
+          >
             {later.length ? (
               <ul className="rows">
                 {later.map((w) => (
@@ -100,87 +85,74 @@ export default async function StudentHome() {
                 ))}
               </ul>
             ) : (
-              <p className="muted small">Nothing else on your calendar yet.</p>
+              <div className="empty-compact">
+                <EmptyState icon={<IconCalendar />} title="Nothing else on your calendar">
+                  {next
+                    ? 'Classes you join or get added to show up here.'
+                    : 'Find a class or course to join. Classes your teachers add you to show up here too.'}
+                </EmptyState>
+              </div>
             )}
+          </Section>
 
-            <div className="section-title" style={{ marginTop: '2rem' }}>
-              <h2>New recordings</h2>
-              <Link className="link small" href="/student/recordings">
+          <Section
+            title="New recordings"
+            action={
+              <Link className="btn btn-quiet btn-sm" href="/student/recordings">
                 All recordings
               </Link>
-            </div>
+            }
+          >
             {recordings.length ? (
               <ul className="rows">
-                {recordings.map((m) => {
-                  const w = m.webinar as { id: number; title: string }
+                {recordings.map((m) => (
+                  <RecordingRow key={m.id} media={m} />
+                ))}
+              </ul>
+            ) : (
+              <div className="empty-compact">
+                <EmptyState icon={<IconRecording />} title="No recordings yet">
+                  When a teacher shares a class recording with you, it shows up here.
+                </EmptyState>
+              </div>
+            )}
+          </Section>
+        </div>
+
+        <div className="home-aside">
+          <Section title="Your requests">
+            {requests.length ? (
+              <ul className="rows">
+                {requests.map((e) => {
+                  const isCourse = Boolean(e.course && typeof e.course === 'object')
+                  const target = (isCourse ? e.course : e.webinar) as {
+                    id: number
+                    title: string
+                  }
                   return (
-                    <li key={m.id}>
-                      <Link className="row row-link" href={`/student/recordings/${m.id}`}>
-                        <span className="thumb">
-                          <IconRecording />
-                        </span>
-                        <div>
-                          <h3>{w.title}</h3>
-                          <p className="meta">
-                            Recorded <LocalTime iso={m.createdAt} mode="date" />
-                          </p>
-                        </div>
-                        <span />
-                      </Link>
-                    </li>
+                    <StudentRow
+                      key={e.id}
+                      href={`/student/${isCourse ? 'courses' : 'classes'}/${target.id}`}
+                      title={target.title}
+                      meta={
+                        <>
+                          {isCourse ? 'Course' : 'Class'}, asked{' '}
+                          <LocalTime iso={e.createdAt} mode="date" />
+                        </>
+                      }
+                      badge={<StatusPill status={e.status} />}
+                    />
                   )
                 })}
               </ul>
             ) : (
-              <p className="muted small">
-                When a teacher shares a class recording with you, it shows up here.
+              <p className="panel panel-note">
+                Some classes need the teacher to approve you first. Your requests and their answers
+                show up here.
               </p>
             )}
-          </section>
-
-          <section className="stack" style={{ gap: '2rem' }}>
-            <div>
-              <div className="section-title">
-                <h2>Your requests</h2>
-              </div>
-              {requests.length ? (
-                <ul className="rows">
-                  {requests.map((e) => {
-                    const isCourse = Boolean(e.course && typeof e.course === 'object')
-                    const target = (isCourse ? e.course : e.webinar) as {
-                      id: number
-                      title: string
-                    }
-                    return (
-                      <li key={e.id}>
-                        <Link
-                          className="row row-link no-thumb"
-                          href={`/student/${isCourse ? 'courses' : 'classes'}/${target.id}`}
-                        >
-                          <div>
-                            <h3>{target.title}</h3>
-                            <p className="meta">
-                              {isCourse ? 'Course' : 'Class'}, asked{' '}
-                              <LocalTime iso={e.createdAt} mode="date" />
-                            </p>
-                          </div>
-                          <div className="side">
-                            <StatusPill status={e.status} />
-                          </div>
-                        </Link>
-                      </li>
-                    )
-                  })}
-                </ul>
-              ) : (
-                <p className="muted small">
-                  Some classes need the teacher to approve you first. Your requests and their
-                  answers show up here.
-                </p>
-              )}
-            </div>
-            <TeacherRequest userId={user.id} status={user.teacherStatus} />
-          </section>
+          </Section>
+          <TeacherRequest userId={user.id} status={user.teacherStatus} />
         </div>
       </div>
     </>

@@ -5,10 +5,13 @@ import React from 'react'
 
 import { AutoRefresh } from '@/components/student/AutoRefresh'
 import { EnrollButton } from '@/components/student/EnrollButton'
-import { JoinPanel } from '@/components/student/JoinPanel'
+import { JoinPanel, startsSoon } from '@/components/student/JoinPanel'
+import { ClassStatus, DetailLayout, RecordingRow } from '@/components/student/parts'
 import { LocalTime } from '@/components/teacher/LocalTime'
+import { EmptyState } from '@/components/ui/EmptyState'
 import { IconRecording } from '@/components/ui/icons'
-import { formatSeconds } from '@/lib/duration'
+import { PageHeader } from '@/components/ui/PageHeader'
+import { Panel } from '@/components/ui/Panel'
 import { getPayloadClient, requireStudent } from '@/lib/student'
 import {
   canJoinClass,
@@ -40,104 +43,98 @@ export default async function StudentClassPage({ params }: { params: Promise<{ i
 
   const canJoin = canJoinClass(w, mine)
   const state = enrollState('webinar', w, mine)
-  const [recordings, attendance] = await Promise.all([
+  const hostId = relId(w.host)
+  const coHostIds = (w.coHosts ?? []).map(relId)
+  const [recordings, attendance, people] = await Promise.all([
     canJoin ? findRecordings(payload, user, { webinarId: w.id }) : Promise.resolve([]),
     w.features?.attendance ? findMyAttendance(payload, user) : Promise.resolve([]),
+    getPeople([hostId, ...coHostIds]),
   ])
   const myTime = attendance.find((a) => a.webinar.id === w.id)
 
-  const hostId = relId(w.host)
-  const coHostIds = (w.coHosts ?? []).map(relId)
-  const people = await getPeople([hostId, ...coHostIds])
   const teacher = personLabel(people.get(hostId ?? -1))
   const coHosts = coHostIds
     .map((c) => people.get(c ?? -1))
     .filter(Boolean)
     .map((p) => personLabel(p))
   const course = w.course && typeof w.course === 'object' ? w.course : null
+  const open = w.status === 'scheduled' || w.status === 'live'
+  // Board hero only when the class is live or about to start
+  const hero = canJoin && (w.status === 'live' || startsSoon(w))
 
-  const soon = isSoon(w)
+  let enroll: React.ReactNode = null
+  if (!canJoin && state && open)
+    enroll = <EnrollButton kind="webinar" targetId={w.id} state={state} />
+  else if (canJoin && w.status === 'scheduled' && !hero)
+    enroll = <p>You can join this class. The Join button opens when your teacher starts it.</p>
 
   return (
     <>
-      {soon && canJoin ? <AutoRefresh /> : null}
-      {canJoin ? (
-        <Link className="back-link" href="/student/classes">
-          ← My classes
-        </Link>
-      ) : (
-        <Link className="back-link" href="/student/browse">
-          ← Browse classes
-        </Link>
-      )}
-      <div className="stack" style={{ gap: '2rem' }}>
-        <JoinPanel webinar={w} canJoin={canJoin} teacher={teacher} asTitle>
-          {state ? (
-            w.status === 'scheduled' || w.status === 'live' ? (
-              <EnrollButton kind="webinar" targetId={w.id} state={state} dark />
-            ) : null
-          ) : null}
-        </JoinPanel>
+      {isSoon(w) && canJoin ? <AutoRefresh /> : null}
+      <PageHeader
+        back={
+          canJoin
+            ? { href: '/student/classes', label: 'My classes' }
+            : { href: '/student/browse', label: 'Browse classes' }
+        }
+        title={w.title}
+        badge={<ClassStatus webinar={w} />}
+        subtitle={
+          <>
+            <LocalTime iso={w.startTime} /> · {w.duration} min · {teacher}
+          </>
+        }
+      />
 
-        <div className={w.description || canJoin ? 'split' : undefined}>
-          {w.description || canJoin ? (
-            <section className="stack" style={{ gap: '2rem' }}>
+      {hero ? <JoinPanel webinar={w} teacher={teacher} variant="detail" /> : null}
+
+      <DetailLayout
+        main={
+          <>
+            <Panel title="About this class">
               {w.description ? (
-                <div>
-                  <h2 style={{ fontSize: '1.25rem', marginBottom: '0.75rem' }}>About this class</h2>
-                  <p className="prose">{w.description}</p>
-                </div>
-              ) : null}
+                <p className="prose">{w.description}</p>
+              ) : (
+                <p className="panel-note-inline">The teacher has not added a description.</p>
+              )}
+            </Panel>
 
-              {canJoin ? (
-                <div>
-                  <div className="section-title">
-                    <h2>Recordings</h2>
-                  </div>
-                  {recordings.length ? (
-                    <ul className="rows">
-                      {recordings.map((m, i) => (
-                        <li key={m.id}>
-                          <Link className="row row-link" href={`/student/recordings/${m.id}`}>
-                            <span className="thumb">
-                              <IconRecording />
-                            </span>
-                            <div>
-                              <h3>
-                                {recordings.length > 1
-                                  ? `Part ${recordings.length - i}`
-                                  : 'Class recording'}
-                              </h3>
-                              <p className="meta">
-                                <LocalTime iso={m.createdAt} mode="date" />
-                                {formatSeconds(m.recordingDuration)
-                                  ? ` · ${formatSeconds(m.recordingDuration)}`
-                                  : ''}
-                              </p>
-                            </div>
-                            <span className="link small">Watch</span>
-                          </Link>
-                        </li>
-                      ))}
-                    </ul>
-                  ) : (
-                    <p className="muted small">
-                      {w.status === 'ended'
-                        ? 'No recording has been shared for this class yet.'
-                        : 'If the teacher shares a recording, you can watch it here after the class.'}
-                    </p>
-                  )}
-                </div>
-              ) : null}
-            </section>
-          ) : null}
-
-          <aside className="panel">
+            {canJoin ? (
+              <Panel title="Recordings" flush>
+                {recordings.length ? (
+                  <ul className="rows">
+                    {recordings.map((m, i) => (
+                      <RecordingRow
+                        key={m.id}
+                        media={m}
+                        title={
+                          recordings.length > 1
+                            ? `Part ${recordings.length - i}`
+                            : 'Class recording'
+                        }
+                      />
+                    ))}
+                  </ul>
+                ) : (
+                  <EmptyState bare icon={<IconRecording />} title="No recording yet">
+                    {w.status === 'ended'
+                      ? 'No recording has been shared for this class yet.'
+                      : 'If the teacher shares a recording, you can watch it here after the class.'}
+                  </EmptyState>
+                )}
+              </Panel>
+            ) : null}
+          </>
+        }
+        aside={
+          <Panel title="Details">
             <dl className="facts">
               <dt>When</dt>
               <dd>
                 <LocalTime iso={w.startTime} />
               </dd>
+              <dt>Length</dt>
+              <dd>{w.duration} min</dd>
               {course ? (
                 <>
                   <dt>Course</dt>
@@ -162,8 +159,6 @@ export default async function StudentClassPage({ params }: { params: Promise<{ i
                   <dd>{w.topic}</dd>
                 </>
               ) : null}
-              <dt>Length</dt>
-              <dd>{w.duration} min</dd>
               <dt>In class</dt>
               <dd>
                 {[
@@ -176,20 +171,21 @@ export default async function StudentClassPage({ params }: { params: Promise<{ i
               </dd>
               {w.features?.attendance ? (
                 <>
-                  <dt>Your attendance</dt>
+                  <dt>Your time</dt>
                   <dd>
                     {myTime
                       ? `${formatMinutes(myTime.minutes)}${myTime.inClass ? ', in class now' : ''}`
                       : w.status === 'ended'
                         ? 'You did not join'
-                        : 'Tracked for this class'}
+                        : 'Attendance is tracked'}
                   </dd>
                 </>
               ) : null}
             </dl>
-          </aside>
-        </div>
-      </div>
+            {enroll ? <div className="detail-enroll">{enroll}</div> : null}
+          </Panel>
+        }
+      />
     </>
   )
 }

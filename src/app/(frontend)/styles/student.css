@@ -1,4 +1,7 @@
-/* ---------- Student area (task 6) ---------- */
+/* ============================================================
+ * Student area (overhaul W4): home, my classes, browse, class/course detail,
+ * recordings, attendance. Builds on the shared pieces in dashboard.css / app-shell.css.
+ * ============================================================ */
 
 .sr-only {
   position: absolute;
@@ -18,68 +21,7 @@
   white-space: pre-line;
 }
 
-.access-note {
-  color: var(--text-muted);
-  font-size: var(--text-sm);
-  font-weight: 600;
-  white-space: nowrap;
-}
-
-.next-action {
-  display: grid;
-  justify-items: end;
-}
-
-.next-class.is-live {
-  box-shadow: inset 0 0 0 2px var(--accent);
-}
-
-.join-wait {
-  display: grid;
-  justify-items: end;
-  gap: 0.4rem;
-  text-align: right;
-}
-
-.join-wait span {
-  color: var(--chalk-muted);
-  font-size: var(--text-sm);
-}
-
-.join-wait .btn:disabled {
-  opacity: 0.55;
-  cursor: not-allowed;
-}
-
-.enroll-state {
-  display: grid;
-  gap: 0.6rem;
-  justify-items: start;
-  max-width: 40ch;
-}
-
-.on-board .enroll-state {
-  color: var(--chalk-muted);
-}
-
-.on-board .enroll-state .btn-ghost {
-  color: var(--chalk);
-  border-color: var(--board-line);
-}
-
-@media (width < 700px) {
-  .next-action,
-  .join-wait {
-    justify-items: start;
-    text-align: left;
-  }
-}
-
-.row.is-locked h3 {
-  color: var(--text-muted);
-}
-
-/* Browse: tabs + search on one line */
+/* Tabs + search on one line (also used by /manage/people) */
 .browse-bar {
   display: flex;
   flex-wrap: wrap;
@@ -89,27 +31,740 @@
   margin-bottom: 0.5rem;
 }
 
-/* .filters, .cards and .card* moved to dashboard.css (shared, overhaul W2) */
+.access-note {
+  color: var(--text-muted);
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-medium);
+  white-space: nowrap;
+}
 
-/* Recording player */
-.player {
+.access-note.is-open {
+  color: var(--success);
+}
+
+/* ---------- Student list rows ---------- */
+
+.row.srow {
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  min-height: 64px;
+  padding-block: 10px;
+}
+
+.row.srow.no-lead {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+
+.srow-body {
+  min-width: 0;
+}
+
+.row.srow h3 {
   overflow: hidden;
-  border-radius: var(--radius);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.srow .meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+}
+
+.srow-meta {
+  min-width: 0;
+}
+
+.srow-meta:empty {
+  display: none;
+}
+
+.srow-badge-inline {
+  display: none;
+}
+
+.srow .side {
+  grid-column: auto;
+  flex-wrap: nowrap;
+}
+
+.srow-chevron {
+  width: 16px;
+  height: 16px;
+  color: var(--text-muted);
+}
+
+.row.is-locked h3 {
+  color: var(--text-muted);
+}
+
+.row.is-locked .date-block {
+  opacity: 0.7;
+}
+
+.srow > img.thumb {
+  width: 44px;
+  height: 44px;
+}
+
+@media (width < 640px) {
+  .row.srow {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+    padding-block: var(--space-3);
+  }
+
+  .row.srow.no-lead {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .row.srow > .date-block,
+  .row.srow > .thumb {
+    grid-row: auto;
+  }
+
+  .row.srow .side {
+    grid-column: auto;
+  }
+
+  .row.srow.no-lead .side {
+    grid-column: auto;
+  }
+
+  /* One meta line: it truncates, and the badge sits right after it */
+  .srow .meta {
+    flex-wrap: nowrap;
+  }
+
+  .srow-meta {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .srow-badge-inline {
+    flex: none;
+  }
+
+  /* Badge sits next to the meta instead of taking the trailing column */
+  .srow-badge-inline {
+    display: inline-flex;
+  }
+
+  .srow-badge-side,
+  .srow .side:not(:has(.btn)) {
+    display: none;
+  }
+}
+
+/* ---------- Board hero ---------- */
+
+.student-hero {
+  margin-bottom: var(--space-8);
+}
+
+.student-hero.is-live {
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+
+.student-hero .next-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+}
+
+.next-action {
+  display: grid;
+  justify-items: end;
+}
+
+.student-hero .next-action .btn {
+  min-height: var(--control-md);
+  padding: 0 var(--space-4);
+  font-size: var(--fs-md);
+}
+
+.join-wait {
+  display: grid;
+  justify-items: end;
+  gap: var(--space-1);
+  text-align: right;
+}
+
+.student-hero .join-wait span {
+  color: var(--chalk-muted);
+  font-size: var(--fs-sm);
+}
+
+.join-wait .btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+@media (width < 700px) {
+  .student-hero {
+    margin-bottom: var(--space-6);
+  }
+
+  .next-action,
+  .join-wait {
+    justify-items: start;
+    text-align: left;
+  }
+}
+
+/* ---------- Home ---------- */
+
+.home-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(280px, 1fr);
+  gap: var(--space-6);
+  align-items: start;
+}
+
+.home-main,
+.home-aside {
+  display: grid;
+  gap: var(--space-8);
+  min-width: 0;
+}
+
+.home-main .app-section + .app-section {
+  margin-top: 0;
+}
+
+.home-aside {
+  gap: var(--space-4);
+}
+
+.panel.panel-note {
+  color: var(--text-muted);
+  font-size: var(--fs-sm);
+}
+
+.panel-note-inline {
+  color: var(--text-muted);
+}
+
+.teach-callout {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-4);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--surface-2);
+  font-size: var(--fs-sm);
+}
+
+.teach-callout h2 {
+  font-size: var(--fs-md);
+  font-weight: var(--fw-bold);
+  letter-spacing: 0;
+  line-height: 20px;
+}
+
+.teach-callout p {
+  color: var(--text-muted);
+}
+
+.teach-callout .btn {
+  margin-top: var(--space-1);
+}
+
+@media (width < 1024px) {
+  .home-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-8);
+  }
+}
+
+/* ---------- My classes: date groups ---------- */
+
+.date-groups {
+  display: grid;
+  gap: var(--space-6);
+}
+
+.date-group-title {
+  margin-bottom: var(--space-2);
+  color: var(--text-muted);
+  font-family: var(--font-body);
+  font-size: var(--fs-xs);
+  font-weight: var(--fw-semibold);
+  letter-spacing: 0.04em;
+  line-height: 16px;
+  text-transform: uppercase;
+}
+
+/* ---------- Browse: toolbar ---------- */
+
+.browse-toolbar {
+  flex-wrap: wrap;
+}
+
+.browse-toolbar .search {
+  width: min(100%, 320px);
+}
+
+.toolbar-note {
+  color: var(--text-muted);
+  font-size: var(--fs-sm);
+}
+
+@media (width < 640px) {
+  .browse-toolbar {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .browse-toolbar .search {
+    width: 100%;
+  }
+
+  .browse-toolbar select.input {
+    width: auto;
+    max-width: 150px;
+  }
+
+  .browse-toolbar .toolbar-note {
+    grid-column: 1 / -1;
+  }
+}
+
+/* ---------- Browse / recordings cards ---------- */
+
+.bcards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr));
+  gap: var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.bcard {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--bg);
+  box-shadow: var(--shadow-sm);
+  color: inherit;
+  text-decoration: none;
+  transition:
+    border-color var(--dur) var(--ease),
+    box-shadow var(--dur) var(--ease);
+}
+
+.bcard:hover {
+  border-color: var(--line-strong);
+  box-shadow: var(--shadow-md);
+}
+
+.bcard.is-live {
+  border-top: 4px solid var(--accent);
+}
+
+.bcard-media {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  background: var(--board);
+  object-fit: cover;
+}
+
+/* The date block / icon tile only leads the compact phone layout */
+.bcard-lead {
+  display: none;
+}
+
+.bcard-lead .thumb {
+  width: 44px;
+  height: 44px;
+}
+
+.bcard-body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+  padding: var(--space-4);
+}
+
+.bcard-when {
+  color: var(--brand);
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-semibold);
+  line-height: 20px;
+}
+
+.bcard-body h3 {
+  display: -webkit-box;
+  overflow: hidden;
+  font-family: var(--font-body);
+  font-size: 15px;
+  font-weight: var(--fw-semibold);
+  letter-spacing: 0;
+  line-height: 20px;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.bcard-meta {
+  color: var(--text-muted);
+  font-size: var(--fs-sm);
+  line-height: 18px;
+}
+
+.bcard-foot {
+  margin-top: auto;
+  padding-top: var(--space-3);
+}
+
+/* Recordings: a 16:9 play surface (the class thumbnail when there is one) */
+.rcard-media {
+  position: relative;
+  display: grid;
+  place-items: center;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  background: var(--board);
+  color: var(--chalk-muted);
+}
+
+.rcard-media img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.rcard-media > svg {
+  width: 32px;
+  height: 32px;
+}
+
+.rcard-length {
+  position: absolute;
+  right: var(--space-2);
+  bottom: var(--space-2);
+  padding: 2px 6px;
+  border-radius: var(--radius-xs);
+  background: rgb(0 0 0 / 0.72);
+  color: #fff;
+  font-size: var(--fs-xs);
+  font-weight: var(--fw-semibold);
+  font-variant-numeric: tabular-nums;
+  line-height: 16px;
+}
+
+/* Phones: every card becomes a compact list row (64 px lead, title, meta, access) */
+@media (width < 640px) {
+  .bcards {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+    overflow: hidden;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-lg);
+    background: var(--bg);
+    box-shadow: var(--shadow-sm);
+  }
+
+  .bcards > li + li .bcard {
+    border-top: 1px solid var(--line);
+  }
+
+  .bcard {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    gap: var(--space-3);
+    padding: var(--space-3) var(--space-4);
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+  }
+
+  .bcard:hover {
+    box-shadow: none;
+    background: var(--surface-2);
+  }
+
+  .bcard.is-live {
+    border-top: 0;
+    box-shadow: inset 3px 0 0 var(--accent);
+  }
+
+  .bcards > li + li .bcard.is-live {
+    border-top: 1px solid var(--line);
+  }
+
+  .bcard-lead {
+    display: block;
+  }
+
+  .bcard-media,
+  .rcard-media {
+    width: 64px;
+    height: 64px;
+    aspect-ratio: auto;
+    border-radius: var(--radius-md);
+  }
+
+  .rcard-media {
+    width: 96px;
+    height: 54px;
+  }
+
+  .rcard-media > svg {
+    width: 20px;
+    height: 20px;
+  }
+
+  .rcard-length {
+    right: 4px;
+    bottom: 4px;
+    padding: 0 4px;
+    font-size: 11px;
+  }
+
+  .bcard-body {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 2px var(--space-2);
+    padding: 0;
+  }
+
+  .bcard-body h3 {
+    grid-column: 1 / -1;
+    grid-row: 1;
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .bcard-when,
+  .bcard-meta {
+    grid-column: 1 / -1;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    line-height: 18px;
+  }
+
+  .bcard-when {
+    font-weight: var(--fw-medium);
+  }
+
+  .bcard-foot {
+    grid-column: 1 / -1;
+    margin: 0;
+    padding: 0;
+  }
+
+  .bcard-foot .access-note {
+    font-size: var(--fs-xs);
+  }
+
+  /* Browse rows: title, then "when", then teacher with the access note */
+  .bcard:not(.rcard) .bcard-meta {
+    grid-column: 1;
+  }
+
+  .bcard:not(.rcard) .bcard-foot {
+    grid-column: 2;
+    grid-row: 3;
+  }
+}
+
+/* ---------- Detail template (class, course, recording) ---------- */
+
+.detail-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 320px;
+  gap: var(--space-6);
+  align-items: start;
+}
+
+.detail-main,
+.detail-aside {
+  display: grid;
+  gap: var(--space-6);
+  min-width: 0;
+}
+
+.detail-thumb {
+  width: 100%;
+  margin-bottom: var(--space-4);
+  aspect-ratio: 16 / 9;
+  border-radius: var(--radius-md);
+  object-fit: cover;
+}
+
+.detail-aside .facts {
+  row-gap: var(--space-3);
+}
+
+.detail-enroll {
+  margin-top: var(--space-4);
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--line);
+}
+
+.enroll-state {
+  display: grid;
+  gap: var(--space-3);
+  justify-items: start;
+}
+
+.detail-enroll p {
+  color: var(--text-muted);
+  font-size: var(--fs-sm);
+}
+
+@media (width < 900px) {
+  .detail-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* ---------- Recording player ---------- */
+
+.player {
+  margin-bottom: var(--space-6);
+  overflow: hidden;
+  border-radius: var(--radius-lg);
   background: #000;
 }
 
 .player video {
   display: block;
   width: 100%;
-  max-height: 75vh;
+  max-height: 72vh;
   aspect-ratio: 16 / 9;
   background: #000;
 }
 
 .player-audio {
   width: 100%;
+  margin-bottom: var(--space-6);
 }
 
-.next-title {
-  margin-top: 0.5rem;
+.watch-help {
+  color: var(--text-muted);
+  font-size: var(--fs-sm);
+}
+
+/* ---------- Attendance ---------- */
+
+.attendance {
+  display: grid;
+  gap: var(--space-6);
+}
+
+.att-table .att-class .link {
+  font-weight: var(--fw-semibold);
+  text-decoration: none;
+}
+
+.att-table .att-class .link:hover {
+  text-decoration: underline;
+}
+
+.att-joins-label {
+  display: none;
+}
+
+@media (width < 640px) {
+  .att-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+  }
+
+  .att-table,
+  .att-table tbody {
+    display: block;
+  }
+
+  .att-table tbody tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 2px var(--space-3);
+    padding: var(--space-3) var(--space-4);
+    border-top: 1px solid var(--line);
+  }
+
+  .att-table tbody tr:first-child {
+    border-top: 0;
+  }
+
+  .att-table td {
+    display: block;
+    height: auto;
+    padding: 0 !important;
+    border: 0;
+  }
+
+  .att-table .att-class {
+    grid-column: 1;
+    grid-row: 1;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .att-table .att-date {
+    grid-column: 1;
+    grid-row: 2;
+    color: var(--text-muted);
+    font-size: var(--fs-sm);
+  }
+
+  .att-table .att-time {
+    grid-column: 2;
+    grid-row: 1;
+    font-weight: var(--fw-semibold);
+  }
+
+  .att-table .att-joins {
+    grid-column: 2;
+    grid-row: 2;
+    color: var(--text-muted);
+    font-size: var(--fs-sm);
+  }
+
+  .att-joins-label {
+    display: inline;
+  }
+}
+
+/* Compact empty state (overview sections): icon left, text beside it */
+.empty-compact .empty {
+  grid-template-columns: auto minmax(0, 1fr);
+  justify-items: start;
+  column-gap: var(--space-4);
+  row-gap: 2px;
+  padding: var(--space-4) var(--space-5);
+  text-align: left;
+}
+
+.empty-compact .empty-icon {
+  grid-row: span 2;
+  margin: 0;
+}
+
+.empty-compact .empty p {
+  font-size: var(--fs-sm);
 }

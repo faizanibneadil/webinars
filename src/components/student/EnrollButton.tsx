@@ -15,12 +15,10 @@ export function EnrollButton({
   kind,
   targetId,
   state,
-  dark = false,
 }: {
   kind: 'course' | 'webinar'
   targetId: number
   state: State
-  dark?: boolean
 }) {
   const router = useRouter()
   const [busy, setBusy] = useState(false)
@@ -49,42 +47,45 @@ export function EnrollButton({
   let body: React.ReactNode
   if (state === 'none') {
     body = (
-      <button
-        type="button"
-        className={dark ? 'btn btn-primary' : 'btn btn-dark'}
-        onClick={request}
-        disabled={working}
-      >
-        {working ? 'Sending…' : `Ask to join this ${what}`}
-      </button>
+      <>
+        <p>The teacher approves who joins this {what}.</p>
+        <button
+          type="button"
+          className="btn btn-primary btn-block"
+          onClick={request}
+          disabled={working}
+        >
+          {working ? 'Sending…' : `Ask to join this ${what}`}
+        </button>
+      </>
     )
   } else if (state.status === 'pending') {
     body = (
-      <div className="enroll-state">
+      <>
         <p>Your request is waiting for the teacher to approve it.</p>
         <button
           type="button"
-          className={dark ? 'btn btn-ghost btn-sm' : 'btn btn-danger btn-sm'}
+          className="btn btn-secondary btn-sm"
           onClick={() => withdraw(state.id)}
           disabled={working}
         >
           {working ? 'Working…' : 'Cancel request'}
         </button>
-      </div>
+      </>
     )
   } else if (state.status === 'rejected') {
     body = (
-      <p className="enroll-state">
+      <p>
         The teacher did not approve your request for this {what}. Ask your teacher if you think this
         is a mistake.
       </p>
     )
   } else {
-    body = <p className="enroll-state">You are enrolled in this {what}.</p>
+    body = <p>You are enrolled in this {what}.</p>
   }
 
   return (
-    <div className="stack" style={{ gap: '0.75rem' }}>
+    <div className="enroll-state">
       {body}
       {error ? (
         <div className="alert alert-error" role="alert">
