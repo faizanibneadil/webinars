@@ -1,10 +1,11 @@
 import type { Metadata } from 'next'
-import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import React from 'react'
 
 import { CourseForm } from '@/components/teacher/CourseForm'
 import { GateView } from '@/components/teacher/GateView'
+import { PageHeader } from '@/components/ui/PageHeader'
+import { checkIsAdmin } from '@/access'
 import { getMyCourses, relId, requireTeacher } from '@/lib/teacher'
 import { courseToForm } from '@/lib/teacherForms'
 
@@ -18,16 +19,16 @@ export default async function EditCoursePage({ params }: { params: Promise<{ id:
   const course = (await getMyCourses(gate.user)).find((c) => c.id === Number(id))
   if (!course) notFound()
   return (
-    <div style={{ maxWidth: 760 }}>
-      <Link className="back-link" href={`/teacher/courses/${course.id}`}>
-        ← Back to course
-      </Link>
-      <div className="page-head">
-        <div>
-          <h1>Edit course</h1>
-        </div>
-      </div>
-      <CourseForm teacherId={relId(course.teacher)} initial={await courseToForm(course)} />
-    </div>
+    <>
+      <PageHeader
+        back={{ href: `/teacher/courses/${course.id}`, label: 'Back to course' }}
+        title="Edit course"
+      />
+      <CourseForm
+        teacherId={relId(course.teacher)}
+        initial={await courseToForm(course)}
+        canDelete={checkIsAdmin(gate.user) || relId(course.teacher) === gate.user.id}
+      />
+    </>
   )
 }

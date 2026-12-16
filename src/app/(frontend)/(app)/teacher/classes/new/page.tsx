@@ -1,8 +1,8 @@
 import type { Metadata } from 'next'
-import Link from 'next/link'
 import React from 'react'
 
 import { GateView } from '@/components/teacher/GateView'
+import { PageHeader } from '@/components/ui/PageHeader'
 import { WebinarForm } from '@/components/teacher/WebinarForm'
 import { getMyCourses, requireTeacher } from '@/lib/teacher'
 import { defaultStart } from '@/lib/teacherForms'
@@ -22,16 +22,12 @@ export default async function NewClassPage({
   const course = courses.find((c) => c.id === wanted)?.id ?? null
 
   return (
-    <div style={{ maxWidth: 760 }}>
-      <Link className="back-link" href={course ? `/teacher/courses/${course}` : '/teacher/classes'}>
-        ← Back
-      </Link>
-      <div className="page-head">
-        <div>
-          <h1>New class</h1>
-          <p>Students only see it after you schedule it.</p>
-        </div>
-      </div>
+    <>
+      <PageHeader
+        back={{ href: course ? `/teacher/courses/${course}` : '/teacher/classes', label: 'Back' }}
+        title="New class"
+        subtitle="Students only see it after you schedule it."
+      />
       <WebinarForm
         hostId={gate.user.id}
         courses={courses.map((c) => ({ id: c.id, title: c.title }))}
@@ -50,6 +46,6 @@ export default async function NewClassPage({
           status: 'draft',
         }}
       />
-    </div>
+    </>
   )
 }

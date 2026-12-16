@@ -11,7 +11,7 @@ export function DeleteCourseButton({ id }: { id: number }) {
   const router = useRouter()
   const [error, setError] = useState<string | null>(null)
   return (
-    <div className="stack" style={{ gap: '0.5rem' }}>
+    <div className="danger-action">
       <ConfirmButton
         label="Delete course"
         confirmLabel="Delete for good"
@@ -27,7 +27,11 @@ export function DeleteCourseButton({ id }: { id: number }) {
           }
         }}
       />
-      {error ? <div className="alert alert-error">{error}</div> : null}
+      {error ? (
+        <div className="alert alert-error" role="alert">
+          {error}
+        </div>
+      ) : null}
     </div>
   )
 }

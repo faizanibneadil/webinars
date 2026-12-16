@@ -1,9 +1,9 @@
 import type { Metadata } from 'next'
-import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import React from 'react'
 
 import { GateView } from '@/components/teacher/GateView'
+import { PageHeader } from '@/components/ui/PageHeader'
 import { WebinarForm } from '@/components/teacher/WebinarForm'
 import { getMyCourses, getMyWebinars, relId, requireTeacher } from '@/lib/teacher'
 import { webinarToForm } from '@/lib/teacherForms'
@@ -35,20 +35,16 @@ export default async function EditClassPage({ params }: { params: Promise<{ id: 
   }
 
   return (
-    <div style={{ maxWidth: 760 }}>
-      <Link className="back-link" href={`/teacher/classes/${webinar.id}`}>
-        ← Back to class
-      </Link>
-      <div className="page-head">
-        <div>
-          <h1>Edit class</h1>
-        </div>
-      </div>
+    <>
+      <PageHeader
+        back={{ href: `/teacher/classes/${webinar.id}`, label: 'Back to class' }}
+        title="Edit class"
+      />
       <WebinarForm
         hostId={relId(webinar.host)}
         courses={options}
         initial={await webinarToForm(webinar)}
       />
-    </div>
+    </>
   )
 }

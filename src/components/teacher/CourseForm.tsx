@@ -6,6 +6,7 @@ import React, { useState } from 'react'
 import { ApiError, api } from '@/lib/api'
 
 import { AccessChoices, type AccessMode } from './AccessChoices'
+import { DeleteCourseButton } from './DeleteCourseButton'
 import { PeoplePicker, type PickedPerson } from './PeoplePicker'
 import { ThumbnailField, type Thumb } from './ThumbnailField'
 
@@ -22,9 +23,12 @@ export type CourseFormValues = {
 export function CourseForm({
   initial,
   teacherId,
+  canDelete = false,
 }: {
   initial: CourseFormValues
   teacherId: number | null
+  /** Show the danger zone with "Delete course" (edit page, course owner or admin) */
+  canDelete?: boolean
 }) {
   const router = useRouter()
   const isEdit = Boolean(initial.id)
@@ -73,79 +77,109 @@ export function CourseForm({
   }
 
   return (
-    <form className="panel form" noValidate onSubmit={submit}>
-      <section className="form-section">
-        <h2>About the course</h2>
-        <div className="field">
-          <label htmlFor="c-title">Title</label>
-          <input
-            id="c-title"
-            className="input"
-            value={v.title}
-            maxLength={200}
-            aria-invalid={errors.title ? true : undefined}
-            onChange={(e) => set('title', e.target.value)}
-          />
-          {errors.title ? <span className="field-error">{errors.title}</span> : null}
-        </div>
-        <div className="field">
-          <label htmlFor="c-desc">Description</label>
-          <textarea
-            id="c-desc"
-            className="input"
-            value={v.description}
-            maxLength={5000}
-            placeholder="What does this course cover?"
-            onChange={(e) => set('description', e.target.value)}
-          />
-        </div>
-        <ThumbnailField value={v.thumbnail} onChange={(t) => set('thumbnail', t)} alt={v.title} />
-      </section>
+    <form className="settings-form" noValidate onSubmit={submit}>
+      <div className="settings-grid">
+        <div className="settings-main">
+          <section className="panel settings-panel" aria-labelledby="c-about">
+            <h2 id="c-about">About the course</h2>
+            <div className="field">
+              <label htmlFor="c-title">Title</label>
+              <input
+                id="c-title"
+                className="input"
+                value={v.title}
+                maxLength={200}
+                aria-invalid={errors.title ? true : undefined}
+                onChange={(e) => set('title', e.target.value)}
+              />
+              {errors.title ? <span className="field-error">{errors.title}</span> : null}
+            </div>
+            <div className="field">
+              <label htmlFor="c-desc">Description</label>
+              <textarea
+                id="c-desc"
+                className="input"
+                value={v.description}
+                maxLength={5000}
+                placeholder="What does this course cover?"
+                onChange={(e) => set('description', e.target.value)}
+              />
+            </div>
+            <ThumbnailField
+              value={v.thumbnail}
+              onChange={(t) => set('thumbnail', t)}
+              alt={v.title}
+            />
+          </section>
 
-      <section className="form-section">
-        <h2>Access and teachers</h2>
-        <AccessChoices
-          name="c-access"
-          value={v.accessMode}
-          withCourse={false}
-          onChange={(m) => set('accessMode', m as CourseFormValues['accessMode'])}
-          error={errors.accessMode}
-        />
-        <p className="small muted">
-          Classes in this course set to &ldquo;Same as the course&rdquo; follow this setting.
-        </p>
-        {v.accessMode === 'selected' ? (
-          <PeoplePicker
-            label="Students in this course"
-            kind="student"
-            value={v.selectedStudents}
-            onChange={(p) => {
-              set('selectedStudents', p)
-              if (p.length) setErrors(({ selectedStudents: _drop, ...rest }) => rest)
-            }}
-            error={errors.selectedStudents}
-          />
-        ) : null}
-        <PeoplePicker
-          label="Co-hosts"
-          hint="Other approved teachers who can manage this course and all its classes."
-          kind="teacher"
-          value={v.coHosts}
-          exclude={teacherId ? [teacherId] : []}
-          onChange={(p) => set('coHosts', p)}
-          error={errors.coHosts}
-        />
-      </section>
+          {isEdit && canDelete && v.id ? (
+            <section className="panel settings-panel danger-zone" aria-labelledby="c-danger">
+              <div>
+                <h2 id="c-danger">Danger zone</h2>
+                <p className="hint">
+                  A course can only be deleted when it has no classes. Its enrollment requests are
+                  removed with it.
+                </p>
+              </div>
+              <DeleteCourseButton id={v.id} />
+            </section>
+          ) : null}
+        </div>
+
+        <div className="settings-side">
+          <section className="panel settings-panel" aria-labelledby="c-access">
+            <h2 id="c-access">Access and teachers</h2>
+            <AccessChoices
+              name="c-access"
+              value={v.accessMode}
+              withCourse={false}
+              onChange={(m) => set('accessMode', m as CourseFormValues['accessMode'])}
+              error={errors.accessMode}
+            />
+            <p className="hint">
+              Classes in this course set to &ldquo;Same as the course&rdquo; follow this setting.
+            </p>
+            {v.accessMode === 'selected' ? (
+              <PeoplePicker
+                label="Students in this course"
+                kind="student"
+                value={v.selectedStudents}
+                onChange={(p) => {
+                  set('selectedStudents', p)
+                  if (p.length) setErrors(({ selectedStudents: _drop, ...rest }) => rest)
+                }}
+                error={errors.selectedStudents}
+              />
+            ) : null}
+            <PeoplePicker
+              label="Co-hosts"
+              hint="Other approved teachers who can manage this course and all its classes."
+              kind="teacher"
+              value={v.coHosts}
+              exclude={teacherId ? [teacherId] : []}
+              onChange={(p) => set('coHosts', p)}
+              error={errors.coHosts}
+            />
+          </section>
+        </div>
+      </div>
 
       {formError ? (
-        <div className="alert alert-error" role="alert">
+        <div className="alert alert-error form-error" role="alert">
           {formError}
         </div>
       ) : null}
-      <div className="form-actions">
-        <button type="submit" className="btn btn-primary" disabled={saving}>
-          {saving ? 'Saving…' : isEdit ? 'Save changes' : 'Create course'}
-        </button>
+      <div className="form-bar">
+        <p className="form-bar-note">
+          {isEdit
+            ? 'Changes apply to the course page right away.'
+            : 'Add classes once it is created.'}
+        </p>
+        <div className="form-bar-actions">
+          <button type="submit" className="btn btn-primary" disabled={saving}>
+            {saving ? 'Saving…' : isEdit ? 'Save changes' : 'Create course'}
+          </button>
+        </div>
       </div>
     </form>
   )

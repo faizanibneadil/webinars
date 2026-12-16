@@ -2,6 +2,7 @@
 
 import React, { useEffect, useId, useRef, useState } from 'react'
 
+import { IconX } from '@/components/ui/icons'
 import { api } from '@/lib/api'
 
 export type PickedPerson = { id: number; name: string | null; username: string }
@@ -97,7 +98,7 @@ export function PeoplePicker({ label, hint, kind, value, onChange, exclude = [],
                 aria-label={`Remove ${show(p)}`}
                 onClick={() => onChange(value.filter((v) => v.id !== p.id))}
               >
-                ×
+                <IconX />
               </button>
             </li>
           ))}
@@ -121,13 +122,9 @@ export function PeoplePicker({ label, hint, kind, value, onChange, exclude = [],
       {open ? (
         <ul className="picker-results" aria-live="polite">
           {loadError ? (
-            <li className="field-error" style={{ padding: '0.6rem 0.75rem' }}>
-              {loadError}
-            </li>
+            <li className="field-error picker-note">{loadError}</li>
           ) : loading && !results.length ? (
-            <li className="muted small" style={{ padding: '0.6rem 0.75rem' }}>
-              Searching…
-            </li>
+            <li className="muted small picker-note">Searching…</li>
           ) : visible.length ? (
             visible.map((r) => (
               <li key={r.id}>
@@ -145,7 +142,7 @@ export function PeoplePicker({ label, hint, kind, value, onChange, exclude = [],
               </li>
             ))
           ) : (
-            <li className="muted small" style={{ padding: '0.6rem 0.75rem' }}>
+            <li className="muted small picker-note">
               {q ? 'Nobody found.' : `No more ${kind}s to add.`}
             </li>
           )}

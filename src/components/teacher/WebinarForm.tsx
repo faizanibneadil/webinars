@@ -166,216 +166,228 @@ export function WebinarForm({
   const busy = saving !== null
   const isDraft = v.status === 'draft'
 
+  const fieldError = (key: string) =>
+    errors[key] ? <span className="field-error">{errors[key]}</span> : null
+
   return (
     <form
-      className="panel form"
+      className="settings-form"
       noValidate
       onSubmit={(e) => {
         e.preventDefault()
         save(isEdit ? undefined : 'scheduled')
       }}
     >
-      <section className="form-section">
-        <h2>About the class</h2>
-        <div className="field">
-          <label htmlFor="w-title">Title</label>
-          <input
-            id="w-title"
-            className="input"
-            value={v.title}
-            maxLength={200}
-            aria-invalid={errors.title ? true : undefined}
-            onChange={(e) => set('title', e.target.value)}
-          />
-          {errors.title ? <span className="field-error">{errors.title}</span> : null}
-        </div>
-        <div className="field">
-          <label htmlFor="w-topic">Topic</label>
-          <input
-            id="w-topic"
-            className="input"
-            value={v.topic}
-            maxLength={120}
-            placeholder="For example: Algebra, Chapter 3"
-            onChange={(e) => set('topic', e.target.value)}
-          />
-        </div>
-        <div className="field">
-          <label htmlFor="w-desc">Description</label>
-          <textarea
-            id="w-desc"
-            className="input"
-            value={v.description}
-            maxLength={5000}
-            placeholder="What will students learn?"
-            onChange={(e) => set('description', e.target.value)}
-          />
-        </div>
-        <ThumbnailField value={v.thumbnail} onChange={(t) => set('thumbnail', t)} alt={v.title} />
-      </section>
-
-      <section className="form-section">
-        <h2>When</h2>
-        <div className="grid-2">
+      <div className="settings-grid">
+        <section className="panel settings-panel" aria-labelledby="w-about">
+          <h2 id="w-about">About the class</h2>
           <div className="field">
-            <label htmlFor="w-start">Start date and time</label>
+            <label htmlFor="w-title">Title</label>
             <input
-              id="w-start"
+              id="w-title"
               className="input"
-              type="datetime-local"
-              value={startLocal}
-              aria-invalid={errors.startTime ? true : undefined}
-              min={minStart}
-              onChange={(e) => setStartLocal(e.target.value)}
+              value={v.title}
+              maxLength={200}
+              aria-invalid={errors.title ? true : undefined}
+              onChange={(e) => set('title', e.target.value)}
             />
-            <span className="hint">In your own time zone.</span>
-            {errors.startTime ? <span className="field-error">{errors.startTime}</span> : null}
+            {fieldError('title')}
           </div>
-          <div className="field">
-            <label htmlFor="w-duration">Length in minutes</label>
-            <input
-              id="w-duration"
-              className="input"
-              type="number"
-              min={5}
-              max={600}
-              step={5}
-              value={Number.isFinite(v.duration) ? v.duration : ''}
-              aria-invalid={errors.duration ? true : undefined}
-              onChange={(e) => set('duration', e.target.valueAsNumber)}
-            />
-            {errors.duration ? <span className="field-error">{errors.duration}</span> : null}
-          </div>
-        </div>
-      </section>
-
-      <section className="form-section">
-        <h2>Course and access</h2>
-        <div className="field">
-          <label htmlFor="w-course">Course</label>
-          <select
-            id="w-course"
-            className="input"
-            value={v.course ?? ''}
-            aria-invalid={errors.course ? true : undefined}
-            onChange={(e) => changeCourse(e.target.value)}
-          >
-            <option value="">No course, a single class</option>
-            {courses.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.title}
-              </option>
-            ))}
-          </select>
-          {errors.course ? <span className="field-error">{errors.course}</span> : null}
-        </div>
-        <AccessChoices
-          name="w-access"
-          value={v.accessMode}
-          withCourse={Boolean(v.course)}
-          onChange={(m) => set('accessMode', m)}
-          error={errors.accessMode}
-        />
-        {v.accessMode === 'selected' ? (
-          <PeoplePicker
-            label="Students who can join"
-            kind="student"
-            value={v.selectedStudents}
-            onChange={(p) => {
-              set('selectedStudents', p)
-              if (p.length) setErrors(({ selectedStudents: _drop, ...rest }) => rest)
-            }}
-            error={errors.selectedStudents}
-          />
-        ) : null}
-        <PeoplePicker
-          label="Co-hosts"
-          hint="Other approved teachers who can present and manage this class."
-          kind="teacher"
-          value={v.coHosts}
-          exclude={hostId ? [hostId] : []}
-          onChange={(p) => set('coHosts', p)}
-          error={errors.coHosts}
-        />
-      </section>
-
-      <section className="form-section">
-        <h2>In the class</h2>
-        <div>
-          {FEATURES.map((f) => (
-            <label key={f.key} className="switch-row">
-              <span className="text">
-                <strong>{f.title}</strong>
-                <span>{f.text}</span>
-              </span>
+          <div className="field-row">
+            <div className="field">
+              <label htmlFor="w-start">Starts</label>
               <input
-                type="checkbox"
-                role="switch"
-                className="switch"
-                checked={v.features[f.key]}
-                onChange={(e) => set('features', { ...v.features, [f.key]: e.target.checked })}
+                id="w-start"
+                className="input"
+                type="datetime-local"
+                value={startLocal}
+                aria-invalid={errors.startTime ? true : undefined}
+                aria-describedby="w-start-hint"
+                min={minStart}
+                onChange={(e) => setStartLocal(e.target.value)}
               />
-            </label>
-          ))}
+              <span className="hint" id="w-start-hint">
+                In your own time zone.
+              </span>
+              {fieldError('startTime')}
+            </div>
+            <div className="field">
+              <label htmlFor="w-duration">Length (min)</label>
+              <input
+                id="w-duration"
+                className="input"
+                type="number"
+                min={5}
+                max={600}
+                step={5}
+                value={Number.isFinite(v.duration) ? v.duration : ''}
+                aria-invalid={errors.duration ? true : undefined}
+                onChange={(e) => set('duration', e.target.valueAsNumber)}
+              />
+              {fieldError('duration')}
+            </div>
+          </div>
+          <div className="field">
+            <label htmlFor="w-topic">Topic</label>
+            <input
+              id="w-topic"
+              className="input"
+              value={v.topic}
+              maxLength={120}
+              placeholder="For example: Algebra, Chapter 3"
+              onChange={(e) => set('topic', e.target.value)}
+            />
+          </div>
+          <div className="field">
+            <label htmlFor="w-desc">Description</label>
+            <textarea
+              id="w-desc"
+              className="input"
+              value={v.description}
+              maxLength={5000}
+              placeholder="What will students learn?"
+              onChange={(e) => set('description', e.target.value)}
+            />
+          </div>
+          <ThumbnailField value={v.thumbnail} onChange={(t) => set('thumbnail', t)} alt={v.title} />
+        </section>
+
+        <div className="settings-side">
+          <section className="panel settings-panel" aria-labelledby="w-access-title">
+            <h2 id="w-access-title">Course and access</h2>
+            <div className="field">
+              <label htmlFor="w-course">Course</label>
+              <select
+                id="w-course"
+                className="input"
+                value={v.course ?? ''}
+                aria-invalid={errors.course ? true : undefined}
+                onChange={(e) => changeCourse(e.target.value)}
+              >
+                <option value="">No course, a single class</option>
+                {courses.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.title}
+                  </option>
+                ))}
+              </select>
+              {fieldError('course')}
+            </div>
+            <AccessChoices
+              name="w-access"
+              value={v.accessMode}
+              withCourse={Boolean(v.course)}
+              onChange={(m) => set('accessMode', m)}
+              error={errors.accessMode}
+            />
+            {v.accessMode === 'selected' ? (
+              <PeoplePicker
+                label="Students who can join"
+                kind="student"
+                value={v.selectedStudents}
+                onChange={(p) => {
+                  set('selectedStudents', p)
+                  if (p.length) setErrors(({ selectedStudents: _drop, ...rest }) => rest)
+                }}
+                error={errors.selectedStudents}
+              />
+            ) : null}
+            <PeoplePicker
+              label="Co-hosts"
+              hint="Other approved teachers who can present and manage this class."
+              kind="teacher"
+              value={v.coHosts}
+              exclude={hostId ? [hostId] : []}
+              onChange={(p) => set('coHosts', p)}
+              error={errors.coHosts}
+            />
+          </section>
+
+          <section className="panel settings-panel" aria-labelledby="w-features">
+            <h2 id="w-features">In the class</h2>
+            <div className="switch-list">
+              {FEATURES.map((f) => (
+                <label key={f.key} className="switch-row">
+                  <span className="text">
+                    <strong>{f.title}</strong>
+                    <span>{f.text}</span>
+                  </span>
+                  <input
+                    type="checkbox"
+                    role="switch"
+                    className="switch"
+                    checked={v.features[f.key]}
+                    onChange={(e) => set('features', { ...v.features, [f.key]: e.target.checked })}
+                  />
+                </label>
+              ))}
+            </div>
+          </section>
         </div>
-      </section>
+      </div>
 
       {formError ? (
-        <div className="alert alert-error" role="alert">
+        <div className="alert alert-error form-error" role="alert">
           {formError}
         </div>
       ) : null}
 
-      <div className="form-actions">
-        {!isEdit ? (
-          <>
-            <button type="submit" className="btn btn-primary" disabled={busy}>
-              {saving === 'scheduled' ? 'Scheduling…' : 'Schedule class'}
-            </button>
-            <button
-              type="button"
-              className="btn btn-ghost"
-              disabled={busy}
-              onClick={() => save('draft')}
-            >
-              {saving === 'draft' ? 'Saving…' : 'Save as draft'}
-            </button>
-          </>
-        ) : isDraft ? (
-          <>
-            <button
-              type="button"
-              className="btn btn-primary"
-              disabled={busy}
-              onClick={() => save('scheduled')}
-            >
-              {saving === 'scheduled' ? 'Scheduling…' : 'Save and schedule'}
-            </button>
-            <button type="submit" className="btn btn-ghost" disabled={busy}>
-              {saving === 'save' ? 'Saving…' : 'Save draft'}
-            </button>
-          </>
-        ) : (
-          <>
-            <button type="submit" className="btn btn-primary" disabled={busy}>
-              {saving === 'save' ? 'Saving…' : 'Save changes'}
-            </button>
-            {v.status === 'scheduled' ? (
+      <div className="form-bar">
+        <p className="form-bar-note">
+          {!isEdit || isDraft
+            ? 'Drafts are hidden from students until you schedule them.'
+            : v.status === 'scheduled'
+              ? 'Students with access see changes right away.'
+              : 'Changes are saved to this class.'}
+        </p>
+        <div className="form-bar-actions">
+          {!isEdit ? (
+            <>
               <button
                 type="button"
-                className="btn btn-ghost"
+                className="btn btn-secondary"
                 disabled={busy}
                 onClick={() => save('draft')}
               >
-                {saving === 'draft' ? 'Saving…' : 'Move back to draft'}
+                {saving === 'draft' ? 'Saving…' : 'Save as draft'}
               </button>
-            ) : null}
-          </>
-        )}
+              <button type="submit" className="btn btn-primary" disabled={busy}>
+                {saving === 'scheduled' ? 'Scheduling…' : 'Schedule class'}
+              </button>
+            </>
+          ) : isDraft ? (
+            <>
+              <button type="submit" className="btn btn-secondary" disabled={busy}>
+                {saving === 'save' ? 'Saving…' : 'Save draft'}
+              </button>
+              <button
+                type="button"
+                className="btn btn-primary"
+                disabled={busy}
+                onClick={() => save('scheduled')}
+              >
+                {saving === 'scheduled' ? 'Scheduling…' : 'Save and schedule'}
+              </button>
+            </>
+          ) : (
+            <>
+              {v.status === 'scheduled' ? (
+                <button
+                  type="button"
+                  className="btn btn-secondary"
+                  disabled={busy}
+                  onClick={() => save('draft')}
+                >
+                  {saving === 'draft' ? 'Saving…' : 'Move back to draft'}
+                </button>
+              ) : null}
+              <button type="submit" className="btn btn-primary" disabled={busy}>
+                {saving === 'save' ? 'Saving…' : 'Save changes'}
+              </button>
+            </>
+          )}
+        </div>
       </div>
-      {!isEdit || isDraft ? (
-        <p className="small muted">Drafts are hidden from students until you schedule them.</p>
-      ) : null}
     </form>
   )
 }

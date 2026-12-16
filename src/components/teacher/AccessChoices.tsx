@@ -33,10 +33,8 @@ export function AccessChoices({
   error?: string
 }) {
   return (
-    <fieldset className="field" style={{ border: 0, padding: 0, margin: 0 }}>
-      <legend className="label" style={{ marginBottom: '0.4rem' }}>
-        Who can join
-      </legend>
+    <fieldset className="field choice-group">
+      <legend className="label">Who can join</legend>
       <div className="choices">
         {OPTIONS.filter((o) => withCourse || o.value !== 'course').map((o) => (
           <label key={o.value} className="choice">

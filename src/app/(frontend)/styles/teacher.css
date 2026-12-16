@@ -1,1 +1,444 @@
 /* Teacher-only styles (owned by the teacher pages workstream). */
+
+/* ---------- Overview ---------- */
+
+.teacher-home {
+  display: grid;
+  gap: var(--space-6);
+}
+
+.teacher-home .split .app-section + .app-section {
+  margin-top: var(--space-8);
+}
+
+.next-class-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+}
+
+/* Slim callout: icon, sentence, one small action on the right */
+.teacher-callout > span {
+  flex: 1;
+  min-width: 0;
+}
+
+.teacher-callout > .btn {
+  flex: none;
+}
+
+@media (width < 640px) {
+  .teacher-callout {
+    flex-wrap: wrap;
+  }
+
+  .teacher-callout > span {
+    flex-basis: calc(100% - 32px);
+  }
+
+  .teacher-callout > .btn {
+    margin-left: 28px;
+  }
+}
+
+/* Trailing chevron on link rows */
+.row-chevron {
+  width: 16px;
+  height: 16px;
+  color: var(--text-muted);
+  transition: transform var(--dur) var(--ease);
+}
+
+.row-link:hover .row-chevron {
+  transform: translateX(2px);
+}
+
+/* ---------- Class rows (ClassRow, also on the admin overview) ---------- */
+
+.class-row .meta-status {
+  display: none;
+}
+
+/* Phones: one text column; the status badge sits inline before the meta (no extra line) */
+@media (width < 640px) {
+  .class-row {
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+  }
+
+  .class-row > .date-block,
+  .class-row > .thumb {
+    grid-row: auto;
+  }
+
+  .class-row > .side {
+    display: none;
+  }
+
+  .class-row h3 {
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+
+  .class-row .meta-status {
+    display: inline-flex;
+    height: 18px;
+    margin-right: 6px;
+    vertical-align: 1px;
+  }
+}
+
+/* ---------- Request rows ---------- */
+
+.request-actions {
+  flex-wrap: nowrap;
+}
+
+.btn-approve svg {
+  color: var(--success);
+}
+
+@media (width < 640px) {
+  .request-row .side {
+    grid-column: 1;
+  }
+}
+
+/* ---------- Panels on detail pages ---------- */
+
+.panel-count {
+  color: var(--text-muted);
+  font-size: var(--fs-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.panel-note {
+  padding: var(--space-4);
+  color: var(--text-muted);
+  font-size: var(--fs-sm);
+  line-height: 18px;
+}
+
+.panel-note + .rows {
+  border-top: 1px solid var(--line);
+}
+
+.panel-alerts {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-4);
+  border-bottom: 1px solid var(--line);
+}
+
+@media (width >= 1024px) {
+  .panel-note,
+  .panel-alerts {
+    padding-inline: var(--space-5);
+  }
+}
+
+.prose-small {
+  max-width: 65ch;
+  font-size: var(--fs-md);
+  line-height: 22px;
+  white-space: pre-line;
+}
+
+.detail-facts {
+  gap: var(--space-4);
+}
+
+.detail-facts .prose-small {
+  color: var(--text-muted);
+  font-size: var(--fs-sm);
+  line-height: 20px;
+}
+
+/* Detail pages: main + 320 px aside on wide screens */
+@media (width >= 1100px) {
+  .detail-split {
+    grid-template-columns: minmax(0, 1fr) 320px;
+  }
+}
+
+/* ---------- Class detail header ---------- */
+
+.detail-title {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.detail-title > div {
+  min-width: 0;
+}
+
+.detail-head .actions {
+  flex-wrap: nowrap;
+}
+
+@media (width < 640px) {
+  .detail-title {
+    align-items: flex-start;
+  }
+
+  .detail-head {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .detail-head .actions {
+    flex-wrap: wrap;
+  }
+}
+
+.confirm-bar,
+.detail-callout {
+  margin: calc(-1 * var(--space-2)) 0 var(--space-6);
+}
+
+.confirm-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-4);
+  padding-block: var(--space-2);
+}
+
+.confirm-bar .btn-quiet {
+  color: inherit;
+}
+
+.detail-callout.panel {
+  padding-block: var(--space-2);
+}
+
+.recording-toggle {
+  border-top: 0;
+}
+
+/* Recording rows: "Show to students" switch with its label */
+.switch-label {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--control-sm);
+  color: var(--text-muted);
+  font-size: var(--fs-sm);
+  cursor: pointer;
+}
+
+/* ---------- Settings forms (new/edit class and course) ---------- */
+
+.settings-form {
+  display: grid;
+  gap: var(--space-5);
+}
+
+.settings-grid {
+  display: grid;
+  gap: var(--space-5);
+  align-items: start;
+}
+
+.settings-main,
+.settings-side {
+  display: grid;
+  gap: var(--space-5);
+  min-width: 0;
+}
+
+@media (width >= 1024px) {
+  .settings-grid {
+    grid-template-columns: minmax(0, 1fr) minmax(320px, 420px);
+  }
+}
+
+.settings-panel {
+  display: grid;
+  gap: var(--space-4);
+  align-content: start;
+  min-width: 0;
+}
+
+.settings-panel > h2 {
+  font-size: var(--fs-lg);
+  font-weight: var(--fw-bold);
+  letter-spacing: -0.01em;
+  line-height: 22px;
+}
+
+.settings-panel > .hint {
+  margin-top: calc(-1 * var(--space-2));
+  color: var(--text-muted);
+  font-size: var(--fs-sm);
+  line-height: 18px;
+}
+
+/* Start time and length share a row */
+.field-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 140px;
+  gap: var(--space-4);
+}
+
+@media (width < 400px) {
+  .field-row {
+    grid-template-columns: minmax(0, 1fr) 104px;
+    gap: var(--space-3);
+  }
+}
+
+.settings-panel textarea.input {
+  min-height: 96px;
+}
+
+.choice-group {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+
+.choice-group > legend {
+  margin-bottom: 6px;
+  padding: 0;
+}
+
+.switch-list .switch-row:first-child {
+  padding-top: 0;
+}
+
+.switch-list .switch-row:last-child {
+  padding-bottom: 0;
+}
+
+/* Thumbnail: preview, buttons and the hint beside it */
+.thumb-field {
+  flex-wrap: nowrap;
+  align-items: center;
+}
+
+.thumb-field .preview {
+  flex: none;
+}
+
+.thumb-field-side {
+  display: grid;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.picker-note {
+  padding: 10px var(--space-3);
+}
+
+.picked button svg {
+  width: 14px;
+  height: 14px;
+}
+
+/* Danger zone: last block of the edit form */
+.danger-zone {
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  border-color: #f0c2bd;
+}
+
+.danger-zone .hint {
+  margin-top: var(--space-1);
+  color: var(--text-muted);
+  font-size: var(--fs-sm);
+  line-height: 18px;
+}
+
+.danger-action {
+  display: grid;
+  gap: var(--space-2);
+  justify-items: end;
+}
+
+@media (width < 640px) {
+  .danger-zone {
+    grid-template-columns: 1fr;
+  }
+
+  .danger-action {
+    justify-items: start;
+  }
+}
+
+.form-error {
+  margin: 0;
+}
+
+/* Save bar: sticks to the bottom of the viewport while the form scrolls */
+.form-bar {
+  position: sticky;
+  bottom: var(--space-4);
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3) var(--space-4);
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--bg);
+  box-shadow: var(--shadow-md);
+}
+
+.form-bar-note {
+  min-width: 0;
+  color: var(--text-muted);
+  font-size: var(--fs-sm);
+  line-height: 18px;
+}
+
+.form-bar-actions {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+/* Below 1024 px the bottom tab bar is fixed; the save bar sits just above it */
+@media (width < 1024px) {
+  .form-bar {
+    bottom: calc(var(--bottomnav-h) + env(safe-area-inset-bottom) + var(--space-2));
+  }
+}
+
+@media (width < 640px) {
+  .form-bar {
+    padding: var(--space-2);
+  }
+
+  .form-bar-note {
+    display: none;
+  }
+
+  .form-bar-actions {
+    flex: 1;
+  }
+
+  .form-bar-actions .btn {
+    flex: 1;
+    padding-inline: var(--space-2);
+  }
+}
+
+/* ---------- Not approved yet ---------- */
+
+.gate-view {
+  max-width: 640px;
+  margin-inline: auto;
+}
+
+.gate-view h1 {
+  font-size: var(--fs-xl);
+  font-weight: var(--fw-bold);
+  letter-spacing: -0.01em;
+}

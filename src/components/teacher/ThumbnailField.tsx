@@ -50,33 +50,34 @@ export function ThumbnailField({
         ) : (
           <div className="preview">{busy ? 'Uploading…' : 'No image'}</div>
         )}
-        <div className="inline-actions">
-          <input
-            ref={input}
-            id={id}
-            type="file"
-            accept="image/*"
-            className="visually-hidden"
-            onChange={(e) => pick(e.target.files?.[0])}
-          />
-          <button
-            type="button"
-            className="btn btn-ghost btn-sm"
-            disabled={busy}
-            onClick={() => input.current?.click()}
-          >
-            {busy ? 'Uploading…' : value ? 'Change image' : 'Upload image'}
-          </button>
-          {value ? (
-            <button type="button" className="btn btn-ghost btn-sm" onClick={() => onChange(null)}>
-              Remove
+        <div className="thumb-field-side">
+          <div className="inline-actions">
+            <input
+              ref={input}
+              id={id}
+              type="file"
+              accept="image/*"
+              className="visually-hidden"
+              onChange={(e) => pick(e.target.files?.[0])}
+            />
+            <button
+              type="button"
+              className="btn btn-secondary btn-sm"
+              disabled={busy}
+              onClick={() => input.current?.click()}
+            >
+              {busy ? 'Uploading…' : value ? 'Change image' : 'Upload image'}
             </button>
-          ) : null}
+            {value ? (
+              <button type="button" className="btn btn-quiet btn-sm" onClick={() => onChange(null)}>
+                Remove
+              </button>
+            ) : null}
+          </div>
+          <span className="hint">JPG, PNG or WebP, up to {MAX_MB} MB. Shown in class lists.</span>
         </div>
       </div>
-      <span className="hint">
-        JPG, PNG or WebP, up to {MAX_MB} MB. Students see it in class lists.
-      </span>
+
       {error ? <span className="field-error">{error}</span> : null}
     </div>
   )
