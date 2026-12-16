@@ -17,6 +17,8 @@ const body = Inter({
   subsets: ['latin'],
   variable: '--font-inter',
   display: 'swap',
+  // Only the display font (the h1, the LCP element) is preloaded; body text can swap in
+  preload: false,
 })
 
 export const metadata: Metadata = {

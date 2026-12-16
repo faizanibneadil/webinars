@@ -25,26 +25,26 @@ export const UpcomingClasses = ({ classes }: { classes: PublicClass[] }) => (
         </div>
       </div>
       {classes.length ? (
-        <ul className="class-list">
+        <ul className="lp-class-list">
           {classes.map((c) => (
             <li key={c.id}>
-              <Link href={BROWSE} className="class-row">
-                <span className="class-when">
-                  <span className="class-day">
+              <Link href={BROWSE} className="lp-class-row">
+                <span className="lp-class-when">
+                  <span className="lp-class-day">
                     <LocalTime iso={c.startTime} format="day" />
-                  </span>
-                  <span className="class-date">
+                  </span>{' '}
+                  <span className="lp-class-date">
                     <LocalTime iso={c.startTime} format="date" />
                   </span>
-                </span>
-                <span className="class-what">
-                  <strong>{c.title}</strong>
-                  <span className="class-meta">
+                </span>{' '}
+                <span className="lp-class-what">
+                  <strong>{c.title}</strong>{' '}
+                  <span className="lp-class-meta">
                     <LocalTime iso={c.startTime} format="time" />
                     {` · ${c.duration} min`}
                     {c.courseTitle ? ` · ${c.courseTitle}` : ''}
-                  </span>
-                  <span className="class-meta">
+                  </span>{' '}
+                  <span className="lp-class-meta">
                     {c.join === 'open'
                       ? 'Open to every student'
                       : c.courseTitle
@@ -57,7 +57,7 @@ export const UpcomingClasses = ({ classes }: { classes: PublicClass[] }) => (
           ))}
         </ul>
       ) : (
-        <div className="class-empty" aria-hidden>
+        <div className="lp-class-empty" aria-hidden>
           <svg viewBox="0 0 240 120" fill="none" strokeWidth="3" strokeLinecap="round">
             <rect x="6" y="6" width="228" height="108" rx="14" stroke="var(--line-strong)" />
             <path d="M6 40h228" stroke="var(--line-strong)" />

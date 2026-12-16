@@ -34,6 +34,7 @@ export type PublicCourse = {
 export type LandingData = { classes: PublicClass[]; courses: PublicCourse[] }
 
 const EMPTY: LandingData = { classes: [], courses: [] }
+const EMPTY_PROMISE = Promise.resolve(EMPTY)
 const PUBLIC_MODES = ['all', 'enrollment']
 const HOUR = 3600_000
 
@@ -147,36 +148,45 @@ export async function loadLandingData(payload: Payload): Promise<LandingData> {
   return { classes, courses }
 }
 
-const uncached = async (): Promise<LandingData> => {
-  try {
-    // Imported here so a missing database (for example at build time) lands in the catch
-    const [{ getPayload }, { default: config }] = await Promise.all([
-      import('payload'),
-      import('@payload-config'),
-    ])
-    return await loadLandingData(await getPayload({ config }))
-  } catch (err) {
-    console.warn(
-      JSON.stringify({ level: 'warn', msg: 'Landing data unavailable', err: String(err) }),
-    )
-    return EMPTY
-  }
+// Throws when the database is unavailable, so a failure is never stored in the data cache
+const load = async (): Promise<LandingData> => {
+  // Imported here so a missing database (for example at build time) lands in the caller's catch
+  const [{ getPayload }, { default: config }] = await Promise.all([
+    import('payload'),
+    import('@payload-config'),
+  ])
+  return loadLandingData(await getPayload({ config }))
 }
 
-const cached = unstable_cache(uncached, ['landing-data-v1'], {
+const cached = unstable_cache(load, ['landing-data-v1'], {
   tags: [LANDING_TAG],
   revalidate: LANDING_REVALIDATE,
 })
 
-let memo: { at: number; data: Promise<LandingData> } | null = null
+const safe = (onError?: () => void): Promise<LandingData> =>
+  cached().catch((err) => {
+    console.warn(
+      JSON.stringify({ level: 'warn', msg: 'Landing data unavailable', err: String(err) }),
+    )
+    onError?.()
+    return EMPTY
+  })
+
+/** After a failed load, try again sooner than the normal 5 minutes */
+const RETRY_MS = 30_000
+
+let memo: { at: number; ttl: number; data: Promise<LandingData> } | null = null
 
 /** Landing data from the cache: upcoming public classes and public courses. */
 export function getLandingData(): Promise<LandingData> {
-  if (process.env.NODE_ENV !== 'production') return cached()
+  if (process.env.NODE_ENV !== 'production') return safe()
   const now = Date.now()
-  if (!memo || now - memo.at > LANDING_REVALIDATE * 1000) {
-    const data = cached().catch(() => EMPTY)
-    memo = { at: now, data }
+  if (!memo || now - memo.at > memo.ttl) {
+    const entry = { at: now, ttl: LANDING_REVALIDATE * 1000, data: EMPTY_PROMISE }
+    entry.data = safe(() => {
+      entry.ttl = RETRY_MS
+    })
+    memo = entry
   }
   return memo.data
 }

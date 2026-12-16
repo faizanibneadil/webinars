@@ -125,7 +125,7 @@
 }
 
 .site-header .nav-cta {
-  min-height: var(--control-lg);
+  min-height: 44px;
   margin-left: var(--space-2);
   padding: 0 var(--space-4);
   font-size: 0.9375rem;
@@ -448,25 +448,34 @@
 }
 
 @media (width < 760px) {
+  .section {
+    padding-block: 2.75rem;
+  }
+
   .lp-split {
     grid-template-columns: 1fr;
+    gap: var(--space-8);
+  }
+
+  .split-head {
+    gap: var(--space-4);
   }
 }
 
 /* ---------- Next live classes ---------- */
 
-.class-list {
+.lp-class-list {
   list-style: none;
   margin: 0;
   padding: 0;
   border-bottom: 1px solid var(--line);
 }
 
-.class-list li {
+.lp-class-list li {
   border-top: 1px solid var(--line);
 }
 
-.class-row {
+.lp-class-row {
   display: grid;
   grid-template-columns: 92px minmax(0, 1fr);
   gap: var(--space-5);
@@ -478,39 +487,39 @@
   transition: background-color 160ms var(--ease);
 }
 
-.class-row:hover {
+.lp-class-row:hover {
   background-color: var(--surface-2);
 }
 
-.class-when {
+.lp-class-when {
   display: grid;
   line-height: 1.1;
 }
 
-.class-day {
+.lp-class-day {
   font-family: var(--font-display);
   font-size: var(--text-heading);
   font-weight: 800;
   letter-spacing: -0.03em;
 }
 
-.class-date,
-.class-meta {
+.lp-class-date,
+.lp-class-meta {
   font-size: var(--text-sm);
   color: var(--text-muted);
 }
 
-.class-what {
+.lp-class-what {
   display: grid;
   gap: var(--space-1);
 }
 
-.class-what strong {
+.lp-class-what strong {
   font-weight: 650;
   line-height: 1.35;
 }
 
-.class-empty {
+.lp-class-empty {
   display: grid;
   place-items: center;
   padding: var(--space-8);
@@ -518,31 +527,36 @@
   border-radius: var(--radius-lg);
 }
 
-.class-empty svg {
+.lp-class-empty svg {
   width: min(240px, 100%);
 }
 
 @media (width < 760px) {
-  .class-row {
+  .lp-class-row {
     grid-template-columns: 1fr;
     gap: var(--space-2);
     padding-inline: 0;
   }
 
-  .class-when {
+  .lp-class-when {
     display: flex;
     gap: var(--space-2);
     align-items: baseline;
   }
 
-  .class-day {
+  .lp-class-day {
     font-size: var(--text-body);
   }
 
-  .class-date {
+  .lp-class-date {
     font-size: var(--text-body);
     color: var(--text);
     font-weight: 600;
+  }
+
+  /* The empty-state drawing is decoration: the sentence above already says it */
+  .lp-class-empty {
+    display: none;
   }
 }
 
@@ -636,8 +650,13 @@
 }
 
 @media (width < 760px) {
+  .showcase-head {
+    gap: var(--space-4);
+    margin-bottom: var(--space-8);
+  }
+
   .showcase-stage {
-    max-width: 320px;
+    max-width: 272px;
     margin-inline: auto;
   }
 
@@ -651,7 +670,8 @@
 
   .showcase-points {
     grid-template-columns: 1fr;
-    gap: var(--space-5);
+    gap: var(--space-4);
+    margin-top: var(--space-8);
   }
 }
 
@@ -674,9 +694,16 @@
     grid-template-columns: 1fr;
   }
 
+  .rec-split {
+    gap: var(--space-8);
+  }
+
+  /* A grid item with auto margins shrinks to its content: keep the full width reserved
+     before the lazy image loads (no layout shift) */
   .shot-rec {
     display: block;
-    max-width: 320px;
+    width: 100%;
+    max-width: 300px;
     margin-inline: auto;
   }
 
@@ -745,6 +772,19 @@
   .course-list {
     grid-template-columns: 1fr;
   }
+
+  .join-modes {
+    gap: var(--space-5);
+    margin-top: var(--space-6);
+  }
+
+  .join-modes > div {
+    padding-top: var(--space-4);
+  }
+
+  .section-cta {
+    margin-top: var(--space-6);
+  }
 }
 
 /* ---------- How it works: a real sequence, numbers are meaningful ---------- */
@@ -784,15 +824,20 @@
 }
 
 @media (width < 760px) {
+  .steps-title {
+    margin-bottom: var(--space-6);
+  }
+
   .steps {
     grid-template-columns: 1fr;
-    gap: var(--space-6);
+    gap: var(--space-4);
   }
 
   .steps li {
     grid-template-columns: 40px 1fr;
     column-gap: var(--space-3);
-    padding-top: var(--space-5);
+    row-gap: var(--space-1);
+    padding-top: var(--space-4);
   }
 
   .steps li::before {
@@ -827,6 +872,12 @@
   height: 22px;
   margin-top: 3px;
   color: var(--brand);
+}
+
+@media (width < 760px) {
+  .checks li {
+    padding-block: var(--space-3);
+  }
 }
 
 /* ---------- Questions ---------- */
@@ -885,7 +936,7 @@
   justify-items: center;
   gap: var(--space-5);
   text-align: center;
-  padding-block: clamp(4rem, 10vw, 8rem);
+  padding-block: clamp(3.5rem, 10vw, 8rem);
 }
 
 .final-cta h2 {
@@ -929,6 +980,7 @@
 }
 
 .site-footer .brand {
+  min-height: 44px;
   font-size: 1.15rem;
 }
 
