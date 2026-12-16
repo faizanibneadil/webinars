@@ -185,7 +185,7 @@ export function ClassCard({
           <p className="bcard-when">
             {live ? <StatusPill status="live" /> : <LocalTime iso={webinar.startTime} />}
           </p>
-          <h3>{webinar.title}</h3>
+          <h2>{webinar.title}</h2>
           <p className="bcard-meta">
             {teacher} · {webinar.duration} min
             {course ? ` · ${course}` : ''}
@@ -231,7 +231,7 @@ export function CourseCard({
               ? `${classes === 1 ? '1 class' : `${classes} classes`} coming up`
               : 'No classes scheduled yet'}
           </p>
-          <h3>{course.title}</h3>
+          <h2>{course.title}</h2>
           <p className="bcard-meta">{teacher}</p>
           <div className="bcard-foot">
             <AccessNote state={state} />
@@ -261,7 +261,7 @@ export function RecordingCard({ media }: { media: Media }) {
           {length ? <span className="rcard-length">{length}</span> : null}
         </span>
         <div className="bcard-body">
-          <h3>{w.title}</h3>
+          <h2>{w.title}</h2>
           <p className="bcard-meta">
             Class on <LocalTime iso={w.startTime} mode="date" />
             {course ? ` · ${course}` : ''}

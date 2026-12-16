@@ -68,7 +68,7 @@ export default async function AttendancePage() {
                         </Link>
                       </td>
                       <td className="att-date">
-                        <LocalTime iso={l.firstJoin} mode="date" />
+                        <LocalTime iso={l.webinar.startTime ?? l.firstJoin} mode="date" />
                       </td>
                       <td className="num att-time">
                         {formatMinutes(l.minutes)}
