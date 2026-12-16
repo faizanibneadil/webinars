@@ -115,7 +115,7 @@ export function CourseForm({
           {isEdit && canDelete && v.id ? (
             <section className="panel settings-panel danger-zone" aria-labelledby="c-danger">
               <div>
-                <h2 id="c-danger">Danger zone</h2>
+                <h2 id="c-danger">Delete this course</h2>
                 <p className="hint">
                   A course can only be deleted when it has no classes. Its enrollment requests are
                   removed with it.

@@ -54,6 +54,20 @@
   transform: translateX(2px);
 }
 
+/* Phones: keep the chevron on the title line instead of wrapping to its own row */
+@media (width < 640px) {
+  .row-link:has(> .row-chevron) {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .row-chevron {
+    transition: none;
+  }
+}
+
 /* ---------- Class rows (ClassRow, also on the admin overview) ---------- */
 
 .class-row .meta-status {
@@ -263,7 +277,8 @@
   min-width: 0;
 }
 
-.settings-panel > h2 {
+.settings-panel > h2,
+.danger-zone h2 {
   font-size: var(--fs-lg);
   font-weight: var(--fw-bold);
   letter-spacing: -0.01em;
