@@ -28,6 +28,7 @@ import {
 } from './shared'
 import { isRealtimeConfigured, setMeetingStatus } from '../realtime/client'
 import { webinarEndpoints } from '../realtime/endpoints'
+import { revalidateLanding } from '../lib/revalidateLanding'
 import { SKIP_MEETING_HOOK, ensureMeeting } from '../realtime/meeting'
 
 // A webinar is one live class. It can stand alone or be one class of a course.
@@ -301,8 +302,8 @@ export const Webinars: CollectionConfig = {
     beforeValidate: [defaults],
     beforeChange: [enforceWebinar],
     beforeDelete: [cleanUpBeforeDelete],
-    afterChange: [createMeetingWhenScheduled, removeReplacedThumbnail],
-    afterDelete: [closeMeetingAfterDelete],
+    afterChange: [createMeetingWhenScheduled, removeReplacedThumbnail, revalidateLanding],
+    afterDelete: [closeMeetingAfterDelete, revalidateLanding],
   },
   endpoints: webinarEndpoints,
   versions: false,

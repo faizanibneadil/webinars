@@ -17,6 +17,7 @@ import {
   selectedStudentsField,
   toIds,
 } from './shared'
+import { revalidateLanding } from '../lib/revalidateLanding'
 
 const read: Access = async ({ req }) => {
   if (!req.user) return false
@@ -129,7 +130,8 @@ export const Courses: CollectionConfig = {
   hooks: {
     beforeChange: [enforceCourse],
     beforeDelete: [blockDeleteWithClasses],
-    afterChange: [removeReplacedThumbnail],
+    afterChange: [removeReplacedThumbnail, revalidateLanding],
+    afterDelete: [revalidateLanding],
   },
   versions: false,
 }
