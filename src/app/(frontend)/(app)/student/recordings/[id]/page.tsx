@@ -3,9 +3,13 @@ import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import React from 'react'
 
+import { DetailLayout, StudentRow } from '@/components/student/parts'
 import { LocalTime } from '@/components/teacher/LocalTime'
-import { getPayloadClient, requireStudent } from '@/lib/student'
+import { DateBlock } from '@/components/ui/DateBlock'
+import { PageHeader } from '@/components/ui/PageHeader'
+import { Panel } from '@/components/ui/Panel'
 import { formatSeconds } from '@/lib/duration'
+import { getPayloadClient, requireStudent } from '@/lib/student'
 import { findRecordings } from '@/lib/studentData'
 import type { Webinar } from '@/payload-types'
 
@@ -27,59 +31,85 @@ export default async function WatchPage({ params }: { params: Promise<{ id: stri
   )
   const length = formatSeconds(m.recordingDuration)
   const isAudio = (m.mimeType ?? '').startsWith('audio/')
+  const course = w.course && typeof w.course === 'object' ? w.course : null
 
   return (
     <>
-      <Link className="back-link" href="/student/recordings">
-        ← All recordings
-      </Link>
-      <div className="page-head">
-        <div>
-          <h1>{w.title}</h1>
-          <p>
-            Class on <LocalTime iso={w.startTime} />
-            {length ? ` · ${length}` : ''}
-          </p>
+      <PageHeader back={{ href: '/student/recordings', label: 'All recordings' }} title={w.title} />
+      {isAudio ? (
+        <audio className="player-audio" src={m.url} controls preload="metadata" />
+      ) : (
+        <div className="player">
+          {/* Streams from /api/media/file/... which checks the student's access on every request */}
+          <video src={m.url} controls preload="metadata" playsInline />
         </div>
-      </div>
-      <div className="stack" style={{ gap: '2rem' }}>
-        {isAudio ? (
-          <audio className="player-audio" src={m.url} controls preload="metadata" />
-        ) : (
-          <div className="player">
-            {/* Streams from /api/media/file/... which checks the student's access on every request */}
-            <video src={m.url} controls preload="metadata" playsInline />
-          </div>
-        )}
-        <p className="muted small">
-          Trouble playing? Reload the page. The recording streams straight from the class storage,
-          so a slow connection may take a moment to start.{' '}
-          <Link className="link" href={`/student/classes/${w.id}`}>
-            Go to the class page
-          </Link>
-        </p>
-        {others.length ? (
-          <section>
-            <div className="section-title">
-              <h2>More from this class</h2>
-            </div>
-            <ul className="rows">
-              {others.map((r) => (
-                <li key={r.id}>
-                  <Link className="row row-link no-thumb" href={`/student/recordings/${r.id}`}>
-                    <div>
-                      <h3>
-                        Recording from <LocalTime iso={r.createdAt} mode="datetime" />
-                      </h3>
-                    </div>
-                    <span className="link small">Watch</span>
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </section>
-        ) : null}
-      </div>
+      )}
+
+      <DetailLayout
+        main={
+          <>
+            {others.length ? (
+              <Panel title="More from this class" flush>
+                <ul className="rows">
+                  {others.map((r) => {
+                    const l = formatSeconds(r.recordingDuration)
+                    return (
+                      <StudentRow
+                        key={r.id}
+                        href={`/student/recordings/${r.id}`}
+                        lead={<DateBlock iso={r.createdAt} />}
+                        title="Class recording"
+                        meta={
+                          <>
+                            Recorded <LocalTime iso={r.createdAt} />
+                            {l ? ` · ${l}` : ''}
+                          </>
+                        }
+                      />
+                    )
+                  })}
+                </ul>
+              </Panel>
+            ) : null}
+            <p className="watch-help">
+              Trouble playing? Reload the page. The recording streams from the class storage, so a
+              slow connection may take a moment to start.
+            </p>
+          </>
+        }
+        aside={
+          <Panel title="Details">
+            <dl className="facts">
+              <dt>Class</dt>
+              <dd>
+                <Link className="link" href={`/student/classes/${w.id}`}>
+                  {w.title}
+                </Link>
+              </dd>
+              {course ? (
+                <>
+                  <dt>Course</dt>
+                  <dd>
+                    <Link className="link" href={`/student/courses/${course.id}`}>
+                      {course.title}
+                    </Link>
+                  </dd>
+                </>
+              ) : null}
+              <dt>Class date</dt>
+              <dd>
+                <LocalTime iso={w.startTime} />
+              </dd>
+              {length ? (
+                <>
+                  <dt>Length</dt>
+                  <dd>{length}</dd>
+                </>
+              ) : null}
+            </dl>
+          </Panel>
+        }
+      />
     </>
   )
 }
