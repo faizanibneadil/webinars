@@ -123,7 +123,7 @@ export default async function StudentCoursePage({ params }: { params: Promise<{ 
                         href={live ? `/live/${w.id}` : undefined}
                         badge={ok ? undefined : <span className="access-note">Needs approval</span>}
                         action={
-                          live ? <span className="btn btn-primary btn-sm">Join</span> : undefined
+                          live ? <span className="btn btn-secondary btn-sm">Join</span> : undefined
                         }
                       />
                     )

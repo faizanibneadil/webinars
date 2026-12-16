@@ -181,7 +181,7 @@
 }
 
 .student-hero .next-action .btn {
-  min-height: var(--control-md);
+  min-height: var(--control-lg);
   padding: 0 var(--space-4);
   font-size: var(--fs-md);
 }
@@ -339,6 +339,7 @@
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr));
   gap: var(--space-4);
+  align-items: start;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -403,7 +404,7 @@
   line-height: 20px;
 }
 
-.bcard-body h3 {
+.bcard-body h2 {
   display: -webkit-box;
   overflow: hidden;
   font-family: var(--font-body);
@@ -543,7 +544,7 @@
     padding: 0;
   }
 
-  .bcard-body h3 {
+  .bcard-body h2 {
     grid-column: 1 / -1;
     grid-row: 1;
     display: block;
