@@ -2,10 +2,9 @@
 
 import config from '@payload-config'
 import { getCloudflareContext } from '@opennextjs/cloudflare'
-import { login } from '@payloadcms/next/auth'
 import { cookies, headers as getHeaders } from 'next/headers'
 import { getPayload, logoutOperation } from 'payload'
-import { clearAuthCookie } from 'payload/auth'
+import { clearAuthCookie, login } from 'payload/auth'
 
 import { type ActionResult, fail, ok } from '@/lib/actionResult'
 import { LOCKED_MESSAGE, LOGIN_FAILED_MESSAGE, RATE_LIMITED_MESSAGE } from '@/lib/authRules'
@@ -15,7 +14,18 @@ import { actionRequest, toActionError } from './context'
 
 // Log in, sign up and log out. The cookie is the same one POST /api/users/login sets
 // (Payload builds it from the Users auth config: HTTP-only, SameSite=Lax, Secure in
-// production, 7 days).
+// production, 7 days). `login` is Payload's server function, the one @payloadcms/next/auth
+// wraps, given a cookie writer for Next's cookies().
+
+type ServerAdapter = Parameters<typeof login>[0]['serverAdapter']
+
+/** Writes cookies with Next's cookies() (the only part of the adapter login/logout use) */
+const cookieAdapter = {
+  setCookie: async (name: string, value: string, options: object): Promise<void> => {
+    ;(await cookies()).set(name, value, options)
+  },
+  getHeaders: () => getHeaders(),
+} as unknown as ServerAdapter
 
 /** The Worker's rate limit binding, or undefined outside a Worker (local dev, tests). */
 const loginLimiter = (): RateLimiter | undefined => {
@@ -38,7 +48,7 @@ const RATE_LIMITED = fail(429, RATE_LIMITED_MESSAGE)
 const logIn = async (username: string, password: string): Promise<ActionResult<null>> => {
   if (!username || !password) return fail(401, LOGIN_FAILED_MESSAGE)
   try {
-    await login({ collection: 'users', config, username, password })
+    await login({ collection: 'users', config, username, password, serverAdapter: cookieAdapter })
     return ok(null)
   } catch (err) {
     // Same texts as the Users afterError hook gives the REST login
@@ -113,15 +123,10 @@ export async function logoutAction(): Promise<ActionResult<null>> {
   const payload = req?.payload ?? (await getPayload({ config }))
   const authConfig = payload.collections.users?.config.auth
   if (authConfig) {
-    const store = await cookies()
     await clearAuthCookie({
       authConfig,
       cookiePrefix: payload.config.cookiePrefix,
-      serverAdapter: {
-        setCookie: (name: string, value: string, options: object): void => {
-          store.set(name, value, options)
-        },
-      } as unknown as Parameters<typeof clearAuthCookie>[0]['serverAdapter'],
+      serverAdapter: cookieAdapter,
     })
   }
   return ok(null)
