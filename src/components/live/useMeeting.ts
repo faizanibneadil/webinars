@@ -295,6 +295,74 @@ export function useActiveIds(meeting: Meeting): string[] {
   }))
 }
 
+/* ---------------- class sound ---------------- */
+
+export type RemoteAudio = { key: string; track: MediaStreamTrack }
+
+type AudioRemote = Remote & {
+  audioEnabled?: boolean
+  audioTrack?: MediaStreamTrack | null
+  screenShareEnabled?: boolean
+  screenShareTracks?: { audio?: MediaStreamTrack | null }
+}
+
+const live = (t: MediaStreamTrack | null | undefined): t is MediaStreamTrack =>
+  Boolean(t) && t!.readyState !== 'ended'
+
+/**
+ * The remote audio tracks to play: every participant whose sound the SDK receives (it consumes
+ * the audio of the people on stage), mic and screen-share audio. Never your own.
+ */
+export function useRemoteAudio(meeting: Meeting): RemoteAudio[] {
+  return useSlice(meeting, 'remote-audio', () => ({
+    sources: [
+      {
+        pick: (m) => m.participants.joined,
+        events: [
+          'audioUpdate',
+          'screenShareUpdate',
+          'stageStatusUpdate',
+          'participantJoined',
+          'participantLeft',
+          'participantsCleared',
+        ],
+        // A viewer joining or leaving has no sound: skip the join wave
+        filter: ([p]) => {
+          const r = p as AudioRemote | undefined
+          return !r || Boolean(r.audioTrack || r.screenShareTracks?.audio || onStageRemote(r))
+        },
+      },
+    ],
+    read: (m) => {
+      const out: RemoteAudio[] = []
+      for (const p of remotesOf(m) as AudioRemote[]) {
+        if (!p.id) continue
+        if (p.audioEnabled && live(p.audioTrack))
+          out.push({ key: `${p.id}:mic`, track: p.audioTrack })
+        const screen = p.screenShareTracks?.audio
+        if (p.screenShareEnabled && live(screen)) out.push({ key: `${p.id}:screen`, track: screen })
+      }
+      return out.sort((a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0))
+    },
+    equal: (a, b) =>
+      a.length === b.length && a.every((x, i) => x.key === b[i].key && x.track === b[i].track),
+  }))
+}
+
+/** The speaker (audio output) picked in the Devices panel, or null for the default. */
+export function useSpeakerId(meeting: Meeting): string | null {
+  return useSlice(meeting, 'speaker-id', () => ({
+    sources: [{ pick: (m) => m.self, events: ['deviceUpdate', 'roomJoined'] }],
+    read: (m) => {
+      try {
+        return m.self.getCurrentDevices()?.speaker?.deviceId || null
+      } catch {
+        return null
+      }
+    },
+  }))
+}
+
 /* ---------------- head count ---------------- */
 
 type Count = { total: number; students: number }

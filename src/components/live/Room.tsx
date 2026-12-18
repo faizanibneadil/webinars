@@ -14,6 +14,8 @@ import { PeoplePanel, RequestsPanel } from './PeoplePanel'
 import type { Person } from './people'
 import { ConnectionBanner, RoomHeader } from './RoomHeader'
 import { type Panel, RoomPanel } from './RoomPanel'
+import { tuneSenders } from './media'
+import { playRoomAudio, RoomAudio } from './RoomAudio'
 import { errorText } from './roomUtils'
 import { Stage } from './Stage'
 import { Toasts, useToasts } from './Toasts'
@@ -25,6 +27,7 @@ import {
   presenterPeerIds,
   useBoard,
   useChatOpen,
+  useMeetingEvent,
   useSelf,
 } from './useMeeting'
 import { useRoomEvents } from './useRoomEvents'
@@ -219,10 +222,36 @@ function RoomInner({ meeting, room, role, mock, onExit, notice }: RoomProps) {
       onExit('ended')
     })
 
-  const enableSound = () => {
-    setNeedsSound(false)
-    void meeting.self.playAudio?.().catch((): undefined => undefined)
-  }
+  /* ---------- sound and sending ---------- */
+
+  const soundBlocked = useCallback(() => setNeedsSound(true), [])
+  // Runs inside a click: starts every class audio element, keeps the banner if still blocked
+  const enableSound = useCallback(() => {
+    void playRoomAudio(roomRef.current).then((ok) => setNeedsSound(!ok))
+  }, [])
+  // While sound is blocked, any click or key press in the page turns it on
+  useEffect(() => {
+    if (!needsSound) return
+    const opts = { capture: true }
+    document.addEventListener('pointerdown', enableSound, opts)
+    document.addEventListener('keydown', enableSound, opts)
+    return () => {
+      document.removeEventListener('pointerdown', enableSound, opts)
+      document.removeEventListener('keydown', enableSound, opts)
+    }
+  }, [enableSound, needsSound])
+
+  // Priorities for what you send (mic first, a shared screen sharp): after each media change,
+  // and once more shortly after (the SDK may still be creating the sender)
+  const tune = useCallback((): void => {
+    void tuneSenders(meeting)
+    window.setTimeout((): void => void tuneSenders(meeting), 1500)
+  }, [meeting])
+  useMeetingEvent(meeting.self, 'audioUpdate', tune)
+  useMeetingEvent(meeting.self, 'videoUpdate', tune)
+  useMeetingEvent(meeting.self, 'screenShareUpdate', tune)
+  useMeetingEvent(meeting.self, 'roomJoined', tune)
+  useEffect((): void => tune(), [tune])
 
   /* ---------- render ---------- */
 
@@ -249,9 +278,10 @@ function RoomInner({ meeting, room, role, mock, onExit, notice }: RoomProps) {
       <ConnectionBanner />
       {needsSound ? (
         <button type="button" className="room-banner room-banner-action" onClick={enableSound}>
-          <IconSound /> Tap to turn on class sound
+          <IconSound /> Your browser blocked the class sound. Click to enable sound
         </button>
       ) : null}
+      <RoomAudio onBlocked={soundBlocked} />
 
       <main className="room-main">
         <Stage presenter={presenter} whiteboard={room.whiteboard} />

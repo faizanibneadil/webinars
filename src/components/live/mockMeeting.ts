@@ -14,6 +14,7 @@
 //   speakerChurn(n, everyMs?) n activeSpeaker events across the people on stage
 //   score(n)                your upload quality (mediaScoreUpdate, 0-10)
 //   plugDevice()            a new camera appears (deviceListUpdate)
+//   mic(name, on?)          someone's mic on / off (remote audio track)
 //   sent                    broadcast messages sent by you, with their targets
 
 import type { RoomRole } from './types'
@@ -101,6 +102,29 @@ const canvasTrack = (
   return track
 }
 
+/**
+ * A live, silent audio track (Web Audio), standing in for a remote mic. Silent so a dev room
+ * does not beep; tests check that the room plays it (an <audio> element per track).
+ */
+let toneCtx: AudioContext | null = null
+const toneTrack = (): MediaStreamTrack | null => {
+  if (typeof window === 'undefined' || typeof AudioContext === 'undefined') return null
+  try {
+    if (!toneCtx) toneCtx = new AudioContext()
+    const osc = toneCtx.createOscillator()
+    const gain = toneCtx.createGain()
+    gain.gain.value = 0
+    const dest = toneCtx.createMediaStreamDestination()
+    osc.connect(gain).connect(dest)
+    osc.start()
+    const track = dest.stream.getAudioTracks()[0]
+    track.addEventListener('ended', () => osc.stop())
+    return track
+  } catch {
+    return null
+  }
+}
+
 /** Elements registered with register*VideoElement, kept playing the current track (like the SDK). */
 class VideoBinding {
   private els = new Set<HTMLVideoElement>()
@@ -159,7 +183,10 @@ class MockParticipant extends Emitter {
     this.presetName = opts.presenter ? 'webinar_presenter' : 'webinar_viewer'
     this._stage = opts.presenter ? 'ON_STAGE' : 'OFF_STAGE'
     if (opts.video) this.setVideo(true)
-    this.audioEnabled = !!opts.audio
+    if (opts.audio) {
+      this.audioEnabled = true
+      this.audioTrack = toneTrack()
+    }
   }
   get stageStatus() {
     return this._stage
@@ -200,9 +227,17 @@ class MockParticipant extends Emitter {
   deregisterScreenshareVideoElement(el: HTMLVideoElement) {
     this.screenEls.remove(el)
   }
+  setAudio(on: boolean) {
+    this.audioEnabled = on
+    // Like the SDK: the consumer's track stays while the mic is paused
+    if (on && !this.audioTrack) this.audioTrack = toneTrack()
+    this.room.participants.joined.emit('audioUpdate', this, {
+      audioEnabled: on,
+      audioTrack: this.audioTrack,
+    })
+  }
   async disableAudio() {
-    this.audioEnabled = false
-    this.room.participants.joined.emit('audioUpdate', this, { audioEnabled: false })
+    this.setAudio(false)
   }
   async disableVideo() {
     this.setVideo(false)
@@ -214,10 +249,7 @@ class MockParticipant extends Emitter {
   /** Test helper: the student turns on media the teacher did not allow (console trick). */
   cheat(kind: 'audio' | 'video') {
     if (kind === 'video') this.setVideo(true)
-    else {
-      this.audioEnabled = true
-      this.room.participants.joined.emit('audioUpdate', this, { audioEnabled: true })
-    }
+    else this.setAudio(true)
   }
 }
 
@@ -335,6 +367,10 @@ class MockSelf extends Emitter {
   }
   async setDevice() {}
   async playAudio() {}
+  /** The SDK's producers (senders); the mock sends nothing */
+  get producers(): unknown[] {
+    return []
+  }
   setStage(s: string) {
     this._stage = s
     if (s !== 'ON_STAGE') {
@@ -483,10 +519,7 @@ export class MockMeeting {
         const p = joined.toArray().find((x) => x.userId === uid)
         if (p) {
           p.setStageStatus('ON_STAGE')
-          room.later(600, () => {
-            p.audioEnabled = true
-            joined.emit('audioUpdate', p, { audioEnabled: true })
-          })
+          room.later(600, () => p.setAudio(true))
         }
       }
       stage.emit('stageAccessRequestUpdate', room.requests)
@@ -506,7 +539,7 @@ export class MockMeeting {
       for (const uid of userIds) {
         const p = joined.toArray().find((x) => x.userId === uid)
         if (p) {
-          p.audioEnabled = false
+          p.setAudio(false)
           p.setVideo(false)
           p.setStageStatus('OFF_STAGE')
         }
@@ -799,6 +832,12 @@ export class MockMeeting {
         room.stage.emit('stageRequestRejected')
         room.self.setStage('OFF_STAGE')
       },
+      /** Someone's mic on or off (their sound plays through the room's <audio> elements) */
+      mic: (name: string, on = true) =>
+        room.participants.joined
+          .toArray()
+          .find((p) => p.name === name)
+          ?.setAudio(on),
       mediaError: (kind = 'video') =>
         room.self.emit('mediaPermissionError', { message: 'DENIED', kind, constraints: {} }),
     }

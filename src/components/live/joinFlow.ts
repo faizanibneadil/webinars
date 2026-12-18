@@ -9,6 +9,7 @@
 
 import { ApiError } from '@/lib/api'
 
+import { SCREENSHARE_CONSTRAINTS } from './media'
 import type { RoomClass, RoomRole } from './types'
 import { WHITEBOARD_PLUGIN_ID, WHITEBOARD_URL } from './types'
 import type { Meeting } from './useMeeting'
@@ -155,6 +156,8 @@ export async function initClient(
     defaults: {
       audio: canProduce && devices.audio,
       video: canProduce && devices.video,
+      // The SDK ignores the preset's screenshare settings (5 fps cap otherwise)
+      mediaConfiguration: { screenshare: SCREENSHARE_CONSTRAINTS },
       plugins: room.whiteboard
         ? [
             {

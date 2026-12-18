@@ -19,6 +19,7 @@ import {
   postJoin,
   preloadSdk,
 } from './joinFlow'
+import { unlockAudio } from './media'
 import { Room } from './Room'
 import type { RoomClass, RoomRole } from './types'
 import type { Meeting } from './useMeeting'
@@ -219,7 +220,12 @@ export function LiveRoom({
     },
     [joinFlow, toPhase],
   )
-  const connect = useCallback((): void => void connectWith({}), [connectWith])
+  // A click (Join, Try again, Join again): unlock sound in the click itself, so the class sound
+  // can start without another click once the room opens
+  const connect = useCallback((): void => {
+    unlockAudio()
+    void connectWith({})
+  }, [connectWith])
 
   // Waiting room: poll the cheap status endpoint (10-15 s, jittered, only while visible) and
   // join only once the class is live. No /join calls while waiting.
