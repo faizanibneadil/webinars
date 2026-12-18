@@ -14,6 +14,7 @@
  * admin         admin pages
  * live          live class room
  * status-pages  not found / error
+ * loading       loading skeletons (loading.tsx, Suspense fallbacks)
  */
 @import './styles/tokens.css';
 @import './styles/base.css';
@@ -27,3 +28,4 @@
 @import './styles/admin.css';
 @import './styles/live.css';
 @import './styles/status-pages.css';
+@import './styles/loading.css';
