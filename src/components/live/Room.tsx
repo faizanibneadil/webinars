@@ -247,9 +247,12 @@ function RoomInner({ meeting, room, role, mock, onExit, notice }: RoomProps) {
     if (!needsSound) return
     const opts = { capture: true }
     document.addEventListener('pointerdown', enableSound, opts)
+    // iOS Safari only treats click/touchend as a gesture that may start playback
+    document.addEventListener('click', enableSound, opts)
     document.addEventListener('keydown', enableSound, opts)
     return () => {
       document.removeEventListener('pointerdown', enableSound, opts)
+      document.removeEventListener('click', enableSound, opts)
       document.removeEventListener('keydown', enableSound, opts)
     }
   }, [enableSound, needsSound])
@@ -294,7 +297,7 @@ function RoomInner({ meeting, room, role, mock, onExit, notice }: RoomProps) {
       <ConnectionBanner />
       {needsSound ? (
         <button type="button" className="room-banner room-banner-action" onClick={enableSound}>
-          <IconSound /> Your browser blocked the class sound. Click to enable sound
+          <IconSound /> Your browser blocked the class sound. Tap here to turn it on
         </button>
       ) : null}
       <RoomAudio onBlocked={soundBlocked} />

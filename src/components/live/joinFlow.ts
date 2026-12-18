@@ -165,6 +165,8 @@ export async function initClient(
 ): Promise<Meeting> {
   const { default: RealtimeKitClient } = await loadSdk()
   const canProduce = join.role === 'presenter'
+  // Class sound is played by RoomAudio.tsx. Don't turn on modules.experimentalAudioPlayback or
+  // add the RTK UI kit: every voice would then play twice.
   return RealtimeKitClient.init({
     authToken: join.authToken,
     defaults: {
