@@ -106,9 +106,11 @@ const definition = (
       show_participant_list: true,
       is_recorder: false,
       recorder_type: 'NONE',
-      // Students wait until a teacher (accept_waiting_requests) lets them in; teachers' clients
-      // re-admit a student they already let in this session when that student rejoins
-      // (WaitingRoomManager). Teachers never wait.
+      // Students wait until a teacher (accept_waiting_requests) lets them in. SKIP_ON_ACCEPT:
+      // a host's permission is needed only the first time (Dyte/RealtimeKit docs:
+      // "skipOnAccept"); ON_PRIVILEGED_USER_ENTRY would let everyone in as soon as a teacher is
+      // there. Teachers' clients also re-admit a student they already let in this session
+      // (WaitingRoom.tsx useAdmission), in case RealtimeKit asks again. Teachers never wait.
       waiting_room_type: presenter ? 'SKIP' : 'SKIP_ON_ACCEPT',
       media: {
         audio: { can_produce: produce },
