@@ -152,7 +152,10 @@ export default async function StudentHome() {
               </p>
             )}
           </Section>
-          <TeacherRequest userId={user.id} status={user.teacherStatus} />
+          {/* Asking to teach lives on /become-a-teacher (footer link); here only show its outcome */}
+          {user.teacherStatus && user.teacherStatus !== 'none' ? (
+            <TeacherRequest userId={user.id} status={user.teacherStatus} />
+          ) : null}
         </div>
       </div>
     </>

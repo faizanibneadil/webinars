@@ -4,7 +4,7 @@ import React, { useState } from 'react'
 
 import { api } from '@/lib/api'
 
-import { IconLogOut, IconMore, IconSettings, IconUserPlus } from '../ui/icons'
+import { IconLogOut, IconMore } from '../ui/icons'
 import { Menu, MenuItem, MenuLabel, MenuSeparator } from '../ui/Menu'
 
 export type AccountInfo = {
@@ -12,11 +12,9 @@ export type AccountInfo = {
   roleLabel: string
   initials: string
   isAdmin: boolean
-  /** Students who have not asked yet get a "Request teacher access" link */
-  canRequestTeaching: boolean
 }
 
-/** Account block: avatar + name + role, with a menu (Admin panel, teacher access, Log out). */
+/** Account block: avatar + name + role, with a menu (Log out). No Payload admin or teacher-request links here on purpose. */
 export function AccountMenu({
   account,
   variant,
@@ -49,17 +47,6 @@ export function AccountMenu({
           <MenuSeparator />
         </>
       ) : null}
-      {account.isAdmin ? (
-        <MenuItem href="/admin" external icon={<IconSettings />}>
-          Admin panel
-        </MenuItem>
-      ) : null}
-      {account.canRequestTeaching ? (
-        <MenuItem href="/student#teacher-access" icon={<IconUserPlus />}>
-          Request teacher access
-        </MenuItem>
-      ) : null}
-      {account.isAdmin || account.canRequestTeaching ? <MenuSeparator /> : null}
       <MenuItem onSelect={logout} disabled={leaving} icon={<IconLogOut />}>
         {leaving ? 'Logging out…' : 'Log out'}
       </MenuItem>

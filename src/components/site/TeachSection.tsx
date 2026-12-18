@@ -1,4 +1,3 @@
-import Link from 'next/link'
 import React from 'react'
 
 import { IconCheck } from '../ui/icons'
@@ -21,12 +20,6 @@ export const TeachSection = () => (
           Teachers are invited and approved by the admin, so students always know who is teaching
           them.
         </p>
-        <div className="cta-with-note">
-          <Link className="btn btn-dark btn-lg" href="/signup?as=teacher">
-            Apply to teach
-          </Link>
-          <p className="note">Your account starts as pending until the admin approves it.</p>
-        </div>
       </div>
       <ul className="checks">
         {points.map((p) => (

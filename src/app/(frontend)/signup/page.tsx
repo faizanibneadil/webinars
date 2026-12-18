@@ -16,6 +16,8 @@ export default async function SignupPage({
 }) {
   const params = await searchParams
   const next = safeNext(params.next)
+  // Old "sign up as teacher" links now go to the separate teacher application page
+  if (params.as === 'teacher') redirect('/become-a-teacher')
   const user = await getSessionUser()
   if (user) redirect(next ?? homePathFor(user))
 
@@ -23,14 +25,14 @@ export default async function SignupPage({
     <AuthShell
       title="Create your account"
       intro="It is free. No email or payment needed."
-      sideTitle="Learn and teach live, from anywhere"
+      sideTitle="Learn live, from anywhere"
       sidePoints={[
         'Live classes with whiteboard, chat and raised hands.',
         'Recordings to watch again after class.',
-        'Teachers can run full courses or single classes.',
+        'Join single classes or full courses.',
       ]}
     >
-      <SignupForm initialAs={params.as === 'teacher' ? 'teacher' : 'student'} next={next} />
+      <SignupForm next={next} />
     </AuthShell>
   )
 }

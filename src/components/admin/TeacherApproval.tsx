@@ -3,8 +3,8 @@
 import { useRouter } from 'next/navigation'
 import React, { useRef, useState, useTransition } from 'react'
 
-import { IconCheck, IconExternal, IconUserPlus, IconX } from '@/components/ui/icons'
-import { Menu, MenuItem, MenuSeparator } from '@/components/ui/Menu'
+import { IconCheck, IconUserPlus, IconX } from '@/components/ui/icons'
+import { Menu, MenuItem } from '@/components/ui/Menu'
 import { api } from '@/lib/api'
 
 import { ConfirmDialog } from './ConfirmDialog'
@@ -21,7 +21,7 @@ type Asking = 'make-teacher' | 'remove' | null
  *
  * Layout: one visible main action ("Approve" or "Make teacher") as a small button, Reject
  * as a quiet button when `showReject` (request lists), and everything else in an overflow
- * menu (Edit in Payload, Reject, Let them ask again, Remove teacher access).
+ * menu (Reject, Let them ask again, Remove teacher access).
  */
 export function TeacherApproval({
   id,
@@ -49,8 +49,6 @@ export function TeacherApproval({
   const [asking, setAsking] = useState<Asking>(null)
   const [error, setError] = useState<string | null>(null)
   const [refreshing, startRefresh] = useTransition()
-
-  const editHref = `/admin/collections/users/${id}`
 
   async function run(key: Busy, fn: () => Promise<unknown>) {
     setBusy(key)
@@ -85,6 +83,9 @@ export function TeacherApproval({
 
   const off = busy !== null || refreshing
   const isAdmin = role === 'admin'
+  const canReject = !isAdmin && status === 'pending' && !showReject
+  const canReset = !isAdmin && (status === 'rejected' || status === 'removed')
+  const canRemove = !isAdmin && status === 'approved'
   const canApprove =
     !isAdmin && (status === 'pending' || status === 'rejected' || status === 'removed')
   const classWord =
@@ -124,29 +125,22 @@ export function TeacherApproval({
         </button>
       ) : null}
 
-      {menu ? (
+      {menu && (canReject || canReset || canRemove) ? (
         <Menu label={`More actions for ${name}`}>
-          {/* Payload admin has its own root layout: full page load */}
-          <MenuItem href={editHref} external icon={<IconExternal />}>
-            Edit in Payload
-          </MenuItem>
-          {!isAdmin && status === 'pending' && !showReject ? (
+          {canReject ? (
             <MenuItem icon={<IconX />} disabled={off} onSelect={() => set('rejected')}>
               Reject request
             </MenuItem>
           ) : null}
-          {!isAdmin && (status === 'rejected' || status === 'removed') ? (
+          {canReset ? (
             <MenuItem icon={<IconUserPlus />} disabled={off} onSelect={() => set('none')}>
               Let them ask again
             </MenuItem>
           ) : null}
-          {!isAdmin && status === 'approved' ? (
-            <>
-              <MenuSeparator />
-              <MenuItem danger icon={<IconX />} disabled={off} onSelect={() => setAsking('remove')}>
-                Remove teacher access
-              </MenuItem>
-            </>
+          {canRemove ? (
+            <MenuItem danger icon={<IconX />} disabled={off} onSelect={() => setAsking('remove')}>
+              Remove teacher access
+            </MenuItem>
           ) : null}
         </Menu>
       ) : null}

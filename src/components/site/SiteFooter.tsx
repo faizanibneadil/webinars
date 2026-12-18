@@ -20,9 +20,9 @@ export const SiteFooter = () => (
         <Link href="/#classes">Classes</Link>
         <Link href="/#how-it-works">How it works</Link>
         <Link href="/#questions">Questions</Link>
-        <Link href="/#teach">Teach here</Link>
         <Link href="/login">Log in</Link>
         <Link href="/signup">Sign up</Link>
+        <Link href="/become-a-teacher">Become a teacher</Link>
         {site.contactUrl ? <a href={site.contactUrl}>Contact</a> : null}
       </nav>
       <p className="footer-legal">

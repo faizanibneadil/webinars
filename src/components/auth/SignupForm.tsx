@@ -9,8 +9,11 @@ import { USERNAME_HINT, USERNAME_PATTERN } from '@/lib/username'
 
 type As = 'student' | 'teacher'
 
-export function SignupForm({ initialAs, next }: { initialAs: As; next: string | null }) {
-  const [as, setAs] = useState<As>(initialAs)
+/**
+ * Account sign-up. `/signup` always makes a student account; only the separate
+ * `/become-a-teacher` page passes as="teacher" (a student account with a pending teacher request).
+ */
+export function SignupForm({ as = 'student', next }: { as?: As; next: string | null }) {
   const [error, setError] = useState<string | null>(null)
   const [fields, setFields] = useState<FieldErrors>({})
   const [pending, setPending] = useState(false)
@@ -108,39 +111,6 @@ export function SignupForm({ initialAs, next }: { initialAs: As; next: string | 
       ) : null}
 
       <div className="field">
-        <span className="label" id="as-label">
-          I want to
-        </span>
-        <div className="segmented block" role="radiogroup" aria-labelledby="as-label">
-          <label>
-            <input
-              type="radio"
-              name="as"
-              value="student"
-              checked={as === 'student'}
-              onChange={() => setAs('student')}
-            />
-            Learn
-          </label>
-          <label>
-            <input
-              type="radio"
-              name="as"
-              value="teacher"
-              checked={as === 'teacher'}
-              onChange={() => setAs('teacher')}
-            />
-            Teach
-          </label>
-        </div>
-        {as === 'teacher' ? (
-          <div className="alert alert-warning" style={{ marginTop: '0.5rem' }}>
-            Teacher accounts need admin approval. Until then you can use the site as a student.
-          </div>
-        ) : null}
-      </div>
-
-      <div className="field">
         <label htmlFor="name">Full name</label>
         <input
           className="input"
@@ -200,12 +170,21 @@ export function SignupForm({ initialAs, next }: { initialAs: As; next: string | 
         {pending
           ? 'Creating account…'
           : as === 'teacher'
-            ? 'Create teacher account'
+            ? 'Send teacher application'
             : 'Create student account'}
       </button>
       <p className="small muted">
         Already have an account?{' '}
-        <Link className="link" href={next ? `/login?next=${encodeURIComponent(next)}` : '/login'}>
+        <Link
+          className="link"
+          href={
+            as === 'teacher'
+              ? '/login?next=/become-a-teacher'
+              : next
+                ? `/login?next=${encodeURIComponent(next)}`
+                : '/login'
+          }
+        >
           Log in
         </Link>
       </p>

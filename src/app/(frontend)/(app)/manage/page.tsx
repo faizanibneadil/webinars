@@ -14,7 +14,6 @@ import {
   IconCalendar,
   IconCheck,
   IconChevronRight,
-  IconExternal,
   IconInbox,
   IconPresent,
   IconUsers,
@@ -318,15 +317,6 @@ export default async function AdminHome() {
                     <span>Teaching area</span>
                     <IconChevronRight />
                   </Link>
-                </li>
-                <li>
-                  {/* Payload admin has its own root layout: full page load */}
-                  {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
-                  <a href="/admin">
-                    <IconExternal />
-                    <span>Open Payload admin</span>
-                    <IconChevronRight />
-                  </a>
                 </li>
               </ul>
             </Panel>
