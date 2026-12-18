@@ -4,7 +4,8 @@ import { useRouter } from 'next/navigation'
 import React, { useState, useTransition } from 'react'
 
 import { Panel } from '@/components/ui/Panel'
-import { api } from '@/lib/api'
+import { useServerActions } from '@/components/actions/ServerActionsProvider'
+import { unwrap } from '@/lib/unwrap'
 import { formatSeconds } from '@/lib/duration'
 
 import { liveErrorText } from './errors'
@@ -41,6 +42,7 @@ export function RecordingsPanel({
   realtimeReady: boolean
 }) {
   const router = useRouter()
+  const { media, live } = useServerActions()
   const [items, setItems] = useState(recordings)
   const [syncing, setSyncing] = useState(false)
   const [message, setMessage] = useState<{
@@ -61,10 +63,7 @@ export function RecordingsPanel({
     setToggling(item.id)
     setMessage(null)
     try {
-      await api(`/media/${item.id}`, {
-        method: 'PATCH',
-        body: { showToStudents: !item.showToStudents },
-      })
+      await unwrap(media.setRecordingVisibility(item.id, !item.showToStudents))
       setItems((list) =>
         list.map((r) => (r.id === item.id ? { ...r, showToStudents: !r.showToStudents } : r)),
       )
@@ -79,10 +78,7 @@ export function RecordingsPanel({
     setSyncing(true)
     setMessage(null)
     try {
-      const res = await api<{ results: unknown[] }>(`/webinars/${webinarId}/recordings/sync`, {
-        method: 'POST',
-        body: {},
-      })
+      const res = await unwrap(live.syncRecordings(webinarId))
       setMessage({
         kind: 'success',
         text: res.results.length

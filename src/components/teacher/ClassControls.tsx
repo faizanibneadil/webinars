@@ -7,7 +7,8 @@ import React, { useEffect, useRef, useState, useTransition } from 'react'
 import { DateBlock } from '@/components/ui/DateBlock'
 import { IconArrowLeft, IconX } from '@/components/ui/icons'
 import { Menu, MenuItem } from '@/components/ui/Menu'
-import { api } from '@/lib/api'
+import { useServerActions } from '@/components/actions/ServerActionsProvider'
+import { unwrap } from '@/lib/unwrap'
 
 import { NOT_SET_UP, liveErrorText } from './errors'
 
@@ -43,6 +44,7 @@ export function ClassControls({
   meta: React.ReactNode
 }) {
   const router = useRouter()
+  const { live: liveActions, webinars } = useServerActions()
   const [busy, setBusy] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
@@ -74,22 +76,21 @@ export function ClassControls({
   const start = (restart = false) =>
     run(
       'start',
-      () =>
-        api(`/webinars/${id}/start`, { method: 'POST', body: restart ? { restart: true } : {} }),
+      () => unwrap(liveActions.start(id, { restart })),
       'The class is live. Use \u201cEnter class\u201d to go in.',
     )
   const end = () =>
     run(
       'end',
-      () => api(`/webinars/${id}/end`, { method: 'POST', body: {} }),
+      () => unwrap(liveActions.end(id)),
       'The class has ended. Recordings appear below once they are ready.',
     )
   const setStatus = (next: Status, done: string) =>
-    run(next, () => api(`/webinars/${id}`, { method: 'PATCH', body: { status: next } }), done)
+    run(next, () => unwrap(webinars.setStatus(id, next)), done)
   const remove = async () => {
     setError(null)
     try {
-      await api(`/webinars/${id}`, { method: 'DELETE' })
+      await unwrap(webinars.remove(id))
       router.push('/teacher/classes')
       router.refresh()
     } catch (err) {
@@ -291,19 +292,20 @@ export function ClassControls({
 type RecState = { recording: { id: string; status: string } | null }
 
 function RecordingToggle({ id }: { id: number }) {
+  const { live } = useServerActions()
   const [state, setState] = useState<RecState | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
     let stop = false
-    api<RecState>(`/webinars/${id}/recording`)
+    unwrap(live.getRecording(id))
       .then((res) => !stop && setState(res))
       .catch((err) => !stop && setError(liveErrorText(err)))
     return () => {
       stop = true
     }
-  }, [id])
+  }, [id, live])
 
   const recording = state?.recording && state.recording.status === 'RECORDING'
 
@@ -311,12 +313,7 @@ function RecordingToggle({ id }: { id: number }) {
     setBusy(true)
     setError(null)
     try {
-      setState(
-        await api<RecState>(`/webinars/${id}/recording`, {
-          method: 'POST',
-          body: { action: recording ? 'stop' : 'start' },
-        }),
-      )
+      setState(await unwrap(live.setRecording(id, recording ? 'stop' : 'start')))
     } catch (err) {
       setError(liveErrorText(err))
     } finally {

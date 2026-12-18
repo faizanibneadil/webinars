@@ -3,15 +3,21 @@
 import { useRouter } from 'next/navigation'
 import React, { useState } from 'react'
 
-import { api } from '@/lib/api'
+import { useServerActions } from '@/components/actions/ServerActionsProvider'
+import { unwrap } from '@/lib/unwrap'
 import { site } from '@/lib/site'
 import type { User } from '@/payload-types'
 
-type Props = { userId: number; status: User['teacherStatus'] }
+type Props = {
+  /** The logged-in user (the request is always for yourself) */
+  userId?: number
+  status: User['teacherStatus']
+}
 
 /** Lets a student ask to become a teacher (an admin approves it under /manage/teachers). */
-export function TeacherRequest({ userId, status }: Props) {
+export function TeacherRequest({ status }: Props) {
   const router = useRouter()
+  const { users } = useServerActions()
   const [pending, setPending] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -19,7 +25,7 @@ export function TeacherRequest({ userId, status }: Props) {
     setPending(true)
     setError(null)
     try {
-      await api(`/users/${userId}`, { method: 'PATCH', body: { teacherStatus: 'pending' } })
+      await unwrap(users.requestTeacherAccess())
       router.refresh()
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not send your request.')

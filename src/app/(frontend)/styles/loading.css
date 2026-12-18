@@ -1,0 +1,250 @@
+/* ============================================================
+ * Loading skeletons (loading.tsx files, <Suspense> fallbacks)
+ * Components: src/components/ui/Skeleton.tsx. The skeletons reuse the real layout classes,
+ * so this file only draws the placeholder bars and blocks.
+ * ============================================================ */
+
+.skel-region {
+  --skel-base: color-mix(in srgb, var(--line-strong) 62%, transparent);
+  --skel-shine: rgb(255 255 255 / 0.55);
+}
+
+.skel,
+.skel-line::before {
+  background-color: var(--skel-base, var(--line));
+  background-image: linear-gradient(
+    100deg,
+    transparent 20%,
+    var(--skel-shine, rgb(255 255 255 / 0.55)) 50%,
+    transparent 80%
+  );
+  background-repeat: no-repeat;
+  background-size: 200% 100%;
+  background-position: 150% 0;
+}
+
+/* On board (dark green) surfaces */
+.skel.skel-dark,
+.skel-line.skel-dark::before {
+  background-color: rgb(255 255 255 / 0.12);
+  background-image: linear-gradient(
+    100deg,
+    transparent 20%,
+    rgb(255 255 255 / 0.1) 50%,
+    transparent 80%
+  );
+}
+
+.skel {
+  display: block;
+  flex: none;
+  border-radius: var(--radius-md);
+}
+
+/* A text line: one line-height tall, the bar sits in the middle like the x-height of text */
+.skel-line {
+  position: relative;
+  display: block;
+  max-width: 100%;
+  height: 1lh;
+}
+
+.skel-line.is-inline {
+  display: inline-block;
+  vertical-align: top;
+}
+
+.skel-line::before {
+  content: '';
+  position: absolute;
+  inset: 0.24lh 0;
+  border-radius: var(--radius-xs);
+}
+
+.skel-text {
+  display: grid;
+  justify-self: stretch;
+  width: 100%;
+}
+
+.skel-grow {
+  flex: 1;
+  min-width: 0;
+  width: 100%;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  /* Fade in after a beat, so fast loads do not flash a skeleton */
+  .skel-region .skel-visual {
+    animation: skel-in 240ms 120ms var(--ease) both;
+  }
+
+  .skel,
+  .skel-line::before {
+    animation: skel-shimmer 1.6s ease-in-out infinite;
+  }
+}
+
+@keyframes skel-shimmer {
+  from {
+    background-position: 150% 0;
+  }
+
+  to {
+    background-position: -50% 0;
+  }
+}
+
+@keyframes skel-in {
+  from {
+    opacity: 0;
+  }
+}
+
+/* Forced colors: keep the shapes visible */
+@media (forced-colors: active) {
+  .skel,
+  .skel-line::before {
+    border: 1px solid CanvasText;
+    background: Canvas;
+  }
+}
+
+/* ---------- Blocks with the sizes of the real elements ---------- */
+
+.skel-date {
+  width: 44px;
+  height: 44px;
+}
+
+.skel-thumb {
+  width: 40px;
+  height: 40px;
+}
+
+.skel-avatar {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+}
+
+.skel-pill {
+  height: 22px;
+  border-radius: var(--radius-full);
+}
+
+.skel-btn {
+  height: var(--control-md);
+}
+
+.skel-btn.is-sm {
+  height: var(--control-sm);
+}
+
+.skel-btn.is-lg {
+  height: var(--control-lg);
+}
+
+.skel-input {
+  width: 100%;
+  height: var(--control-md);
+}
+
+.skel-textarea {
+  height: 96px;
+}
+
+.skel-media {
+  width: 100%;
+  border-radius: 0;
+}
+
+.skel-row-actions {
+  display: flex;
+  justify-content: flex-end;
+}
+
+/* Phones: admin tables turn into rows; the action sits under the name like the real one */
+@media (width < 640px) {
+  .admin-table td.col-actions .skel-row-actions {
+    flex-basis: 100%;
+    justify-content: flex-start;
+    padding-left: 40px;
+  }
+}
+
+/* Page header: the title block takes the free width, actions stay on the right */
+.skel-page-head > .skel-grow {
+  flex: 1 1 160px;
+}
+
+.skel-page-head .detail-title > div {
+  flex: 1;
+  min-width: 0;
+}
+
+/* Tabs: the same height as a tab link */
+.skel-tab {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--control-md);
+  padding: 0 var(--space-2);
+}
+
+.skel-tab:first-child {
+  box-shadow: inset 0 -2px 0 var(--line-strong);
+}
+
+.skel-table td,
+.skel-table th {
+  min-width: 64px;
+}
+
+/* Forms */
+.skel-preview {
+  width: 120px;
+  aspect-ratio: 16 / 9;
+}
+
+.skel-switch {
+  width: 36px;
+  height: 20px;
+  border-radius: var(--radius-full);
+}
+
+/* Recording player: the 16:9 frame of the video */
+.skel-player .skel-media {
+  aspect-ratio: 16 / 9;
+  max-height: 72vh;
+}
+
+/* Admin quick links: same height as a link row */
+.skel-link {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 var(--space-4);
+}
+
+@media (width >= 1024px) {
+  .skel-link {
+    padding-inline: var(--space-5);
+  }
+}
+
+/* ---------- Auth pages ---------- */
+
+.auth .skel-input,
+.auth .skel-btn.is-lg {
+  height: 48px;
+}
+
+/* ---------- Live class room (dark) ---------- */
+
+.room-loading .room-screen-body {
+  width: min(480px, 100%);
+}
+
+.room-loading .skel-line {
+  margin-inline: auto;
+}

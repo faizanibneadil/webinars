@@ -19,10 +19,34 @@ export const getUserFromHeaders = async (
   return (user as User | null) ?? null
 }
 
+/**
+ * The request headers for Payload's auth, from Next's `headers()`. A same-origin `Origin`
+ * header is left out: server action requests (POST to the page URL) send one, and Payload
+ * only accepts the login cookie when that Origin is in its CSRF list, which a Preview's
+ * workers.dev URL or a local dev port can't be in. Without it Payload checks Sec-Fetch-Site
+ * (same-origin) instead. Next itself refuses server actions whose Origin doesn't match the
+ * host, and a cross-site Origin is kept, so Payload still refuses those.
+ */
+export const authHeaders = (incoming: Headers): Headers => {
+  const origin = incoming.get('origin')
+  if (!origin) return incoming
+  const host = (incoming.get('x-forwarded-host') || incoming.get('host'))?.split(',')[0].trim()
+  let originHost: string | null = null
+  try {
+    originHost = new URL(origin).host
+  } catch {
+    return incoming
+  }
+  if (!host || originHost !== host) return incoming
+  const headers = new Headers(incoming)
+  headers.delete('origin')
+  return headers
+}
+
 /** The logged-in user for this request (Payload HTTP-only cookie), or null. Cached per request. */
 export const getSessionUser = cache(async (): Promise<User | null> => {
   const payload = await getPayload({ config })
-  return getUserFromHeaders(payload, await getHeaders())
+  return getUserFromHeaders(payload, authHeaders(await getHeaders()))
 })
 
 /** Where a user lands after login. */

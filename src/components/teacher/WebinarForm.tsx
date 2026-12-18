@@ -3,7 +3,9 @@
 import { useRouter } from 'next/navigation'
 import React, { useState, useSyncExternalStore } from 'react'
 
-import { ApiError, api } from '@/lib/api'
+import { useServerActions } from '@/components/actions/ServerActionsProvider'
+import type { WebinarInput } from '@/actions/webinars'
+import { ApiError, unwrap } from '@/lib/unwrap'
 
 import { AccessChoices, type AccessMode } from './AccessChoices'
 import { PeoplePicker, type PickedPerson } from './PeoplePicker'
@@ -65,6 +67,7 @@ export function WebinarForm({
   hostId: number | null
 }) {
   const router = useRouter()
+  const { webinars } = useServerActions()
   const isEdit = Boolean(initial.id)
   const [v, setV] = useState(initial)
   // The server renders in UTC and the browser in its own time zone, so the start time
@@ -131,7 +134,7 @@ export function WebinarForm({
     setFormError(null)
     if (Object.keys(errs).length) return
 
-    const body: Record<string, unknown> = {
+    const body: WebinarInput = {
       title: v.title.trim(),
       description: v.description.trim() || null,
       topic: v.topic.trim() || null,
@@ -148,11 +151,8 @@ export function WebinarForm({
 
     setSaving(nextStatus ?? 'save')
     try {
-      const res = await api<{ doc: { id: number } }>(isEdit ? `/webinars/${v.id}` : '/webinars', {
-        method: isEdit ? 'PATCH' : 'POST',
-        body,
-      })
-      router.push(`/teacher/classes/${res.doc.id}`)
+      const saved = await unwrap(webinars.save(isEdit ? v.id! : null, body))
+      router.push(`/teacher/classes/${saved.id}`)
       router.refresh()
     } catch (err) {
       if (err instanceof ApiError) {

@@ -2,7 +2,8 @@
 
 import React, { useId, useRef, useState } from 'react'
 
-import { uploadImage } from '@/lib/api'
+import { useServerActions } from '@/components/actions/ServerActionsProvider'
+import { unwrap } from '@/lib/unwrap'
 
 export type Thumb = { id: number; url?: string | null } | null
 
@@ -19,6 +20,7 @@ export function ThumbnailField({
   alt: string
 }) {
   const id = useId()
+  const { media } = useServerActions()
   const input = useRef<HTMLInputElement>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -30,7 +32,10 @@ export function ThumbnailField({
     if (file.size > MAX_MB * 1024 * 1024) return setError(`Image must be under ${MAX_MB} MB.`)
     setBusy(true)
     try {
-      const doc = await uploadImage(file, alt || file.name)
+      const form = new FormData()
+      form.append('file', file)
+      form.append('alt', alt || file.name)
+      const doc = await unwrap(media.uploadImage(form))
       onChange({ id: doc.id, url: doc.url })
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Upload failed.')

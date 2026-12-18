@@ -3,7 +3,8 @@
 import { useRouter } from 'next/navigation'
 import React, { useState, useTransition } from 'react'
 
-import { api } from '@/lib/api'
+import { useServerActions } from '@/components/actions/ServerActionsProvider'
+import { unwrap } from '@/lib/unwrap'
 
 type State = { id: number; status: 'pending' | 'approved' | 'rejected' } | 'none'
 
@@ -21,6 +22,7 @@ export function EnrollButton({
   state: State
 }) {
   const router = useRouter()
+  const { enrollments } = useServerActions()
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [refreshing, startRefresh] = useTransition()
@@ -40,8 +42,10 @@ export function EnrollButton({
   }
 
   const request = () =>
-    run(() => api('/enrollments', { method: 'POST', body: { [kind]: targetId } }))
-  const withdraw = (id: number) => run(() => api(`/enrollments/${id}`, { method: 'DELETE' }))
+    run(() =>
+      unwrap(enrollments.request(kind === 'course' ? { course: targetId } : { webinar: targetId })),
+    )
+  const withdraw = (id: number) => run(() => unwrap(enrollments.withdraw(id)))
   const working = busy || refreshing
 
   let body: React.ReactNode

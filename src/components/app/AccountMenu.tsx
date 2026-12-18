@@ -2,7 +2,7 @@
 
 import React, { useState } from 'react'
 
-import { api } from '@/lib/api'
+import { useServerActions } from '@/components/actions/ServerActionsProvider'
 
 import { IconLogOut, IconMore } from '../ui/icons'
 import { Menu, MenuItem, MenuLabel, MenuSeparator } from '../ui/Menu'
@@ -22,12 +22,13 @@ export function AccountMenu({
   account: AccountInfo
   variant: 'sidebar' | 'topbar'
 }) {
+  const { auth } = useServerActions()
   const [leaving, setLeaving] = useState(false)
 
   async function logout() {
     setLeaving(true)
     try {
-      await api('/users/logout', { method: 'POST' })
+      await auth.logout()
     } catch {
       // Cookie may already be gone; continue to the home page either way
     }

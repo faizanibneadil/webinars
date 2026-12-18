@@ -3,12 +3,14 @@
 import { useRouter } from 'next/navigation'
 import React, { useState } from 'react'
 
-import { api } from '@/lib/api'
+import { useServerActions } from '@/components/actions/ServerActionsProvider'
+import { unwrap } from '@/lib/unwrap'
 
 import { ConfirmButton } from './ConfirmButton'
 
 export function DeleteCourseButton({ id }: { id: number }) {
   const router = useRouter()
+  const { courses } = useServerActions()
   const [error, setError] = useState<string | null>(null)
   return (
     <div className="danger-action">
@@ -19,7 +21,7 @@ export function DeleteCourseButton({ id }: { id: number }) {
         onConfirm={async () => {
           setError(null)
           try {
-            await api(`/courses/${id}`, { method: 'DELETE' })
+            await unwrap(courses.remove(id))
             router.push('/teacher/courses')
             router.refresh()
           } catch (err) {

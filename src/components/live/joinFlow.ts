@@ -7,7 +7,8 @@
 // (camera / mic permission prompt included) while the user reads the lobby. The click then
 // only joins the room.
 
-import { ApiError } from '@/lib/api'
+import type { ServerActions } from '@/actions'
+import { ApiError, unwrap } from '@/lib/unwrap'
 
 import { SCREENSHARE_CONSTRAINTS } from './media'
 import type { RoomClass, RoomRole } from './types'
@@ -94,61 +95,48 @@ export const preloadSdk = (): (() => void) => {
   return () => window.clearTimeout(t)
 }
 
-/* ---------------- API ---------------- */
+/* ---------------- server actions ---------------- */
 
-type ErrorBody = { error?: string; message?: string; code?: string; retryAfter?: number }
+type LiveActions = Pick<ServerActions['live'], 'join' | 'status'>
 
 /** Retries left when the live class service is busy (RealtimeKit rate limit, 503). */
 const BUSY_TRIES = 5
 
 /**
- * POST /join. When the server answers 503 realtime_busy it waits the time the server asks for
- * (Retry-After, with jitter) and tries again; `onBusy` gets the wait in seconds for the screen.
+ * Get a join token (live.join action). When the server answers realtime_busy it waits the
+ * time the server asks for (with jitter) and tries again; `onBusy` gets the wait in seconds
+ * for the screen. Waiting happens here in the browser, between action calls, so it never
+ * holds up other actions.
  */
 export async function postJoin(
+  live: LiveActions,
   id: number,
   onBusy?: (seconds: number) => void,
 ): Promise<JoinResponse> {
   for (let attempt = 1; ; attempt++) {
-    let res: Response
     try {
-      res = await fetch(`/api/webinars/${id}/join`, { method: 'POST', credentials: 'include' })
-    } catch {
-      throw new ApiError('Could not reach the server. Check your connection and try again.', 0)
+      return await unwrap(live.join(id))
+    } catch (err) {
+      if (
+        err instanceof ApiError &&
+        err.status === 503 &&
+        err.code === 'realtime_busy' &&
+        attempt < BUSY_TRIES
+      ) {
+        const seconds = Math.min(30, Math.max(1, Math.ceil(Number(err.retryAfter) || 3)))
+        onBusy?.(seconds)
+        // Jitter, so 300 waiting students don't all come back in the same second
+        await sleep(seconds * 1000 + Math.random() * 1500)
+        continue
+      }
+      throw err
     }
-    const body = (await res.json().catch(() => ({}))) as ErrorBody & JoinResponse
-    if (res.ok) return body
-    if (res.status === 503 && body.code === 'realtime_busy' && attempt < BUSY_TRIES) {
-      const header = Number(res.headers.get('Retry-After'))
-      const hinted = Number(body.retryAfter) || (Number.isFinite(header) ? header : 0) || 3
-      const seconds = Math.min(30, Math.max(1, Math.ceil(hinted)))
-      onBusy?.(seconds)
-      // Jitter, so 300 waiting students don't all come back in the same second
-      await sleep(seconds * 1000 + Math.random() * 1500)
-      continue
-    }
-    throw new ApiError(
-      body.error || body.message || `Something went wrong (error ${res.status}).`,
-      res.status,
-      {},
-      body.code,
-    )
   }
 }
 
-/** GET /live-status: the cheap check the waiting room polls (no RealtimeKit call). */
-export async function getLiveStatus(id: number): Promise<LiveStatus> {
-  let res: Response
-  try {
-    res = await fetch(`/api/webinars/${id}/live-status`, { credentials: 'include' })
-  } catch {
-    throw new ApiError('Could not reach the server.', 0)
-  }
-  const body = (await res.json().catch(() => ({}))) as ErrorBody & LiveStatus
-  if (!res.ok)
-    throw new ApiError(body.error || body.message || 'Could not check the class.', res.status)
-  return body
-}
+/** The cheap check the waiting room polls (live.status action, no RealtimeKit call). */
+export const getLiveStatus = (live: LiveActions, id: number): Promise<LiveStatus> =>
+  unwrap(live.status(id))
 
 /* ---------------- client ---------------- */
 
