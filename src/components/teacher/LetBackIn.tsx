@@ -3,11 +3,13 @@
 import { useRouter } from 'next/navigation'
 import React, { useState, useTransition } from 'react'
 
-import { api } from '@/lib/api'
+import { useServerActions } from '@/components/actions/ServerActionsProvider'
+import { unwrap } from '@/lib/actionResult'
 
 /** Let a student who was removed from the live room join again. */
 export function LetBackIn({ webinarId, userId }: { webinarId: number; userId: number }) {
   const router = useRouter()
+  const { live } = useServerActions()
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [refreshing, startRefresh] = useTransition()
@@ -16,10 +18,7 @@ export function LetBackIn({ webinarId, userId }: { webinarId: number; userId: nu
     setBusy(true)
     setError(null)
     try {
-      await api(`/webinars/${webinarId}/remove-student`, {
-        method: 'POST',
-        body: { userId, allow: true },
-      })
+      await unwrap(live.setStudentRemoval(webinarId, userId, { allow: true }))
       startRefresh(() => router.refresh())
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not update.')

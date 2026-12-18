@@ -3,7 +3,8 @@
 import React, { useEffect, useId, useRef, useState } from 'react'
 
 import { IconX } from '@/components/ui/icons'
-import { api } from '@/lib/api'
+import { useServerActions } from '@/components/actions/ServerActionsProvider'
+import { unwrap } from '@/lib/actionResult'
 
 export type PickedPerson = { id: number; name: string | null; username: string }
 
@@ -23,6 +24,7 @@ const show = (p: PickedPerson) => p.name || p.username
 /** Search students or approved teachers by name/username and pick several. */
 export function PeoplePicker({ label, hint, kind, value, onChange, exclude = [], error }: Props) {
   const id = useId()
+  const { directory } = useServerActions()
   const [q, setQ] = useState('')
   const [results, setResults] = useState<PickedPerson[]>([])
   const [loading, setLoading] = useState(false)
@@ -51,10 +53,7 @@ export function PeoplePicker({ label, hint, kind, value, onChange, exclude = [],
     timer.current = setTimeout(async () => {
       setLoading(true)
       try {
-        const res = await api<{ docs: PickedPerson[] }>(
-          `/directory/users?kind=${kind}&q=${encodeURIComponent(q)}` +
-            (skipKey ? `&exclude=${skipKey}` : ''),
-        )
+        const res = await unwrap(directory.searchPeople({ kind, q, exclude: skipKey }))
         setResults(res.docs)
         setLoadError(null)
       } catch (err) {
@@ -66,7 +65,7 @@ export function PeoplePicker({ label, hint, kind, value, onChange, exclude = [],
     return () => {
       if (timer.current) clearTimeout(timer.current)
     }
-  }, [q, kind, open, skipKey])
+  }, [q, kind, open, skipKey, directory])
 
   const pickedIds = new Set(value.map((p) => p.id))
   const visible = results.filter((r) => !pickedIds.has(r.id) && !exclude.includes(r.id))

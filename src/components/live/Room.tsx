@@ -2,7 +2,8 @@
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
-import { api } from '@/lib/api'
+import { useServerActions } from '@/components/actions/ServerActionsProvider'
+import { unwrap } from '@/lib/actionResult'
 
 import { ChatPanel } from './ChatPanel'
 import { ControlBar } from './ControlBar'
@@ -59,6 +60,7 @@ export function Room(props: RoomProps) {
 
 function RoomInner({ meeting, room, role, mock, onExit, notice }: RoomProps) {
   const presenter = role === 'presenter'
+  const { live: liveActions } = useServerActions()
   // Teachers on desktop start with the People panel; students start with it closed
   const [panel, setPanelState] = useState<Panel | null>(() =>
     presenter && typeof window !== 'undefined' && window.matchMedia('(min-width: 1024px)').matches
@@ -156,7 +158,7 @@ function RoomInner({ meeting, room, role, mock, onExit, notice }: RoomProps) {
         else await meeting.recording.stop()
         return
       }
-      await api(`/webinars/${room.id}/recording`, { method: 'POST', body: { action } })
+      await unwrap(liveActions.setRecording(room.id, action))
       toast(action === 'start' ? 'Recording is starting.' : 'Recording stopped.')
     })
 
@@ -205,10 +207,7 @@ function RoomInner({ meeting, room, role, mock, onExit, notice }: RoomProps) {
     run(`remove-${p.peerId}`, async () => {
       if (!mock) {
         if (!p.appUserId) throw new Error('Could not identify this student. Try again.')
-        await api(`/webinars/${room.id}/remove-student`, {
-          method: 'POST',
-          body: { userId: p.appUserId },
-        })
+        await unwrap(liveActions.setStudentRemoval(room.id, p.appUserId))
       }
       // Not let back in automatically if they come back to the waiting room
       admission.forget({ appUserId: p.appUserId, userId: p.userId })
@@ -225,7 +224,7 @@ function RoomInner({ meeting, room, role, mock, onExit, notice }: RoomProps) {
 
   const endClass = () =>
     run('end', async () => {
-      if (!mock) await api(`/webinars/${room.id}/end`, { method: 'POST' })
+      if (!mock) await unwrap(liveActions.end(room.id))
       endedRef.current = true
       await meeting.participants
         .broadcastMessage(MSG_CLASS_ENDED, { at: Date.now() })

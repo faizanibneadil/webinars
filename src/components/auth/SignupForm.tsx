@@ -3,7 +3,8 @@
 import Link from 'next/link'
 import React, { useEffect, useRef, useState } from 'react'
 
-import { api, ApiError, type FieldErrors } from '@/lib/api'
+import { useServerActions } from '@/components/actions/ServerActionsProvider'
+import { ApiError, type FieldErrors, unwrap } from '@/lib/actionResult'
 import { NAME_MAX_LENGTH, PASSWORD_MIN_LENGTH } from '@/lib/authRules'
 import { USERNAME_HINT, USERNAME_PATTERN } from '@/lib/username'
 
@@ -14,6 +15,7 @@ type As = 'student' | 'teacher'
  * `/become-a-teacher` page passes as="teacher" (a student account with a pending teacher request).
  */
 export function SignupForm({ as = 'student', next }: { as?: As; next: string | null }) {
+  const { auth } = useServerActions()
   const [error, setError] = useState<string | null>(null)
   const [fields, setFields] = useState<FieldErrors>({})
   const [pending, setPending] = useState(false)
@@ -57,17 +59,19 @@ export function SignupForm({ as = 'student', next }: { as?: As; next: string | n
     }
 
     setPending(true)
+    let loggedIn = false
     try {
-      await api('/users', {
-        method: 'POST',
-        body: {
+      // Creates the account, then logs it in
+      const res = await unwrap(
+        auth.signup({
           name,
           username,
           password,
           // A teacher sign-up is a student account with a pending teacher request
           teacherStatus: as === 'teacher' ? 'pending' : 'none',
-        },
-      })
+        }),
+      )
+      loggedIn = res.loggedIn
     } catch (err) {
       if (err instanceof ApiError) {
         const f = { ...err.fields }
@@ -84,13 +88,8 @@ export function SignupForm({ as = 'student', next }: { as?: As; next: string | n
       return
     }
 
-    try {
-      await api('/users/login', { method: 'POST', body: { username, password } })
-      window.location.assign(next ?? '/dashboard')
-    } catch {
-      // Account exists, login failed for some reason: send them to the login page
-      window.location.assign('/login?created=1')
-    }
+    // Account exists but the login failed for some reason: send them to the login page
+    window.location.assign(loggedIn ? (next ?? '/dashboard') : '/login?created=1')
   }
 
   const invalid = (k: string) =>

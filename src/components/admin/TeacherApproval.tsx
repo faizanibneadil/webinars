@@ -5,7 +5,8 @@ import React, { useRef, useState, useTransition } from 'react'
 
 import { IconCheck, IconUserPlus, IconX } from '@/components/ui/icons'
 import { Menu, MenuItem } from '@/components/ui/Menu'
-import { api } from '@/lib/api'
+import { useServerActions } from '@/components/actions/ServerActionsProvider'
+import { unwrap } from '@/lib/actionResult'
 
 import { ConfirmDialog } from './ConfirmDialog'
 
@@ -14,9 +15,9 @@ type Busy = Status | 'remove-keep' | 'remove-cancel'
 type Asking = 'make-teacher' | 'remove' | null
 
 /**
- * Admin actions on one person's teacher account (PATCH /api/users/:id teacherStatus).
+ * Admin actions on one person's teacher account (users.setTeacherStatus server action).
  * The users hook keeps the role in step: approved -> teacher, anything else -> student.
- * Removing a teacher goes through POST /api/users/:id/remove-teacher, which can also end
+ * Removing a teacher goes through users.removeTeacher, which can also end
  * or cancel the classes they host (`activeClasses` = their live + scheduled classes).
  *
  * Layout: one visible main action ("Approve" or "Make teacher") as a small button, Reject
@@ -44,6 +45,7 @@ export function TeacherApproval({
   menu?: boolean
 }) {
   const router = useRouter()
+  const { users } = useServerActions()
   const rootRef = useRef<HTMLDivElement>(null)
   const [busy, setBusy] = useState<Busy | null>(null)
   const [asking, setAsking] = useState<Asking>(null)
@@ -64,13 +66,10 @@ export function TeacherApproval({
     }
   }
 
-  const set = (next: Status) =>
-    run(next, () => api(`/users/${id}`, { method: 'PATCH', body: { teacherStatus: next } }))
+  const set = (next: Status) => run(next, () => unwrap(users.setTeacherStatus(id, next)))
 
   const remove = (classes: 'keep' | 'cancel') =>
-    run(`remove-${classes}`, () =>
-      api(`/users/${id}/remove-teacher`, { method: 'POST', body: { classes } }),
-    )
+    run(`remove-${classes}`, () => unwrap(users.removeTeacher(id, classes)))
 
   const closeDialog = () => {
     setAsking(null)

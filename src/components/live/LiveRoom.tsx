@@ -5,7 +5,8 @@ import React, { useCallback, useEffect, useRef, useState } from 'react'
 
 import { LocalTime } from '@/components/teacher/LocalTime'
 import { BrandMark } from '@/components/ui/icons'
-import { ApiError, api } from '@/lib/api'
+import { useServerActions } from '@/components/actions/ServerActionsProvider'
+import { ApiError, unwrap } from '@/lib/actionResult'
 import { site } from '@/lib/site'
 
 import { IconCam, IconCamOff, IconMic, IconMicOff } from './icons'
@@ -71,6 +72,7 @@ export function LiveRoom({
   mock: boolean
 }) {
   const presenter = role === 'presenter'
+  const { live: liveActions } = useServerActions()
   const [status, setStatus] = useState(room.status)
   // A student opening an ended class goes straight to the "ended" screen (no join lobby)
   const [phase, setPhase] = useState<Phase>(() =>
@@ -93,14 +95,14 @@ export function LiveRoom({
             ({ createMockMeeting }) => createMockMeeting(role, me.name, d) as unknown as Meeting,
           )
         : // The SDK chunk and the token load at the same time
-          Promise.all([postJoin(room.id, onBusy), loadSdk()]).then(([join]) =>
+          Promise.all([postJoin(liveActions, room.id, onBusy), loadSdk()]).then(([join]) =>
             initClient(join, room, d),
           )
       // Not awaited here: errors surface when the click uses it
       meeting.catch((): undefined => undefined)
       return { meeting, devices: d }
     },
-    [me.name, mock, role, room],
+    [liveActions, me.name, mock, role, room],
   )
 
   // Lobby: preload the SDK, and for a live class get the token and client ready now
@@ -173,7 +175,7 @@ export function LiveRoom({
       if (!live && !presenter) {
         // The page may be older than the class: ask before showing the waiting room
         if (mock) return status === 'ended' ? { kind: 'out', reason: 'ended' } : { kind: 'waiting' }
-        const s = await getLiveStatus(room.id)
+        const s = await getLiveStatus(liveActions, room.id)
         if (s.status === 'ended') return { kind: 'out', reason: 'ended' }
         if (s.status === 'cancelled')
           throw new ApiError('This class was cancelled.', 409, {}, 'cancelled')
@@ -185,10 +187,7 @@ export function LiveRoom({
         setPhase({ kind: 'connecting', label: 'Starting the class' })
         // The SDK chunk loads while the server starts the class
         void loadSdk().catch((): undefined => undefined)
-        await api(`/webinars/${room.id}/start`, {
-          method: 'POST',
-          body: status === 'ended' ? { restart: true } : {},
-        })
+        await unwrap(liveActions.start(room.id, { restart: status === 'ended' }))
         setStatus('live')
       }
       if (!opts.rejoin) setPhase({ kind: 'connecting', label: 'Joining the class' })
@@ -215,7 +214,7 @@ export function LiveRoom({
         return { kind: 'admission', meeting, rejoin: Boolean(opts.rejoin) }
       return { kind: 'room', meeting, notice: opts.rejoin ? 'Reconnected.' : null }
     },
-    [mock, prepare, presenter, room.id, status],
+    [liveActions, mock, prepare, presenter, room.id, status],
   )
 
   const connectWith = useCallback(
@@ -251,7 +250,7 @@ export function LiveRoom({
       if (stopped) return
       if (document.visibilityState === 'visible') {
         try {
-          const s = await getLiveStatus(room.id)
+          const s = await getLiveStatus(liveActions, room.id)
           if (stopped) return
           // The mock has no RealtimeKit (canJoin is false): the status alone decides
           if (s.status === 'live' && (s.canJoin || mock)) {
@@ -269,6 +268,8 @@ export function LiveRoom({
         } catch (err) {
           if (err instanceof ApiError && (err.status === 401 || err.status === 403))
             return setPhase(toPhase(err))
+          // A new version was deployed while waiting: this page's actions are gone, load it again
+          if (err instanceof ApiError && err.code === 'stale_app') return window.location.reload()
           /* network blip: try again later */
         }
       }
@@ -286,7 +287,7 @@ export function LiveRoom({
       window.clearTimeout(timer)
       document.removeEventListener('visibilitychange', onVisible)
     }
-  }, [mock, phase.kind, room.id, toPhase])
+  }, [liveActions, mock, phase.kind, room.id, toPhase])
 
   // Leave the meeting when the tab closes (pagehide runs where unmount does not) or the page
   // goes away; drop a prepared client that was never used

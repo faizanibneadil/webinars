@@ -1,4 +1,4 @@
-import { ApiError } from '@/lib/api'
+import { ApiError } from '@/lib/actionResult'
 
 export const NOT_SET_UP =
   'Live classes are not switched on yet. The admin needs to connect Cloudflare RealtimeKit first. You can still plan and edit classes.'

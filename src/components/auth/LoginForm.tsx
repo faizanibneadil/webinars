@@ -3,10 +3,12 @@
 import Link from 'next/link'
 import React, { useState } from 'react'
 
-import { api, ApiError } from '@/lib/api'
+import { useServerActions } from '@/components/actions/ServerActionsProvider'
+import { ApiError, unwrap } from '@/lib/actionResult'
 import { LOGIN_FAILED_MESSAGE } from '@/lib/authRules'
 
 export function LoginForm({ next }: { next: string | null }) {
+  const { auth } = useServerActions()
   const [error, setError] = useState<string | null>(null)
   const [pending, setPending] = useState(false)
 
@@ -16,15 +18,14 @@ export function LoginForm({ next }: { next: string | null }) {
     setPending(true)
     setError(null)
     try {
-      await api('/users/login', {
-        method: 'POST',
-        body: {
+      await unwrap(
+        auth.login({
           username: String(form.get('username') ?? '')
             .trim()
             .toLowerCase(),
           password: String(form.get('password') ?? ''),
-        },
-      })
+        }),
+      )
       // Full navigation so every server component sees the new cookie
       window.location.assign(next ?? '/dashboard')
     } catch (err) {

@@ -3,7 +3,8 @@
 import { useRouter } from 'next/navigation'
 import React, { useState } from 'react'
 
-import { ApiError, api } from '@/lib/api'
+import { useServerActions } from '@/components/actions/ServerActionsProvider'
+import { ApiError, unwrap } from '@/lib/actionResult'
 
 import { AccessChoices, type AccessMode } from './AccessChoices'
 import { DeleteCourseButton } from './DeleteCourseButton'
@@ -32,6 +33,7 @@ export function CourseForm({
   canDelete?: boolean
 }) {
   const router = useRouter()
+  const { courses } = useServerActions()
   const isEdit = Boolean(initial.id)
   const [v, setV] = useState(initial)
   const [errors, setErrors] = useState<Record<string, string>>({})
@@ -54,18 +56,17 @@ export function CourseForm({
     if (Object.keys(errs).length) return
     setSaving(true)
     try {
-      const res = await api<{ doc: { id: number } }>(isEdit ? `/courses/${v.id}` : '/courses', {
-        method: isEdit ? 'PATCH' : 'POST',
-        body: {
+      const saved = await unwrap(
+        courses.save(isEdit ? v.id! : null, {
           title: v.title.trim(),
           description: v.description.trim() || null,
           thumbnail: v.thumbnail?.id ?? null,
           accessMode: v.accessMode,
           selectedStudents: v.selectedStudents.map((p) => p.id),
           coHosts: v.coHosts.map((p) => p.id),
-        },
-      })
-      router.push(`/teacher/courses/${res.doc.id}`)
+        }),
+      )
+      router.push(`/teacher/courses/${saved.id}`)
       router.refresh()
     } catch (err) {
       if (err instanceof ApiError) {

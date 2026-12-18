@@ -4,7 +4,8 @@ import { useRouter } from 'next/navigation'
 import React, { useState, useTransition } from 'react'
 
 import { IconCheck } from '@/components/ui/icons'
-import { api } from '@/lib/api'
+import { useServerActions } from '@/components/actions/ServerActionsProvider'
+import { unwrap } from '@/lib/actionResult'
 
 /** Approve / reject (or undo) one enrollment request. */
 export function EnrollmentActions({
@@ -15,6 +16,7 @@ export function EnrollmentActions({
   status: 'pending' | 'approved' | 'rejected'
 }) {
   const router = useRouter()
+  const { enrollments } = useServerActions()
   const [busy, setBusy] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   // Stay disabled until the list shows the new status
@@ -24,7 +26,7 @@ export function EnrollmentActions({
     setBusy(next)
     setError(null)
     try {
-      await api(`/enrollments/${id}`, { method: 'PATCH', body: { status: next } })
+      await unwrap(enrollments.setStatus(id, next))
       startRefresh(() => router.refresh())
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not update.')
