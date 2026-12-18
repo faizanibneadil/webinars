@@ -6,7 +6,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react'
 import { LocalTime } from '@/components/teacher/LocalTime'
 import { BrandMark } from '@/components/ui/icons'
 import { useServerActions } from '@/components/actions/ServerActionsProvider'
-import { ApiError, unwrap } from '@/lib/actionResult'
+import { ApiError, unwrap } from '@/lib/unwrap'
 import { site } from '@/lib/site'
 
 import { IconCam, IconCamOff, IconMic, IconMicOff } from './icons'

@@ -3,7 +3,7 @@
 import React, { useId, useRef, useState } from 'react'
 
 import { useServerActions } from '@/components/actions/ServerActionsProvider'
-import { unwrap } from '@/lib/actionResult'
+import { unwrap } from '@/lib/unwrap'
 
 export type Thumb = { id: number; url?: string | null } | null
 

@@ -4,7 +4,7 @@ import { useRouter } from 'next/navigation'
 import React, { useState } from 'react'
 
 import { useServerActions } from '@/components/actions/ServerActionsProvider'
-import { ApiError, unwrap } from '@/lib/actionResult'
+import { ApiError, unwrap } from '@/lib/unwrap'
 
 import { AccessChoices, type AccessMode } from './AccessChoices'
 import { DeleteCourseButton } from './DeleteCourseButton'

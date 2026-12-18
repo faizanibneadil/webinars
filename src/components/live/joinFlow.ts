@@ -8,7 +8,7 @@
 // only joins the room.
 
 import type { ServerActions } from '@/actions'
-import { ApiError, unwrap } from '@/lib/actionResult'
+import { ApiError, unwrap } from '@/lib/unwrap'
 
 import { SCREENSHARE_CONSTRAINTS } from './media'
 import type { RoomClass, RoomRole } from './types'

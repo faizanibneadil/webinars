@@ -3,7 +3,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
 import { useServerActions } from '@/components/actions/ServerActionsProvider'
-import { unwrap } from '@/lib/actionResult'
+import { unwrap } from '@/lib/unwrap'
 
 import { ChatPanel } from './ChatPanel'
 import { ControlBar } from './ControlBar'

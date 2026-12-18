@@ -4,7 +4,7 @@ import { useRouter } from 'next/navigation'
 import React, { useState, useTransition } from 'react'
 
 import { useServerActions } from '@/components/actions/ServerActionsProvider'
-import { unwrap } from '@/lib/actionResult'
+import { unwrap } from '@/lib/unwrap'
 
 /** Let a student who was removed from the live room join again. */
 export function LetBackIn({ webinarId, userId }: { webinarId: number; userId: number }) {

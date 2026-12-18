@@ -5,7 +5,7 @@ import React, { useState, useTransition } from 'react'
 
 import { Panel } from '@/components/ui/Panel'
 import { useServerActions } from '@/components/actions/ServerActionsProvider'
-import { unwrap } from '@/lib/actionResult'
+import { unwrap } from '@/lib/unwrap'
 import { formatSeconds } from '@/lib/duration'
 
 import { liveErrorText } from './errors'

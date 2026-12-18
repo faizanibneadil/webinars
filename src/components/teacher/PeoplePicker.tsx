@@ -4,7 +4,7 @@ import React, { useEffect, useId, useRef, useState } from 'react'
 
 import { IconX } from '@/components/ui/icons'
 import { useServerActions } from '@/components/actions/ServerActionsProvider'
-import { unwrap } from '@/lib/actionResult'
+import { unwrap } from '@/lib/unwrap'
 
 export type PickedPerson = { id: number; name: string | null; username: string }
 

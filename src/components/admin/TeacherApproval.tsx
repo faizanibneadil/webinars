@@ -6,7 +6,7 @@ import React, { useRef, useState, useTransition } from 'react'
 import { IconCheck, IconUserPlus, IconX } from '@/components/ui/icons'
 import { Menu, MenuItem } from '@/components/ui/Menu'
 import { useServerActions } from '@/components/actions/ServerActionsProvider'
-import { unwrap } from '@/lib/actionResult'
+import { unwrap } from '@/lib/unwrap'
 
 import { ConfirmDialog } from './ConfirmDialog'
 

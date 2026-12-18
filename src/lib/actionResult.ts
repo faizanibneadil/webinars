@@ -3,10 +3,9 @@
  * src/realtime/service.ts, src/services). Plain serializable objects: server actions never
  * throw to the browser, they answer `{ ok: false, error }` instead.
  *
- * This file is shared by server and browser code: no server-only imports here.
+ * This file is shared by server and browser code: no server-only or client-only imports
+ * here. The browser helper `unwrap` lives in ./unwrap.ts.
  */
-import { unstable_isUnrecognizedActionError } from 'next/navigation'
-
 export type FieldErrors = Record<string, string>
 
 export type ActionError = {
@@ -58,29 +57,3 @@ export class ApiError extends Error {
 
 export const NETWORK_ERROR = 'Could not reach the server. Check your connection and try again.'
 export const STALE_APP_ERROR = 'The app was updated. Reload the page to continue.'
-
-/**
- * Browser: await a server action and return its data, or throw an ApiError with the
- * server's message, status, code and field errors. A failed request (offline) becomes
- * status 0; an action this page's build knows but the server no longer has (a deploy since
- * the page loaded) becomes code 'stale_app'.
- */
-export async function unwrap<T>(call: Promise<ActionResult<T>>): Promise<T> {
-  let res: ActionResult<T>
-  try {
-    res = await call
-  } catch (err) {
-    if (unstable_isUnrecognizedActionError(err))
-      throw new ApiError(STALE_APP_ERROR, 0, {}, 'stale_app')
-    throw new ApiError(NETWORK_ERROR, 0)
-  }
-  if (!res || typeof res !== 'object') throw new ApiError(NETWORK_ERROR, 0)
-  if (res.ok === true) return res.data
-  throw new ApiError(
-    res.error || `Something went wrong (error ${res.status ?? 500}).`,
-    res.status ?? 500,
-    res.fields ?? {},
-    res.code,
-    res.retryAfter,
-  )
-}

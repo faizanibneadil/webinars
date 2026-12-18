@@ -4,7 +4,7 @@ import Link from 'next/link'
 import React, { useEffect, useRef, useState } from 'react'
 
 import { useServerActions } from '@/components/actions/ServerActionsProvider'
-import { ApiError, type FieldErrors, unwrap } from '@/lib/actionResult'
+import { ApiError, type FieldErrors, unwrap } from '@/lib/unwrap'
 import { NAME_MAX_LENGTH, PASSWORD_MIN_LENGTH } from '@/lib/authRules'
 import { USERNAME_HINT, USERNAME_PATTERN } from '@/lib/username'
 

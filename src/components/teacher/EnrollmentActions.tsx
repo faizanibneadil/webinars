@@ -5,7 +5,7 @@ import React, { useState, useTransition } from 'react'
 
 import { IconCheck } from '@/components/ui/icons'
 import { useServerActions } from '@/components/actions/ServerActionsProvider'
-import { unwrap } from '@/lib/actionResult'
+import { unwrap } from '@/lib/unwrap'
 
 /** Approve / reject (or undo) one enrollment request. */
 export function EnrollmentActions({

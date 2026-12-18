@@ -4,7 +4,7 @@ import Link from 'next/link'
 import React, { useState } from 'react'
 
 import { useServerActions } from '@/components/actions/ServerActionsProvider'
-import { ApiError, unwrap } from '@/lib/actionResult'
+import { ApiError, unwrap } from '@/lib/unwrap'
 import { LOGIN_FAILED_MESSAGE } from '@/lib/authRules'
 
 export function LoginForm({ next }: { next: string | null }) {

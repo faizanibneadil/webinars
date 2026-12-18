@@ -5,7 +5,7 @@ import React, { useState, useSyncExternalStore } from 'react'
 
 import { useServerActions } from '@/components/actions/ServerActionsProvider'
 import type { WebinarInput } from '@/actions/webinars'
-import { ApiError, unwrap } from '@/lib/actionResult'
+import { ApiError, unwrap } from '@/lib/unwrap'
 
 import { AccessChoices, type AccessMode } from './AccessChoices'
 import { PeoplePicker, type PickedPerson } from './PeoplePicker'
