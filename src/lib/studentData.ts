@@ -1,5 +1,6 @@
 import type { Payload, Where } from 'payload'
 
+import { getAccessScope, isOpenWebinar } from '@/access/webinars'
 import type { Attendance, Course, Enrollment, Media, User, Webinar } from '@/payload-types'
 
 import { getRequest } from './request'
@@ -234,7 +235,11 @@ export const coursePreview = async (payload: Payload, courseId: number) => {
   return res.docs as PreviewClass[]
 }
 
-/** Recordings the student may watch (teacher switched on "Show to students"). */
+/**
+ * Recordings the student may watch: the teacher switched on "Show to students", and for a
+ * class open to everyone the student joined it (see recordingStudentWhere; the media read
+ * access applies the rule, so lists, counts and the file URL all agree).
+ */
 export const findRecordings = async (
   payload: Payload,
   user: User,
@@ -256,6 +261,18 @@ export const findRecordings = async (
   })
   // Defensive: depth 1 must have given us the class; drop anything unlinked
   return res.docs.filter((m) => m.webinar && typeof m.webinar === 'object')
+}
+
+/**
+ * True when the class is open to everyone and the student did not join it, so its
+ * recordings are not for them. Uses the request's cached access scope: no extra query.
+ */
+export const missedOpenClass = async (
+  user: User,
+  w: Pick<Webinar, 'id' | 'accessMode' | 'course'>,
+): Promise<boolean> => {
+  const scope = await getAccessScope(await getRequest(user), user)
+  return isOpenWebinar(scope, w) && !scope.attendedWebinarIds.includes(w.id)
 }
 
 export type AttendanceLine = {

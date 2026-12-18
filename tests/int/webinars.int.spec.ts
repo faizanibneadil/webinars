@@ -326,7 +326,7 @@ describe('courses, webinars, enrollments, attendance', () => {
   })
 
   it('attendance: written by server, read by the student and the host', async () => {
-    const w = await webinar({ accessMode: 'all' })
+    const w = await webinar({ accessMode: 'all', features: { attendance: true } })
     await expect(
       payload.create({
         collection: 'attendance',
@@ -348,5 +348,20 @@ describe('courses, webinars, enrollments, attendance', () => {
     expect((await find(teacher)).totalDocs).toBe(1)
     expect((await find(s2)).totalDocs).toBe(0)
     expect((await find(outsider)).totalDocs).toBe(0)
+
+    // Attendance not tracked for the class: join rows exist (recording access) but stay hidden
+    const off = await webinar({ accessMode: 'all' })
+    const hidden = track(
+      'attendance',
+      await payload.create({
+        collection: 'attendance',
+        data: { student: s1.id, webinar: off.id, joinedAt: new Date().toISOString() } as any,
+        overrideAccess: true,
+      }),
+    )
+    const findOff = (user: any) =>
+      payload.find({ collection: 'attendance', where: { id: { equals: hidden.id } }, ...as(user) })
+    expect((await findOff(s1)).totalDocs).toBe(0)
+    expect((await findOff(teacher)).totalDocs).toBe(0)
   })
 })

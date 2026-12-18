@@ -210,9 +210,9 @@ const d1Of = (req: PayloadRequest) =>
   (req.payload.config.custom as { d1?: D1Like } | undefined)?.d1 ?? null
 
 /**
- * Attendance for join/leave webhooks, kept cheap because a class start brings one join per
- * student (and reconnects bring more):
- *   joined: 1 read (webinar + attendance flag + the user's stored preset) + 1 insert
+ * Attendance (join records) for join/leave webhooks, written for every class, kept cheap
+ * because a class start brings one join per student (and reconnects bring more):
+ *   joined: 1 read (webinar + the user's stored preset) + 1 insert
  *           (ON CONFLICT(peer_id) DO NOTHING makes repeats free) = 2 queries
  *   left:   1 read + 1 update = 2 queries
  * Staff are recognised by their stored RealtimeKit preset (realtime-participants). Only when
@@ -229,30 +229,28 @@ export const handleParticipantEvent = async (
   const d1 = d1Of(req)
 
   let webinarId: number
-  let attendance: boolean
   let preset: string | null = null
   if (d1) {
     const row = await d1
       .prepare(
-        `SELECT w.id AS id, w.features_attendance AS attendance, p.preset AS preset
+        `SELECT w.id AS id, p.preset AS preset
          FROM webinars w
          LEFT JOIN realtime_participants p ON p.key = (w.id || ':' || ?2)
          WHERE w.meeting_id = ?1 LIMIT 1`,
       )
       .bind(meetingId, String(userId ?? 0))
-      .first<{ id: number; attendance: number | null; preset: string | null }>()
+      .first<{ id: number; preset: string | null }>()
     if (!row) return 'unknown meeting'
     webinarId = Number(row.id)
-    attendance = Boolean(row.attendance)
     preset = row.preset ?? null
   } else {
     const webinar = await findWebinarByMeeting(req, meetingId)
     if (!webinar) return 'unknown meeting'
     webinarId = webinar.id
-    attendance = Boolean(webinar.features?.attendance)
   }
-  // Attendance off: nothing to do, nothing written
-  if (!attendance) return 'attendance off'
+  // Joins are recorded even when the class does not show attendance (features.attendance
+  // off): they decide who may watch the recordings of classes open to everyone. The toggle
+  // only hides attendance (Attendance read access, teacher and student pages).
   if (!userId) return 'not tracked'
 
   if (e.event === 'meeting.participantJoined') {
@@ -424,7 +422,7 @@ const onMeetingStarted = async (
 
 /** Closes attendance rows still open when the session ends. */
 const onMeetingEnded = async (req: PayloadRequest, webinar: Webinar, e: WebhookEvent) => {
-  if (!webinar.features?.attendance) return 'attendance off'
+  // Join records exist for every class (attendance shown or not), so always close them
   const leftAt = e.meeting?.endedAt || new Date().toISOString()
   const d1 = d1Of(req)
   if (d1) {
