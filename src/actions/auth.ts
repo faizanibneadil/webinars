@@ -88,7 +88,8 @@ export async function signupAction(input: {
     .trim()
     .toLowerCase()
   const password = String(input?.password ?? '')
-  const req = await actionRequest()
+  const req = await actionRequest().catch((): null => null)
+  if (!req) return fail(500, 'Something went wrong.')
   try {
     await req.payload.create({
       collection: 'users',

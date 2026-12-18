@@ -34,7 +34,7 @@ const studentWhere: Where = { role: { equals: 'student' } }
 const parseIds = (value: string | number[] | null | undefined, max: number): number[] =>
   [
     ...new Set(
-      (Array.isArray(value) ? value : (value || '').split(','))
+      (Array.isArray(value) ? value : typeof value === 'string' ? value.split(',') : [])
         .map((v) => Number(v))
         .filter((n) => Number.isInteger(n) && n > 0),
     ),
