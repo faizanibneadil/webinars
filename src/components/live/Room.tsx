@@ -17,7 +17,7 @@ import { type Panel, RoomPanel } from './RoomPanel'
 import { tuneSenders } from './media'
 import { playRoomAudio, RoomAudio } from './RoomAudio'
 import { errorText } from './roomUtils'
-import { Stage } from './Stage'
+import { openedByStudent, Stage } from './Stage'
 import { Toasts, useToasts } from './Toasts'
 import type { RoomClass, RoomRole, StageAllowance } from './types'
 import { MSG_CLASS_ENDED, MSG_STAGE_ALLOW } from './types'
@@ -32,6 +32,7 @@ import {
 } from './useMeeting'
 import { useRoomEvents } from './useRoomEvents'
 import { TeacherEnforcer, useStageAllowance } from './useStageAllowance'
+import { useAdmission, WaitingBanner, WaitingSection } from './WaitingRoom'
 
 type RoomProps = {
   meeting: Meeting
@@ -107,6 +108,16 @@ function RoomInner({ meeting, room, role, mock, onExit, notice }: RoomProps) {
   useRoomEvents({ meeting, presenter, onExit, toast, endedRef, setNeedsSound })
   const { allowance, allowances, allowancesRef, setAllowances, requestedAtRef, leavingRef } =
     useStageAllowance({ meeting, presenter, toast, endedRef, myStage })
+  // Teachers: students waiting to be let in
+  const admission = useAdmission({ meeting, presenter, roomId: room.id, toast })
+
+  // Only teachers open the board. If a student opened it anyway (browser console), the lead
+  // teacher closes it again for everyone; students never show it (Stage).
+  useEffect(() => {
+    if (!presenter || !board.active || !openedByStudent(meeting, board.enabledBy)) return
+    const lead = [meeting.self.id, ...presenterPeerIds(meeting)].sort()[0] === meeting.self.id
+    if (lead) void board.plugin?.deactivate().catch((): undefined => undefined)
+  }, [board, meeting, presenter])
 
   /* ---------- actions ---------- */
 
@@ -199,6 +210,8 @@ function RoomInner({ meeting, room, role, mock, onExit, notice }: RoomProps) {
           body: { userId: p.appUserId },
         })
       }
+      // Not let back in automatically if they come back to the waiting room
+      admission.forget({ appUserId: p.appUserId, userId: p.userId })
       // The server already took them out; kick here too so it shows at once
       await p.remote?.kick().catch((): undefined => undefined)
       toast(`${p.name} was removed from the class. Let them back in from the class page.`)
@@ -275,6 +288,9 @@ function RoomInner({ meeting, room, role, mock, onExit, notice }: RoomProps) {
     <div ref={roomRef} className={`room${panel ? ' has-panel' : ''}`}>
       <RoomHeader title={room.title} presenter={presenter} />
 
+      {presenter && panel !== 'people' ? (
+        <WaitingBanner count={admission.waiting.length} onOpen={() => setPanel('people')} />
+      ) : null}
       <ConnectionBanner />
       {needsSound ? (
         <button type="button" className="room-banner room-banner-action" onClick={enableSound}>
@@ -299,6 +315,7 @@ function RoomInner({ meeting, room, role, mock, onExit, notice }: RoomProps) {
           {panel === 'people' ? (
             <PeoplePanel
               presenter={presenter}
+              waiting={presenter ? <WaitingSection admission={admission} /> : null}
               allowances={allowances}
               busy={busy}
               onAllow={allow}
@@ -328,6 +345,7 @@ function RoomInner({ meeting, room, role, mock, onExit, notice }: RoomProps) {
         screen={me.screen}
         canMic={canMic}
         canCam={canCam}
+        waiting={admission.waiting.length}
         hasBoard={Boolean(board.plugin)}
         boardActive={board.active}
         myStage={myStage}

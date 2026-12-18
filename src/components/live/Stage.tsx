@@ -3,7 +3,9 @@
 import React, { memo, useEffect, useMemo, useRef, useState } from 'react'
 
 import { IconMicOff } from './icons'
+import { lockBoardFrame } from './joinFlow'
 import { initials, type Person } from './people'
+import { isPresenterPreset } from './types'
 import {
   type Meeting,
   useActiveIds,
@@ -112,22 +114,80 @@ function ScreenVideo({ sharer }: { sharer: Person | null }) {
   return <video ref={ref} autoPlay playsInline muted className="rtile-video is-contain" />
 }
 
+/** Swallow an input event that reached the view-only shield (it never reaches the frame). */
+const block = (e: React.SyntheticEvent) => {
+  e.preventDefault()
+  e.stopPropagation()
+}
+
 /**
  * Hosts the whiteboard plugin's element (one iframe for the meeting). Mounted the first time
  * the board opens and then kept: closing the board hides it, so reopening is instant and the
  * board keeps its state.
+ *
+ * Students only watch the board: the plugin itself lets everyone edit (RealtimeKit presets do
+ * not control whiteboard editing), so for them the frame is inert and a transparent shield on
+ * top takes every pointer, touch, wheel and keyboard event. Teachers draw as usual.
  */
-function BoardHost({ element, hidden }: { element: HTMLElement; hidden: boolean }) {
+function BoardHost({
+  element,
+  hidden,
+  readOnly,
+}: {
+  element: HTMLElement
+  hidden: boolean
+  readOnly: boolean
+}) {
   const ref = useRef<HTMLDivElement>(null)
   useEffect(() => {
     const host = ref.current
     if (!host) return
-    host.appendChild(element)
+    if (readOnly) lockBoardFrame(element)
+    host.insertBefore(element, host.firstChild)
     return () => {
       if (element.parentNode === host) host.removeChild(element)
     }
-  }, [element])
-  return <div ref={ref} className="stage-board" hidden={hidden} />
+  }, [element, readOnly])
+  return (
+    <div
+      ref={ref}
+      className={`stage-board${readOnly ? ' is-readonly' : ''}`}
+      hidden={hidden}
+      data-testid="stage-board"
+    >
+      {readOnly ? (
+        <div
+          className="stage-board-shield"
+          data-testid="board-shield"
+          aria-label="Whiteboard. Only your teacher can draw on it."
+          role="img"
+          onPointerDown={block}
+          onClick={block}
+          onDoubleClick={block}
+          onContextMenu={block}
+          onDragOver={block}
+          onDrop={block}
+        >
+          <span className="stage-board-badge">View only</span>
+        </div>
+      ) : null}
+    </div>
+  )
+}
+
+/**
+ * True when a student (not a teacher) opened the board, e.g. from the browser console: the
+ * board then stays closed here and the lead teacher closes it for everyone (Room).
+ */
+export const openedByStudent = (meeting: Meeting, enabledBy: string) => {
+  if (!enabledBy) return false
+  if (enabledBy === meeting.self.id) return !isPresenterPreset(meeting.self.presetName)
+  try {
+    const p = meeting.participants.joined.get(enabledBy)
+    return Boolean(p) && !isPresenterPreset(p!.presetName)
+  } catch {
+    return false
+  }
 }
 
 /** Columns and rows for n tiles; the CSS sizes tiles to fill the stage. */
@@ -155,15 +215,16 @@ export const Stage = memo(function Stage({
   const people = useStagePeople(meeting)
   const activeIds = useActiveIds(meeting)
   const board = useBoard(meeting, whiteboard)
+  const boardOpen = board.active && !openedByStudent(meeting, board.enabledBy)
   const phone = useMediaQuery('(max-width: 720px)')
   const cap = phone ? STAGE_CAP_MOBILE : STAGE_CAP_DESKTOP
 
   // The board iframe is created once and kept after its first opening
   const [boardEl, setBoardEl] = useState<HTMLElement | null>(null)
-  if (board.active && board.element && board.element !== boardEl) setBoardEl(board.element)
+  if (boardOpen && board.element && board.element !== boardEl) setBoardEl(board.element)
 
   const sharer = useMemo(() => people.find((p) => p.screen) ?? null, [people])
-  const focus = board.active || Boolean(sharer)
+  const focus = boardOpen || Boolean(sharer)
 
   const { shown, more } = useMemo(() => {
     if (people.length <= cap) return { shown: people, more: 0 }
@@ -181,8 +242,8 @@ export const Stage = memo(function Stage({
   return (
     <div className={`stage-root${focus ? ' stage-focus' : ''}`}>
       <div className="stage-focus-main" hidden={!focus}>
-        {boardEl ? <BoardHost element={boardEl} hidden={!board.active} /> : null}
-        <div className="stage-screen" hidden={board.active || !sharer}>
+        {boardEl ? <BoardHost element={boardEl} hidden={!boardOpen} readOnly={!presenter} /> : null}
+        <div className="stage-screen" hidden={boardOpen || !sharer}>
           <ScreenVideo sharer={sharer} />
           {sharer ? (
             <p className="rtile-name">

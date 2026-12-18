@@ -24,6 +24,14 @@ export const MSG_ALLOW_SYNC = 'class-allow-sync'
 /** Answer to MSG_ALLOW_SYNC: { allowances: JSON of Record<userId, StageAllowance> } */
 export const MSG_ALLOW_STATE = 'class-allow-state'
 
+/** A presenter who just joined asks the other presenters whom they admitted this session. */
+export const MSG_ADMIT_SYNC = 'class-admit-sync'
+/**
+ * Between presenters: students admitted from the waiting room (`add`) or no longer welcome
+ * (`remove`: denied or removed from the class). Both are JSON lists of admission keys.
+ */
+export const MSG_ADMIT_STATE = 'class-admit-state'
+
 /** Students get the mic only unless the presenter allowed more (user decision). */
 export const DEFAULT_ALLOWANCE: StageAllowance = { audio: true, video: false }
 

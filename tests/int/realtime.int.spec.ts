@@ -855,6 +855,17 @@ describe('RealtimeKit integration', () => {
     expect(byName.webinar_viewer.permissions.chat.public.can_send).toBe(true)
     expect(byName.webinar_presenter_noboard.permissions.plugins.can_start).toBe(false)
     expect(byName.webinar_presenter.permissions.plugins.can_start).toBe(true)
+    // Students wait until a teacher lets them in; teachers never wait and can let them in
+    for (const name of ['webinar_viewer', 'webinar_viewer_nochat']) {
+      expect(byName[name].permissions.waiting_room_type).toBe('SKIP_ON_ACCEPT')
+      expect(byName[name].permissions.accept_waiting_requests).toBe(false)
+      expect(byName[name].permissions.plugins.can_start).toBe(false)
+      expect(byName[name].permissions.plugins.can_close).toBe(false)
+    }
+    for (const name of ['webinar_presenter', 'webinar_presenter_noboard']) {
+      expect(byName[name].permissions.waiting_room_type).toBe('SKIP')
+      expect(byName[name].permissions.accept_waiting_requests).toBe(true)
+    }
   })
 
   it('end: closes meeting, stops recording, status ended; students can no longer join', async () => {
