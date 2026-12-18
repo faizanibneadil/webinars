@@ -2,6 +2,8 @@ import type { Metadata, Viewport } from 'next'
 import { Bricolage_Grotesque, Inter } from 'next/font/google'
 import React from 'react'
 
+import { serverActions } from '@/actions'
+import { ServerActionsProvider } from '@/components/actions/ServerActionsProvider'
 import { site } from '@/lib/site'
 
 import './styles.css'
@@ -47,7 +49,9 @@ export const viewport: Viewport = {
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en" className={`${display.variable} ${body.variable}`}>
-      <body>{children}</body>
+      <body>
+        <ServerActionsProvider actions={serverActions}>{children}</ServerActionsProvider>
+      </body>
     </html>
   )
 }
