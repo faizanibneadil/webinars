@@ -428,6 +428,66 @@ export function useHands(meeting: Meeting, enabled = true): HandRequest[] {
   )
 }
 
+/* ---------------- waiting room ---------------- */
+
+export type WaitingPerson = {
+  peerId: string
+  /** RealtimeKit participant id */
+  userId: string
+  /** Our app's user id (custom participant id), when known */
+  appUserId: string | null
+  name: string
+}
+const EMPTY_WAITING: WaitingPerson[] = []
+
+type WaitlistedRemote = {
+  id: string
+  userId: string
+  name?: string
+  displayName?: string
+  customParticipantId?: string
+}
+
+/** Students waiting to be let in (presenters only; others get an empty list). By name. */
+export function useWaitlisted(meeting: Meeting, enabled = true): WaitingPerson[] {
+  return useSlice(
+    meeting,
+    'waitlisted',
+    () => ({
+      sources: [
+        {
+          pick: (m) => m.participants.waitlisted,
+          events: ['participantJoined', 'participantLeft', 'participantsCleared'],
+        },
+      ],
+      read: (m) => {
+        let list: WaitlistedRemote[] = []
+        try {
+          list = m.participants.waitlisted.toArray() as unknown as WaitlistedRemote[]
+        } catch {
+          return EMPTY_WAITING
+        }
+        if (!list.length) return EMPTY_WAITING
+        return list
+          .map((p) => ({
+            peerId: p.id,
+            userId: p.userId,
+            appUserId: p.customParticipantId ? String(p.customParticipantId) : null,
+            name: p.name || p.displayName || 'Student',
+          }))
+          .sort((a, b) => a.name.localeCompare(b.name) || a.peerId.localeCompare(b.peerId))
+      },
+      equal: (a, b) =>
+        a.length === b.length &&
+        a.every((p, i) => p.peerId === b[i].peerId && p.name === b[i].name),
+      // A wave of students arriving at the start of class: a few renders, not one each
+      debounceMs: 200,
+    }),
+    enabled,
+    EMPTY_WAITING,
+  )
+}
+
 /* ---------------- chat ---------------- */
 
 export type ChatMessage = {
@@ -555,8 +615,10 @@ export type BoardState = {
   } | null
   active: boolean
   element: HTMLElement | null
+  /** Peer id of whoever opened the board ('' when unknown) */
+  enabledBy: string
 }
-const NO_BOARD: BoardState = { plugin: null, active: false, element: null }
+const NO_BOARD: BoardState = { plugin: null, active: false, element: null, enabledBy: '' }
 
 export function useBoard(meeting: Meeting, enabled = true): BoardState {
   return useSlice(
@@ -576,6 +638,7 @@ export function useBoard(meeting: Meeting, enabled = true): BoardState {
           plugin: p as unknown as BoardState['plugin'],
           active: Boolean(p.active),
           element: ((p as { component?: unknown }).component as HTMLElement | undefined) ?? null,
+          enabledBy: String((p as { enabledBy?: unknown }).enabledBy ?? ''),
         }
       },
       equal: sameShallow,

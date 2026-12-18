@@ -263,6 +263,7 @@ function WindowedList({
  */
 export function PeoplePanel({
   presenter,
+  waiting,
   allowances,
   busy,
   onAllow,
@@ -273,6 +274,8 @@ export function PeoplePanel({
   onRemoveFromClass,
 }: {
   presenter: boolean
+  /** Teachers: the "Waiting to join" section, shown first */
+  waiting?: React.ReactNode
   allowances: Record<string, StageAllowance>
   busy: string | null
   onAllow: (who: Who, a: StageAllowance) => void
@@ -331,6 +334,7 @@ export function PeoplePanel({
 
   return (
     <div className="people">
+      {waiting}
       <section>
         <h3>Teachers</h3>
         <ul className="people-list">{teachers.map((p) => row(p))}</ul>

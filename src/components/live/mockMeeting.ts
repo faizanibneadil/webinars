@@ -15,6 +15,13 @@
 //   score(n)                your upload quality (mediaScoreUpdate, 0-10)
 //   plugDevice()            a new camera appears (deviceListUpdate)
 //   sent                    broadcast messages sent by you, with their targets
+//   Waiting room (teacher view):
+//   waitlist(name?, appUserId?)  a student starts waiting to be let in
+//   waitlistMany(n)         n students start waiting
+//   Waiting room (student view): you start in the waiting room; the simulated teacher lets
+//   you in after 3 s (0.6 s when you were already let in this tab session), unless
+//   window.__mockStayWaiting is true. admitMe(), denyMe() answer at once.
+//   Whiteboard: toggleWhiteboard() (opened by the teacher), studentOpensBoard()
 
 import type { RoomRole } from './types'
 import { MSG_CLASS_ENDED, MSG_STAGE_ALLOW, WHITEBOARD_PLUGIN_ID } from './types'
@@ -149,12 +156,20 @@ class MockParticipant extends Emitter {
   )
   constructor(
     private room: MockMeeting,
-    opts: { id: string; name: string; presenter?: boolean; video?: boolean; audio?: boolean },
+    opts: {
+      id: string
+      name: string
+      presenter?: boolean
+      video?: boolean
+      audio?: boolean
+      userId?: string
+      appUserId?: string
+    },
   ) {
     super()
     this.id = opts.id
-    this.userId = `u-${opts.id}`
-    this.customParticipantId = String(1000 + Number(opts.id.replace(/\D/g, '')))
+    this.userId = opts.userId ?? `u-${opts.id}`
+    this.customParticipantId = opts.appUserId ?? String(1000 + Number(opts.id.replace(/\D/g, '')))
     this.name = opts.name
     this.presetName = opts.presenter ? 'webinar_presenter' : 'webinar_viewer'
     this._stage = opts.presenter ? 'ON_STAGE' : 'OFF_STAGE'
@@ -228,6 +243,8 @@ class MockSelf extends Emitter {
   name: string
   presetName: string
   roomJoined = false
+  roomState = 'init'
+  waitlistStatus = 'none'
   audioEnabled = false
   videoEnabled = false
   screenShareEnabled = false
@@ -369,14 +386,15 @@ class MockPlugin extends Emitter {
       this.component = el
     }
   }
-  setActive(on: boolean) {
+  setActive(on: boolean, by = '') {
     this.active = on
+    this.enabledBy = on ? by : ''
     if (on) this.room.plugins.active.add(this as any, 'pluginAdded')
     else this.room.plugins.active.delete(this.id, 'pluginDeleted')
     this.room.plugins.all.emit('stateUpdate', this, { active: on, pluginId: this.id })
   }
   async activate() {
-    if (this.permissions.canActivate) this.setActive(true)
+    if (this.permissions.canActivate) this.setActive(true, this.room.self.id)
   }
   async deactivate() {
     if (this.permissions.canDeactivate) this.setActive(false)
@@ -388,6 +406,10 @@ export class MockMeeting {
   participants: Emitter & {
     joined: MockMap<MockParticipant>
     active: MockMap<MockParticipant>
+    waitlisted: MockMap<MockParticipant>
+    acceptWaitingRoomRequest: (id: string) => void
+    acceptAllWaitingRoomRequest: (ids: string[]) => Promise<void>
+    rejectWaitingRoomRequest: (id: string) => Promise<void>
     viewMode: string
     currentPage: number
     lastActiveSpeaker: string
@@ -399,6 +421,9 @@ export class MockMeeting {
     broadcastMessage: (type: string, payload: any, target?: any) => Promise<void>
     kickAll: () => Promise<void>
   }
+  /** Names let in / turned away from the waiting room (for tests) */
+  admittedLog: string[] = []
+  deniedLog: string[] = []
   /** Broadcasts you sent, with their targets (for tests) */
   sent: { type: string; payload: any; target?: any }[] = []
   stage: Emitter & Record<string, any>
@@ -413,6 +438,7 @@ export class MockMeeting {
     socketState: { state: string }
     meetingStartedTimestamp: Date
     meetingId: string
+    sessionId: string
   }
   private requests: { displayName: string; userId: string; peerId: string }[] = []
   private timers: number[] = []
@@ -428,9 +454,30 @@ export class MockMeeting {
 
     const joined = new MockMap<MockParticipant>()
     const active = new MockMap<MockParticipant>()
+    const waitlisted = new MockMap<MockParticipant>()
     const parts = new Emitter() as any
     parts.joined = joined
     parts.active = active
+    parts.waitlisted = waitlisted
+    const admitOne = (id: string) => {
+      const p = waitlisted.get(id) ?? waitlisted.toArray().find((x) => x.userId === id)
+      if (!p) return
+      waitlisted.delete(p.id)
+      room.admittedLog.push(p.name)
+      joined.add(p)
+    }
+    parts.acceptWaitingRoomRequest = (id: string) => {
+      if (!room.self.roomJoined)
+        throw new Error('Can`t accept waiting room request without joining room')
+      admitOne(id)
+    }
+    parts.acceptAllWaitingRoomRequest = async (ids: string[]) => ids.forEach(admitOne)
+    parts.rejectWaitingRoomRequest = async (id: string) => {
+      const p = waitlisted.get(id) ?? waitlisted.toArray().find((x) => x.userId === id)
+      if (!p) return
+      room.deniedLog.push(p.name)
+      waitlisted.delete(p.id)
+    }
     parts.viewMode = 'ACTIVE_GRID'
     parts.currentPage = 1
     parts.lastActiveSpeaker = ''
@@ -544,6 +591,7 @@ export class MockMeeting {
       socketState: { state: 'connected' },
       meetingStartedTimestamp: new Date(Date.now() - 4 * 60_000),
       meetingId: 'mock-meeting',
+      sessionId: 'mock-session',
     })
 
     void opts
@@ -609,7 +657,59 @@ export class MockMeeting {
   }
 
   async join() {
+    if (this.role !== 'presenter' && this.self.waitlistStatus !== 'accepted') {
+      // Students start in the waiting room; the simulated teacher lets them in
+      this.self.waitlistStatus = 'waiting'
+      this.self.roomState = 'waitlisted'
+      this.self.emit('waitlisted')
+      this.exposeWaiting()
+      const key = 'mock-admitted'
+      const known = (() => {
+        try {
+          return window.sessionStorage.getItem(key) === '1'
+        } catch {
+          return false
+        }
+      })()
+      this.later(known ? 600 : 3000, () => {
+        if ((window as any).__mockStayWaiting) return
+        this.admitSelf()
+      })
+      return
+    }
+    this.enterRoom()
+  }
+
+  /** The teacher said yes: the SDK joins by itself and emits roomJoined. */
+  admitSelf() {
+    if (this.self.roomState !== 'waitlisted') return
+    this.self.waitlistStatus = 'accepted'
+    try {
+      window.sessionStorage.setItem('mock-admitted', '1')
+    } catch {
+      /* storage blocked */
+    }
+    this.enterRoom()
+  }
+
+  denySelf() {
+    if (this.self.roomState !== 'waitlisted') return
+    this.self.waitlistStatus = 'rejected'
+    void this.leave('rejected')
+  }
+
+  private exposeWaiting() {
+    const room = this
+    ;(window as any).__mockRoom = {
+      room,
+      admitMe: () => room.admitSelf(),
+      denyMe: () => room.denySelf(),
+    }
+  }
+
+  private enterRoom() {
     this.self.roomJoined = true
+    this.self.roomState = 'joined'
     if (this.role === 'presenter') {
       this.addPerson('Sara Khan (co-host)', { presenter: true, video: true, audio: true })
       ;['Ayesha Malik', 'Bilal Ahmed', 'Hamza Ali', 'Zainab Raza'].forEach((n) => this.addPerson(n))
@@ -652,7 +752,19 @@ export class MockMeeting {
       window.clearInterval(t)
     })
     this.self.roomJoined = false
+    this.self.roomState = state
     this.self.emit('roomLeft', { state })
+  }
+
+  waitlist(name: string, appUserId?: string, userId?: string) {
+    const p = new MockParticipant(this, {
+      id: `p${this.nextId++}`,
+      name,
+      ...(appUserId ? { appUserId } : {}),
+      ...(userId ? { userId } : {}),
+    })
+    this.participants.waitlisted.add(p)
+    return p.id
   }
 
   /** Test helpers (window.__mockRoom) */
@@ -709,7 +821,31 @@ export class MockMeeting {
       kickMe: (): void => void room.leave('kicked'),
       toggleWhiteboard: () => {
         const b = room.plugins.all.toArray()[0] as MockPlugin
-        b.setActive(!b.active)
+        const by = room.role === 'presenter' ? room.self.id : room.teacherPeerId()
+        b.setActive(!b.active, by)
+      },
+      /** A student opens the board from the browser console */
+      studentOpensBoard: () => {
+        const b = room.plugins.all.toArray()[0] as MockPlugin
+        const s = room.participants.joined.toArray().find((p) => p.presetName === 'webinar_viewer')
+        b.setActive(true, s?.id ?? 'x')
+      },
+      waitlist: (name = 'Usman Tariq', appUserId?: string) => room.waitlist(name, appUserId),
+      waitlistMany: (n: number) => {
+        for (let i = 0; i < n; i++) room.waitlist(`Waiting ${String(room.nextId).padStart(3, '0')}`)
+      },
+      /** A student in the class drops and comes back through the waiting room */
+      rejoinThroughWaiting: (name: string) => {
+        const p = room.participants.joined.toArray().find((x) => x.name === name)
+        if (!p) return null
+        room.participants.joined.delete(p.id)
+        return room.waitlist(p.name, p.customParticipantId, p.userId)
+      },
+      get admitted() {
+        return room.admittedLog
+      },
+      get denied() {
+        return room.deniedLog
       },
       shareScreen: () => {
         const t = room.participants.joined

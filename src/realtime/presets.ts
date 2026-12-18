@@ -5,6 +5,7 @@
 //   webinar_presenter_noboard  same, but plugins (whiteboard) off: class has whiteboard disabled
 //   webinar_viewer             students: mic/camera/screen off; can "raise hand" (request the
 //                              stage). The presenter decides what to allow once asked.
+//                              Students start in the waiting room until a teacher admits them.
 //   webinar_viewer_nochat      same, but cannot send chat messages: class has chat disabled
 //
 // The per-class toggles features.chat / features.whiteboard pick the preset at join time, so
@@ -22,7 +23,7 @@
 // renders it when the panel is open.
 
 /** Bump when a definition below changes */
-export const PRESETS_VERSION = '2026-12-15.w3'
+export const PRESETS_VERSION = '2026-12-18.admit'
 
 export const PRESENTER_PRESET = 'webinar_presenter'
 export const VIEWER_PRESET = 'webinar_viewer'
@@ -105,7 +106,10 @@ const definition = (
       show_participant_list: true,
       is_recorder: false,
       recorder_type: 'NONE',
-      waiting_room_type: 'SKIP',
+      // Students wait until a teacher (accept_waiting_requests) lets them in; teachers' clients
+      // re-admit a student they already let in this session when that student rejoins
+      // (WaitingRoomManager). Teachers never wait.
+      waiting_room_type: presenter ? 'SKIP' : 'SKIP_ON_ACCEPT',
       media: {
         audio: { can_produce: produce },
         video: { can_produce: produce },

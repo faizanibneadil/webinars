@@ -403,6 +403,32 @@
   position: absolute;
   inset: 0;
 }
+/* Students watch the board: the frame is inert and this shield takes every input */
+.stage-board > iframe {
+  display: block;
+}
+.stage-board-shield {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  cursor: default;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+.stage-board-badge {
+  position: absolute;
+  top: 0.6rem;
+  right: 0.6rem;
+  padding: 0.25rem 0.6rem;
+  border-radius: 999px;
+  background: rgb(8 32 26 / 0.82);
+  color: var(--chalk);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  pointer-events: none;
+}
 .mock-board {
   height: 100%;
   display: grid;
@@ -571,6 +597,26 @@
   border-radius: 10px;
   display: grid;
   gap: 0.5rem;
+}
+/* Teachers: students waiting to be let in, at the top of the People panel */
+.waiting-section {
+  border: 1px solid var(--accent);
+  border-radius: 12px;
+  padding: 0.6rem;
+  background: rgb(255 255 255 / 0.03);
+}
+.waiting-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+.waiting-head h3 {
+  margin: 0;
+}
+.person.is-waiting {
+  background: var(--board-2);
 }
 .person.is-request {
   background: var(--board-2);
