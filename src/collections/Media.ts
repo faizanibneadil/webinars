@@ -10,8 +10,8 @@ import { checkIsAdmin, isAdminField, isAdminOrApprovedTeacher, isAdminOrOwner } 
 import {
   canManageWebinar,
   getAccessScope,
+  recordingStudentWhereAt,
   relId,
-  webinarAccessWhereAt,
   webinarStaffWhereAt,
 } from '../access/webinars'
 import { fail } from './shared'
@@ -20,7 +20,9 @@ import { fail } from './shared'
 // Who can read a file:
 //   - admins, and the uploader (owner)
 //   - staff (host, co-hosts, course staff) of the linked webinar
-//   - students with access to the linked webinar, only when "Show to students" is on
+//   - students, only when "Show to students" is on and the recording rule allows it
+//     (recordingStudentWhere): classes open to everyone -> only students who joined the
+//     class; classes for specific students -> every student allowed into the class
 //   - anyone, for files marked "Public image" (thumbnails); never for webinar recordings
 const read: Access = async ({ req, data, isReadingStaticFile }) => {
   if (!req.user) return { isPublic: { equals: true } }
@@ -47,9 +49,8 @@ const read: Access = async ({ req, data, isReadingStaticFile }) => {
   const parts: Where[] = [{ isPublic: { equals: true } }, { owner: { equals: req.user.id } }]
   const staff = webinarStaffWhereAt(scope, 'webinar')
   if (staff) parts.push(staff)
-  parts.push({
-    and: [{ showToStudents: { equals: true } }, webinarAccessWhereAt(scope, 'webinar')],
-  })
+  const student = recordingStudentWhereAt(scope, 'webinar')
+  if (student) parts.push({ and: [{ showToStudents: { equals: true } }, student] })
   return { or: parts }
 }
 

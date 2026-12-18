@@ -166,6 +166,17 @@ describe('D1 query budgets per page view', () => {
       overrideAccess: true,
     })
     cleanup.unshift({ collection: 'media', id: rec.id })
+    // liveClass is open to all: its recordings are only for students who joined it
+    const joined = await payload.create({
+      collection: 'attendance',
+      data: {
+        student: users.student.id,
+        webinar: liveClass.id,
+        joinedAt: new Date().toISOString(),
+      } as never,
+      overrideAccess: true,
+    })
+    cleanup.unshift({ collection: 'attendance', id: joined.id })
     cleanup.push({ collection: 'media', id: thumb.id })
     installQueryCounter(payload)
   }, 120_000)

@@ -222,7 +222,7 @@ describe('student pages data', () => {
     expect(list.map((w) => w.id)).toEqual([courseClass.id])
   })
 
-  it('recordings: only shared ones of classes the student can join', async () => {
+  it('recordings: only shared ones, of picked classes or open classes the student joined', async () => {
     const mkRec = (webinar: number, showToStudents: boolean) =>
       payload
         .create({
@@ -237,14 +237,26 @@ describe('student pages data', () => {
           overrideAccess: true,
         })
         .then((d) => track('media', d))
-    const shared = await mkRec(endedClass.id, true)
-    const hidden = await mkRec(endedClass.id, false)
+    // Open classes: recordings only for students who joined (s1 joined openClass)
+    track(
+      'attendance',
+      await payload.create({
+        collection: 'attendance',
+        data: { student: s1.id, webinar: openClass.id, joinedAt: new Date().toISOString() },
+        overrideAccess: true,
+      }),
+    )
+    const shared = await mkRec(openClass.id, true)
+    const hidden = await mkRec(openClass.id, false)
+    const missed = await mkRec(endedClass.id, true)
     const otherStudents = await mkRec(pickedClass.id, true)
 
     const s1recs = (await findRecordings(payload, s1)).map((m) => m.id)
     expect(s1recs).toContain(shared.id)
     expect(s1recs).not.toContain(hidden.id)
+    expect(s1recs).not.toContain(missed.id)
     expect(s1recs).not.toContain(otherStudents.id)
+    expect((await findRecordings(payload, s2, { id: shared.id })).length).toBe(0)
     expect((await findRecordings(payload, s1, { id: otherStudents.id })).length).toBe(0)
     expect((await findRecordings(payload, s2, { id: otherStudents.id })).length).toBe(1)
   })

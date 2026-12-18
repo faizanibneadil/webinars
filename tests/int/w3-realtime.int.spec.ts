@@ -618,13 +618,13 @@ describe('W3 realtime server', () => {
       leftAt: '2026-12-15T10:45:00.000Z',
     })
 
-    // Attendance off: one read, nothing written
+    // Attendance off: the join is still recorded (it decides recording access), same cost
     const off = await makeClass(teacher, { features: { attendance: false } })
     const o = await measure(() =>
       webhook({ ...joined(`${prefix}peer-off`, student.id), meeting: { id: off.meetingId } }),
     )
-    expect(o.result.body.result).toBe('attendance off')
-    expect(o.count).toBeLessThanOrEqual(1)
+    expect(o.result.body.result).toBe('joined')
+    expect(o.count).toBeLessThanOrEqual(4)
 
     // Without the raw D1 binding the Payload path gives the same results
     const custom = payload.config.custom as { d1?: unknown }

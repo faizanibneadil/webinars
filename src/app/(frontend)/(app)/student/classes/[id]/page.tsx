@@ -22,6 +22,7 @@ import {
   formatMinutes,
   getMyEnrollments,
   isSoon,
+  missedOpenClass,
 } from '@/lib/studentData'
 import { getPeople, personLabel, relId } from '@/lib/teacher'
 
@@ -45,10 +46,11 @@ export default async function StudentClassPage({ params }: { params: Promise<{ i
   const state = enrollState('webinar', w, mine)
   const hostId = relId(w.host)
   const coHostIds = (w.coHosts ?? []).map(relId)
-  const [recordings, attendance, people] = await Promise.all([
+  const [recordings, attendance, people, missed] = await Promise.all([
     canJoin ? findRecordings(payload, user, { webinarId: w.id }) : Promise.resolve([]),
     w.features?.attendance ? findMyAttendance(payload, user) : Promise.resolve([]),
     getPeople([hostId, ...coHostIds]),
+    canJoin ? missedOpenClass(user, w) : Promise.resolve(false),
   ])
   const myTime = attendance.find((a) => a.webinar.id === w.id)
 
@@ -118,8 +120,12 @@ export default async function StudentClassPage({ params }: { params: Promise<{ i
                 ) : (
                   <EmptyState bare icon={<IconRecording />} title="No recording yet">
                     {w.status === 'ended'
-                      ? 'No recording has been shared for this class yet.'
-                      : 'If the teacher shares a recording, you can watch it here after the class.'}
+                      ? missed
+                        ? 'Recordings of this class are only for students who joined it.'
+                        : 'No recording has been shared for this class yet.'
+                      : missed
+                        ? 'If the teacher shares a recording, students who join this class can watch it here.'
+                        : 'If the teacher shares a recording, you can watch it here after the class.'}
                   </EmptyState>
                 )}
               </Panel>
