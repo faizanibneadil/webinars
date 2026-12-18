@@ -8,7 +8,7 @@ import { checkCanTeach, checkIsAdmin } from './index'
 // Words used here:
 //   staff of a course   = its teacher or a co-host
 //   staff of a webinar  = its host, a co-host, or staff of its course
-//   access to a webinar = may join it and watch its allowed recordings
+//   access to a webinar = may join it (recordings: see recordingStudentWhere)
 //
 // A student gets access to a (non-draft) webinar when its access mode is:
 //   all        -> every logged-in user
@@ -40,6 +40,10 @@ export type AccessScope = {
   selectedCourseIds: Id[]
   /** Webinars this user co-hosts (only counts while canTeach) */
   coHostWebinarIds: Id[]
+  /** Courses open to every student (access mode "all") */
+  openCourseIds: Id[]
+  /** Webinars this user actually joined (a participant-joined webhook wrote an attendance row) */
+  attendedWebinarIds: Id[]
 }
 
 const ids = (docs: { id: number | string }[]): Id[] => docs.map((d) => Number(d.id))
@@ -100,6 +104,8 @@ type ScopeRow = {
   selectedWebinars: string | null
   selectedCourses: string | null
   coHostWebinars: string | null
+  openCourses: string | null
+  attended: string | null
 }
 
 const parseIds = (json: string | null): Id[] =>
@@ -116,6 +122,9 @@ const parseIds = (json: string | null): Id[] =>
  *   - webinars/courses that picked the user, and webinars the user co-hosts. With these
  *     lists (small: one user's picks) the where rules need no join on the `_rels` tables,
  *     so list queries run as one statement instead of two.
+ *   - courses open to all, and the webinars the user really joined (attendance rows, written
+ *     by the participant-joined webhook whether or not the class shows attendance). Recordings
+ *     of classes open to everyone are only for students who attended (recordingWhere).
  */
 const loadScopeRow = async (req: PayloadRequest, userId: Id): Promise<ScopeRow | undefined> => {
   const db = (req.payload.db as unknown as { drizzle: { all: <T>(q: unknown) => Promise<T[]> } })
@@ -142,7 +151,10 @@ const loadScopeRow = async (req: PayloadRequest, userId: Id): Promise<ScopeRow |
       (SELECT json_group_array(parent_id) FROM courses_rels
         WHERE path = 'selectedStudents' AND users_id = ${userId}) AS selectedCourses,
       (SELECT json_group_array(parent_id) FROM webinars_rels
-        WHERE path = 'coHosts' AND users_id = ${userId}) AS coHostWebinars
+        WHERE path = 'coHosts' AND users_id = ${userId}) AS coHostWebinars,
+      (SELECT json_group_array(id) FROM courses WHERE access_mode = 'all') AS openCourses,
+      (SELECT json_group_array(DISTINCT webinar_id) FROM attendance
+        WHERE student_id = ${userId}) AS attended
   `)
   return rows[0]
 }
@@ -173,6 +185,8 @@ const buildScope = async (req: PayloadRequest, user: { id: number | string }) =>
     selectedWebinarIds: [...new Set(parseIds(row?.selectedWebinars ?? null))],
     selectedCourseIds: [...new Set(parseIds(row?.selectedCourses ?? null))],
     coHostWebinarIds: canTeach ? [...new Set(parseIds(row?.coHostWebinars ?? null))] : [],
+    openCourseIds: parseIds(row?.openCourses ?? null),
+    attendedWebinarIds: [...new Set(parseIds(row?.attended ?? null))],
   }
   return scope
 }
@@ -230,7 +244,7 @@ export const webinarStaffWhere = (scope: AccessScope): Where | null =>
 
 const notDraft: Where = { status: { not_equals: 'draft' } }
 
-/** Webinars the user may join (and whose allowed recordings they may watch) */
+/** Webinars the user may join (recordings have their own rule: recordingStudentWhere) */
 export const webinarAccessWhere = (scope: AccessScope): Where => {
   const studentRules = or(
     { accessMode: { equals: 'all' } },
@@ -258,6 +272,65 @@ export const webinarAccessWhere = (scope: AccessScope): Where => {
 export const webinarVisibleWhere = (scope: AccessScope): Where => ({
   or: [webinarAccessWhere(scope), { and: [notDraft, { accessMode: { equals: 'enrollment' } }] }],
 })
+
+/*
+ * Class recordings (media docs with a `webinar`). Staff of the webinar always see them. A
+ * student additionally needs "Show to students" on the file (checked by the caller) and:
+ *   - a class open to everyone (mode "all", or "course" whose course is open to all):
+ *     the student must have JOINED that class (an attendance row)
+ *   - a class for specific students ("selected", "enrollment" with an approved request,
+ *     "course" whose course is selected/enrollment based): every student allowed in,
+ *     even one who missed the class
+ */
+
+/** Is the webinar open to every student (so its recordings need attendance)? */
+export const isOpenWebinar = (
+  scope: Pick<AccessScope, 'openCourseIds'>,
+  doc: Pick<WebinarAccessDoc, 'accessMode' | 'course'>,
+): boolean => {
+  if (doc.accessMode === 'all') return true
+  if (doc.accessMode !== 'course') return false
+  const course = relId(doc.course)
+  return course !== null && scope.openCourseIds.includes(course)
+}
+
+/** Webinars whose recordings this user may watch as a student (drafts never) */
+export const recordingStudentWhere = (scope: AccessScope): Where | false => {
+  const attended = scope.attendedWebinarIds
+  const open = new Set(scope.openCourseIds)
+  const restrictedCourses = scope.accessibleCourseIds.filter((c) => !open.has(c))
+  const openCourses = scope.accessibleCourseIds.filter((c) => open.has(c))
+  const rules = or(
+    attended.length ? { and: [{ accessMode: { equals: 'all' } }, { id: { in: attended } }] } : null,
+    scope.selectedWebinarIds.length
+      ? { and: [{ accessMode: { equals: 'selected' } }, { id: { in: scope.selectedWebinarIds } }] }
+      : null,
+    scope.enrolledWebinarIds.length
+      ? {
+          and: [{ accessMode: { equals: 'enrollment' } }, { id: { in: scope.enrolledWebinarIds } }],
+        }
+      : null,
+    restrictedCourses.length
+      ? { and: [{ accessMode: { equals: 'course' } }, { course: { in: restrictedCourses } }] }
+      : null,
+    openCourses.length && attended.length
+      ? {
+          and: [
+            { accessMode: { equals: 'course' } },
+            { course: { in: openCourses } },
+            { id: { in: attended } },
+          ],
+        }
+      : null,
+  )
+  return rules ? { and: [notDraft, rules] } : false
+}
+
+/** Same as recordingStudentWhere, through the `field` relationship of another collection */
+export const recordingStudentWhereAt = (scope: AccessScope, field: string): Where | null => {
+  const where = recordingStudentWhere(scope)
+  return where ? throughRelation(where, field) : null
+}
 
 /* ---------------- id lists (for rules on other collections) ---------------- */
 

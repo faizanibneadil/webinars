@@ -295,6 +295,74 @@ export function useActiveIds(meeting: Meeting): string[] {
   }))
 }
 
+/* ---------------- class sound ---------------- */
+
+export type RemoteAudio = { key: string; track: MediaStreamTrack }
+
+type AudioRemote = Remote & {
+  audioEnabled?: boolean
+  audioTrack?: MediaStreamTrack | null
+  screenShareEnabled?: boolean
+  screenShareTracks?: { audio?: MediaStreamTrack | null }
+}
+
+const live = (t: MediaStreamTrack | null | undefined): t is MediaStreamTrack =>
+  Boolean(t) && t!.readyState !== 'ended'
+
+/**
+ * The remote audio tracks to play: every participant whose sound the SDK receives (it consumes
+ * the audio of the people on stage), mic and screen-share audio. Never your own.
+ */
+export function useRemoteAudio(meeting: Meeting): RemoteAudio[] {
+  return useSlice(meeting, 'remote-audio', () => ({
+    sources: [
+      {
+        pick: (m) => m.participants.joined,
+        events: [
+          'audioUpdate',
+          'screenShareUpdate',
+          'stageStatusUpdate',
+          'participantJoined',
+          'participantLeft',
+          'participantsCleared',
+        ],
+        // A viewer joining or leaving has no sound: skip the join wave
+        filter: ([p]) => {
+          const r = p as AudioRemote | undefined
+          return !r || Boolean(r.audioTrack || r.screenShareTracks?.audio || onStageRemote(r))
+        },
+      },
+    ],
+    read: (m) => {
+      const out: RemoteAudio[] = []
+      for (const p of remotesOf(m) as AudioRemote[]) {
+        if (!p.id) continue
+        if (p.audioEnabled && live(p.audioTrack))
+          out.push({ key: `${p.id}:mic`, track: p.audioTrack })
+        const screen = p.screenShareTracks?.audio
+        if (p.screenShareEnabled && live(screen)) out.push({ key: `${p.id}:screen`, track: screen })
+      }
+      return out.sort((a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0))
+    },
+    equal: (a, b) =>
+      a.length === b.length && a.every((x, i) => x.key === b[i].key && x.track === b[i].track),
+  }))
+}
+
+/** The speaker (audio output) picked in the Devices panel, or null for the default. */
+export function useSpeakerId(meeting: Meeting): string | null {
+  return useSlice(meeting, 'speaker-id', () => ({
+    sources: [{ pick: (m) => m.self, events: ['deviceUpdate', 'roomJoined'] }],
+    read: (m) => {
+      try {
+        return m.self.getCurrentDevices()?.speaker?.deviceId || null
+      } catch {
+        return null
+      }
+    },
+  }))
+}
+
 /* ---------------- head count ---------------- */
 
 type Count = { total: number; students: number }
@@ -428,6 +496,66 @@ export function useHands(meeting: Meeting, enabled = true): HandRequest[] {
   )
 }
 
+/* ---------------- waiting room ---------------- */
+
+export type WaitingPerson = {
+  peerId: string
+  /** RealtimeKit participant id */
+  userId: string
+  /** Our app's user id (custom participant id), when known */
+  appUserId: string | null
+  name: string
+}
+const EMPTY_WAITING: WaitingPerson[] = []
+
+type WaitlistedRemote = {
+  id: string
+  userId: string
+  name?: string
+  displayName?: string
+  customParticipantId?: string
+}
+
+/** Students waiting to be let in (presenters only; others get an empty list). By name. */
+export function useWaitlisted(meeting: Meeting, enabled = true): WaitingPerson[] {
+  return useSlice(
+    meeting,
+    'waitlisted',
+    () => ({
+      sources: [
+        {
+          pick: (m) => m.participants.waitlisted,
+          events: ['participantJoined', 'participantLeft', 'participantsCleared'],
+        },
+      ],
+      read: (m) => {
+        let list: WaitlistedRemote[] = []
+        try {
+          list = m.participants.waitlisted.toArray() as unknown as WaitlistedRemote[]
+        } catch {
+          return EMPTY_WAITING
+        }
+        if (!list.length) return EMPTY_WAITING
+        return list
+          .map((p) => ({
+            peerId: p.id,
+            userId: p.userId,
+            appUserId: p.customParticipantId ? String(p.customParticipantId) : null,
+            name: p.name || p.displayName || 'Student',
+          }))
+          .sort((a, b) => a.name.localeCompare(b.name) || a.peerId.localeCompare(b.peerId))
+      },
+      equal: (a, b) =>
+        a.length === b.length &&
+        a.every((p, i) => p.peerId === b[i].peerId && p.name === b[i].name),
+      // A wave of students arriving at the start of class: a few renders, not one each
+      debounceMs: 200,
+    }),
+    enabled,
+    EMPTY_WAITING,
+  )
+}
+
 /* ---------------- chat ---------------- */
 
 export type ChatMessage = {
@@ -555,8 +683,10 @@ export type BoardState = {
   } | null
   active: boolean
   element: HTMLElement | null
+  /** Peer id of whoever opened the board ('' when unknown) */
+  enabledBy: string
 }
-const NO_BOARD: BoardState = { plugin: null, active: false, element: null }
+const NO_BOARD: BoardState = { plugin: null, active: false, element: null, enabledBy: '' }
 
 export function useBoard(meeting: Meeting, enabled = true): BoardState {
   return useSlice(
@@ -576,6 +706,7 @@ export function useBoard(meeting: Meeting, enabled = true): BoardState {
           plugin: p as unknown as BoardState['plugin'],
           active: Boolean(p.active),
           element: ((p as { component?: unknown }).component as HTMLElement | undefined) ?? null,
+          enabledBy: String((p as { enabledBy?: unknown }).enabledBy ?? ''),
         }
       },
       equal: sameShallow,

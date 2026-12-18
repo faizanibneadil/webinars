@@ -29,6 +29,8 @@ export type ControlBarProps = {
   screen: boolean
   canMic: boolean
   canCam: boolean
+  /** Teachers: students in the waiting room */
+  waiting: number
   hasBoard: boolean
   boardActive: boolean
   /** The student's stage status */
@@ -150,7 +152,7 @@ export const ControlBar = React.memo(
             label="People"
             on={p.panel === 'people'}
             onClick={() => p.onTogglePanel('people')}
-            badge={p.presenter ? hands : 0}
+            badge={p.presenter ? hands + p.waiting : 0}
           >
             <IconPeople />
           </Control>

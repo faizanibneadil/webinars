@@ -9,6 +9,7 @@
 
 import { ApiError } from '@/lib/api'
 
+import { SCREENSHARE_CONSTRAINTS } from './media'
 import type { RoomClass, RoomRole } from './types'
 import { WHITEBOARD_PLUGIN_ID, WHITEBOARD_URL } from './types'
 import type { Meeting } from './useMeeting'
@@ -32,10 +33,16 @@ const BOARD_ICON =
     '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#0e2a22" stroke-width="1.8"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20l4-4 4 4"/></svg>',
   )
 
-/** The Cloudflare-hosted whiteboard plugin: one iframe per meeting, token in the URL fragment. */
-const createWhiteboardFrame = (authToken: string): HTMLIFrameElement => {
+/**
+ * The Cloudflare-hosted whiteboard plugin: one iframe per meeting, token in the URL fragment.
+ * The plugin lets everyone who has it open edit (presets do not control editing), so for
+ * students (`readOnly`) the frame is made inert: no pointer, touch, wheel or keyboard input
+ * reaches it and it cannot take focus. The Stage also covers it with a shield.
+ */
+const createWhiteboardFrame = (authToken: string, readOnly: boolean): HTMLIFrameElement => {
   const iframe = document.createElement('iframe')
-  iframe.title = 'Whiteboard'
+  iframe.title = readOnly ? 'Whiteboard (view only)' : 'Whiteboard'
+  if (readOnly) lockBoardFrame(iframe)
   iframe.style.width = '100%'
   iframe.style.height = '100%'
   iframe.style.border = 'none'
@@ -43,6 +50,14 @@ const createWhiteboardFrame = (authToken: string): HTMLIFrameElement => {
   iframe.referrerPolicy = 'no-referrer'
   iframe.src = `${WHITEBOARD_URL}#authToken=${encodeURIComponent(authToken)}`
   return iframe
+}
+
+/** Make the board frame view only: no input reaches it and it never takes focus. */
+export const lockBoardFrame = (el: HTMLElement) => {
+  el.inert = true
+  el.tabIndex = -1
+  el.style.pointerEvents = 'none'
+  el.setAttribute('aria-readonly', 'true')
 }
 
 export const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms))
@@ -150,11 +165,15 @@ export async function initClient(
 ): Promise<Meeting> {
   const { default: RealtimeKitClient } = await loadSdk()
   const canProduce = join.role === 'presenter'
+  // Class sound is played by RoomAudio.tsx. Don't turn on modules.experimentalAudioPlayback or
+  // add the RTK UI kit: every voice would then play twice.
   return RealtimeKitClient.init({
     authToken: join.authToken,
     defaults: {
       audio: canProduce && devices.audio,
       video: canProduce && devices.video,
+      // The SDK ignores the preset's screenshare settings (5 fps cap otherwise)
+      mediaConfiguration: { screenshare: SCREENSHARE_CONSTRAINTS },
       plugins: room.whiteboard
         ? [
             {
@@ -162,7 +181,7 @@ export async function initClient(
               name: 'Whiteboard',
               icon: BOARD_ICON,
               permissions: { canActivate: canProduce, canDeactivate: canProduce },
-              component: createWhiteboardFrame(join.authToken),
+              component: createWhiteboardFrame(join.authToken, !canProduce),
             },
           ]
         : [],
@@ -170,10 +189,18 @@ export async function initClient(
   })
 }
 
-/** Join the room; presenters also step on stage and get the mic / camera they picked. */
-export async function enterMeeting(meeting: Meeting, presenter: boolean, devices: Devices) {
+/**
+ * Join the room; presenters also step on stage and get the mic / camera they picked.
+ * Students go to the waiting room first ('waitlisted') until a teacher lets them in; the SDK
+ * then joins them by itself (self 'roomJoined') or turns them away (self 'roomLeft' rejected).
+ */
+export async function enterMeeting(
+  meeting: Meeting,
+  presenter: boolean,
+  devices: Devices,
+): Promise<'joined' | 'waitlisted'> {
   await meeting.join()
-  if (!presenter) return
+  if (!presenter) return isWaitlisted(meeting) ? 'waitlisted' : 'joined'
   const tasks: Promise<unknown>[] = []
   // Presenters always stand on the stage
   if (meeting.stage.status !== 'ON_STAGE') tasks.push(meeting.stage.join())
@@ -186,6 +213,16 @@ export async function enterMeeting(meeting: Meeting, presenter: boolean, devices
   if (devices.video !== self.videoEnabled)
     media.push(devices.video ? self.enableVideo() : self.disableVideo())
   await Promise.all(media.map((t) => t.catch((): undefined => undefined)))
+  return 'joined'
+}
+
+/** True while you wait for a teacher to let you in. */
+export const isWaitlisted = (meeting: Meeting) => {
+  const self = meeting.self as unknown as { roomState?: string; waitlistStatus?: string }
+  return (
+    self.roomState === 'waitlisted' ||
+    (!meeting.self.roomJoined && self.waitlistStatus === 'waiting')
+  )
 }
 
 /** Leave a meeting quietly (page hide, unmount, a prepared client that was never used). */

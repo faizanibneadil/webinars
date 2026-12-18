@@ -16,9 +16,11 @@ import {
   initClient,
   leaveQuietly,
   loadSdk,
+  isWaitlisted,
   postJoin,
   preloadSdk,
 } from './joinFlow'
+import { unlockAudio } from './media'
 import { Room } from './Room'
 import type { RoomClass, RoomRole } from './types'
 import type { Meeting } from './useMeeting'
@@ -29,6 +31,10 @@ type Phase =
   | { kind: 'lobby' }
   | { kind: 'connecting'; label: string }
   | { kind: 'waiting' }
+  /** Joined, but in the waiting room until a teacher lets you in */
+  | { kind: 'admission'; meeting: Meeting; rejoin: boolean }
+  /** A teacher did not let you in */
+  | { kind: 'denied' }
   | { kind: 'rejoining'; attempt: number; at: number }
   | { kind: 'room'; meeting: Meeting; notice: string | null }
   | { kind: 'out'; reason: EndReason }
@@ -201,8 +207,12 @@ export function LiveRoom({
           meeting = await fresh()
         }
       }
-      await enterMeeting(meeting, presenter, d)
+      const entered = await enterMeeting(meeting, presenter, d)
       meetingRef.current = meeting
+      // Students wait until a teacher lets them in (a teacher's client lets a student back in
+      // on its own when they were already admitted this session)
+      if (entered === 'waitlisted')
+        return { kind: 'admission', meeting, rejoin: Boolean(opts.rejoin) }
       return { kind: 'room', meeting, notice: opts.rejoin ? 'Reconnected.' : null }
     },
     [mock, prepare, presenter, room.id, status],
@@ -219,7 +229,12 @@ export function LiveRoom({
     },
     [joinFlow, toPhase],
   )
-  const connect = useCallback((): void => void connectWith({}), [connectWith])
+  // A click (Join, Try again, Join again): unlock sound in the click itself, so the class sound
+  // can start without another click once the room opens
+  const connect = useCallback((): void => {
+    unlockAudio()
+    void connectWith({})
+  }, [connectWith])
 
   // Waiting room: poll the cheap status endpoint (10-15 s, jittered, only while visible) and
   // join only once the class is live. No /join calls while waiting.
@@ -295,6 +310,44 @@ export function LiveRoom({
     }
   }, [])
 
+  // Waiting room: the SDK joins us by itself once a teacher says yes, or leaves on a no.
+  // A "no" is final for this attempt: no automatic retry (the student can ask again).
+  const admissionMeeting = phase.kind === 'admission' ? phase.meeting : null
+  const admissionRejoin = phase.kind === 'admission' && phase.rejoin
+  const rejoinRef = useRef<() => void>(() => undefined)
+  useEffect(() => {
+    const m = admissionMeeting
+    if (!m) return
+    const self = m.self as unknown as {
+      on: (e: string, fn: (...a: never[]) => void) => unknown
+      off: (e: string, fn: (...a: never[]) => void) => unknown
+    }
+    const toRoom = () =>
+      setPhase({
+        kind: 'room',
+        meeting: m,
+        notice: admissionRejoin ? 'Reconnected.' : 'Your teacher let you in.',
+      })
+    const onJoined = () => toRoom()
+    const onLeft = ({ state }: { state: string }) => {
+      meetingRef.current = null
+      if (state === 'rejected') return setPhase({ kind: 'denied' })
+      if (state === 'ended') return setPhase({ kind: 'out', reason: 'ended' })
+      if (state === 'kicked') return setPhase({ kind: 'out', reason: 'removed' })
+      if (state === 'disconnected' || state === 'failed') return rejoinRef.current()
+      setPhase({ kind: 'out', reason: 'left' })
+    }
+    self.on('roomJoined', onJoined)
+    self.on('roomLeft', onLeft)
+    // Let in between join() and now
+    if (m.self.roomJoined && !isWaitlisted(m)) toRoom()
+    if (mock) (window as unknown as { __mockAdmission?: unknown }).__mockAdmission = m
+    return () => {
+      self.off('roomJoined', onJoined)
+      self.off('roomLeft', onLeft)
+    }
+  }, [admissionMeeting, admissionRejoin, mock])
+
   // Connection lost: try to rejoin on our own (3 times, waiting longer each time) before
   // showing "Connection lost"
   const rejoin = useCallback(() => {
@@ -310,6 +363,9 @@ export function LiveRoom({
       at: Date.now() + REJOIN_DELAYS_MS[attempt],
     })
   }, [])
+  useEffect(() => {
+    rejoinRef.current = rejoin
+  }, [rejoin])
   const rejoinAt = phase.kind === 'rejoining' ? phase.at : 0
   useEffect(() => {
     if (!rejoinAt) return
@@ -405,6 +461,38 @@ export function LiveRoom({
               Keep this page open. You will join as soon as the class goes live.
             </p>
             <div className="room-spinner" aria-hidden />
+          </>
+        ) : null}
+        {phase.kind === 'admission' ? (
+          <>
+            <h1>Waiting for the teacher to let you in</h1>
+            <p>
+              Your teacher can see that you are here. Keep this page open: the class opens as soon
+              as they let you in.
+            </p>
+            <div className="room-spinner" aria-hidden />
+            <div className="room-screen-actions">
+              <Link className="room-screen-link" href={backHref}>
+                Leave
+              </Link>
+            </div>
+          </>
+        ) : null}
+        {phase.kind === 'denied' ? (
+          <>
+            <h1>Your teacher did not let you in</h1>
+            <p>
+              You are not in the class. If you think this was a mistake, talk to your teacher, then
+              ask to join again.
+            </p>
+            <div className="room-screen-actions">
+              <button type="button" className="btn btn-primary" onClick={connect}>
+                Ask to join again
+              </button>
+              <Link className="room-screen-link" href={backHref}>
+                Go back
+              </Link>
+            </div>
           </>
         ) : null}
         {phase.kind === 'out' ? (
@@ -527,7 +615,8 @@ function Lobby({
 }) {
   const live = status === 'live'
   let heading = 'Ready to join?'
-  let body = 'You join with your microphone and camera off. Raise your hand to ask to speak.'
+  let body =
+    'You join with your microphone and camera off. Your teacher lets you in, then you can raise your hand to ask to speak.'
   let action = 'Join class'
   if (presenter) {
     if (status === 'draft') {
@@ -547,7 +636,8 @@ function Lobby({
       action = 'Start class'
     }
   } else if (!live && startTime) {
-    body = 'The class opens when your teacher starts it. You can wait here.'
+    body =
+      'The class opens when your teacher starts it, and your teacher lets you in. You can wait here.'
   }
 
   return (
