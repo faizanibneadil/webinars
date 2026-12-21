@@ -949,7 +949,7 @@
   margin-bottom: var(--space-2);
 }
 
-.final-cta .underline {
+.final-cta .cta-highlight {
   white-space: nowrap;
   background: linear-gradient(var(--accent), var(--accent)) left 100% / 100% 0.12em no-repeat;
   padding-bottom: 0.06em;

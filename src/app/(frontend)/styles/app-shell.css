@@ -646,6 +646,7 @@
 .stat-tile a.stat-note {
   color: var(--brand);
   font-weight: var(--fw-semibold);
+  text-decoration: underline;
 }
 
 .app-topbar .avatar,

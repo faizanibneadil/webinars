@@ -208,7 +208,7 @@ export default async function HomePage() {
         <section className="final-cta on-board" aria-labelledby="final-title">
           <div className="container">
             <h2 id="final-title">
-              Your next class <span className="underline">starts soon</span>
+              Your next class <span className="cta-highlight">starts soon</span>
             </h2>
             <p>Create a free account to see the schedule and join live.</p>
             <Link className="btn btn-primary btn-xl" href={SIGNUP}>

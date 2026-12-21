@@ -84,6 +84,7 @@
 
 .admin-disclosure ol {
   display: grid;
+  list-style: decimal;
   gap: var(--space-1);
   max-width: 80ch;
   margin: var(--space-2) 0 0;
@@ -448,6 +449,8 @@
 /* ---------- Confirm dialog ---------- */
 
 .admin-dialog {
+  /* Centred as a modal; Tailwind's reset zeroes the browser's auto margin */
+  margin: auto;
   width: min(440px, calc(100vw - 32px));
   text-align: start;
   max-width: none;

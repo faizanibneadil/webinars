@@ -40,6 +40,7 @@
 }
 .room-screen-body h1 {
   margin: 0;
+  font-weight: 700;
   font-family: var(--font-display);
   font-size: var(--text-heading);
   line-height: 1.1;

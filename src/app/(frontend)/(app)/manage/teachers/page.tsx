@@ -6,7 +6,7 @@ import { Badge } from '@/components/ui/Badge'
 import { EmptyState } from '@/components/ui/EmptyState'
 import { IconCheck, IconInbox, IconUsers } from '@/components/ui/icons'
 import { PageHeader } from '@/components/ui/PageHeader'
-import { Tabs } from '@/components/ui/Tabs'
+import { PageTabs } from '@/components/PageTabs'
 import { getPayloadClient } from '@/utilities/getPayloadClient'
 import { requireAdmin } from '@/utilities/requireAdmin'
 import { countActiveHostedClasses } from '@/utilities/countActiveHostedClasses'
@@ -96,7 +96,7 @@ export default async function TeacherRequestsPage({
         title="Teacher requests"
         subtitle="Approved teachers can create courses and run live classes. Everyone else stays a student."
       />
-      <Tabs
+      <PageTabs
         label="Filter teacher requests"
         items={TABS.map((t) => ({
           href: t.key === 'pending' ? '/manage/teachers' : `/manage/teachers?show=${t.key}`,

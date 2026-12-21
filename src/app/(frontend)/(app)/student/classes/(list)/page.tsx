@@ -7,7 +7,7 @@ import { DateGroups } from '@/components/DateGroups'
 import { EmptyState } from '@/components/ui/EmptyState'
 import { IconCalendar } from '@/components/ui/icons'
 import { PageHeader } from '@/components/ui/PageHeader'
-import { Tabs } from '@/components/ui/Tabs'
+import { PageTabs } from '@/components/PageTabs'
 import { getMyEnrollments } from '@/utilities/getMyEnrollments'
 import { canJoinClass } from '@/utilities/canJoinClass'
 import { isLongPast } from '@/utilities/isLongPast'
@@ -69,7 +69,7 @@ export default async function MyClassesPage({
     <>
       {!past && soon ? <AutoRefresh /> : null}
       <PageHeader title="My classes" />
-      <Tabs
+      <PageTabs
         label="Which classes"
         items={[
           { href: '/student/classes', label: 'Upcoming', current: !past },
