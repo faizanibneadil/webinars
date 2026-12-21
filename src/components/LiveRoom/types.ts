@@ -9,20 +9,24 @@ export type RoomClass = {
   duration: number
   chat: boolean
   whiteboard: boolean
+  /** The class host (app user id): their camera is the one on stage unless a co-host shares */
+  hostId: number | null
+  /** What the stage shows while camera and screen are off (stage image, else thumbnail) */
+  stageImage: string | null
 }
 
 export type RoomRole = 'presenter' | 'viewer'
 
-/** What a presenter allowed a student to use on stage. */
-export type StageAllowance = { audio: boolean; video: boolean }
-
 /** Broadcast message types sent between participants of a class. */
-export const MSG_STAGE_ALLOW = 'class-stage-allow'
 export const MSG_CLASS_ENDED = 'class-ended'
-/** A presenter who just joined asks the other presenters for the allowances they know. */
-export const MSG_ALLOW_SYNC = 'class-allow-sync'
-/** Answer to MSG_ALLOW_SYNC: { allowances: JSON of Record<userId, StageAllowance> } */
-export const MSG_ALLOW_STATE = 'class-allow-state'
+/**
+ * From a presenter: where the camera bubble sits and which image the stage shows,
+ * { x, y, image } (x and y: 0-100 across the room the bubble can move in, see
+ * Stage/bubblePosition; image '' for none).
+ */
+export const MSG_STAGE_STATE = 'class-stage-state'
+/** Someone who just joined asks the presenters for MSG_STAGE_STATE. */
+export const MSG_STAGE_SYNC = 'class-stage-sync'
 
 /** A presenter who just joined asks the other presenters whom they admitted this session. */
 export const MSG_ADMIT_SYNC = 'class-admit-sync'
@@ -32,8 +36,8 @@ export const MSG_ADMIT_SYNC = 'class-admit-sync'
  */
 export const MSG_ADMIT_STATE = 'class-admit-state'
 
-/** Students get the mic only unless the presenter allowed more (user decision). */
-export const DEFAULT_ALLOWANCE: StageAllowance = { audio: true, video: false }
+/** Broadcast target: the teachers only (both presenter presets). */
+export const PRESENTERS = { presetNames: ['webinar_presenter', 'webinar_presenter_noboard'] }
 
 export const isPresenterPreset = (preset?: string | null) =>
   typeof preset === 'string' && preset.startsWith('webinar_presenter')

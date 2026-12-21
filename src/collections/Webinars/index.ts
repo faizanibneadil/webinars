@@ -4,7 +4,7 @@ import { isAdminOrApprovedTeacher } from '@/access/isAdminOrApprovedTeacher'
 import { isStaffOfDoc } from '@/utilities/isStaffOfDoc'
 import { accessModeField } from '@/fields/accessModeField'
 import { selectedStudentsField } from '@/fields/selectedStudentsField'
-import { removeReplacedThumbnail } from '@/hooks/removeReplacedThumbnail'
+import { removeReplacedImages } from '@/hooks/removeReplacedImages'
 import { revalidateLanding } from '@/hooks/revalidateLanding'
 
 import { canDeleteWebinar } from './access/canDeleteWebinar'
@@ -36,6 +36,17 @@ export const Webinars: CollectionConfig = {
     { name: 'title', type: 'text', required: true },
     { name: 'description', type: 'textarea' },
     { name: 'thumbnail', type: 'upload', relationTo: 'media' },
+    {
+      // Picked by a teacher in the live room (actions/live setStageImage)
+      name: 'stageImage',
+      label: 'Stage image',
+      type: 'upload',
+      relationTo: 'media',
+      admin: {
+        description:
+          "Shown on the live stage while the teacher's camera and screen are off. Empty: the thumbnail.",
+      },
+    },
     { name: 'topic', type: 'text' },
     {
       type: 'row',
@@ -138,7 +149,7 @@ export const Webinars: CollectionConfig = {
     beforeValidate: [setDefaultAccessMode],
     beforeChange: [enforceWebinar],
     beforeDelete: [cleanUpBeforeDelete],
-    afterChange: [createMeetingWhenScheduled, removeReplacedThumbnail, revalidateLanding],
+    afterChange: [createMeetingWhenScheduled, removeReplacedImages, revalidateLanding],
     afterDelete: [closeMeetingAfterDelete, revalidateLanding],
   },
   endpoints: webinarEndpoints,

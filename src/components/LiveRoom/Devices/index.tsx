@@ -7,8 +7,19 @@ import { type Meeting, useMeetingEvent } from '../useMeeting'
 
 type Device = { deviceId: string; label: string; kind: string }
 
-/** Pick microphone, camera and speaker. */
-export function DevicesPanel({ meeting, canProduce }: { meeting: Meeting; canProduce: boolean }) {
+/** Pick microphone, camera (teachers) and speaker; teachers also get the stage image. */
+export function DevicesPanel({
+  meeting,
+  canMic,
+  canCam,
+  children,
+}: {
+  meeting: Meeting
+  canMic: boolean
+  canCam: boolean
+  /** More settings below the devices */
+  children?: React.ReactNode
+}) {
   const [lists, setLists] = useState<{ audio: Device[]; video: Device[]; speaker: Device[] }>({
     audio: [],
     video: [],
@@ -84,15 +95,16 @@ export function DevicesPanel({ meeting, canProduce }: { meeting: Meeting; canPro
 
   return (
     <div className={`${panelStyles.scroll} grid content-start gap-4`}>
-      {canProduce ? select('audio', 'Microphone') : null}
-      {canProduce ? select('video', 'Camera') : null}
+      {canMic ? select('audio', 'Microphone') : null}
+      {canCam ? select('video', 'Camera') : null}
       {select('speaker', 'Speaker')}
-      {!canProduce ? (
+      {!canMic ? (
         <p className={panelStyles.note}>
-          Your mic and camera stay off while you watch. Raise your hand to ask to speak.
+          Your mic stays off while you watch. Raise your hand to ask to speak.
         </p>
       ) : null}
       {error ? <p className={panelStyles.error}>{error}</p> : null}
+      {children}
     </div>
   )
 }

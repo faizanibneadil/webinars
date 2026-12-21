@@ -1,6 +1,6 @@
 'use client'
 
-import { type Dispatch, type MutableRefObject, type SetStateAction, useState } from 'react'
+import { type MutableRefObject, useState } from 'react'
 
 import { useServerActions } from '@/providers/ServerActions'
 import { unwrap } from '@/utilities/unwrap'
@@ -8,10 +8,10 @@ import { unwrap } from '@/utilities/unwrap'
 import type { Person } from '../people'
 import type { EndReason } from '../phases'
 import { errorText } from '../roomUtils'
-import type { RoomClass, StageAllowance } from '../types'
-import { MSG_CLASS_ENDED, MSG_STAGE_ALLOW } from '../types'
+import type { RoomClass } from '../types'
+import { MSG_CLASS_ENDED } from '../types'
 import type { Admission } from '../useAdmission'
-import { type BoardState, type Meeting, presenterPeerIds } from '../useMeeting'
+import { type BoardState, type Meeting } from '../useMeeting'
 import type { ToastFn } from './Toasts'
 
 /**
@@ -27,9 +27,7 @@ export function useRoomActions({
   toast,
   onExit,
   endedRef,
-  requestedAtRef,
   leavingRef,
-  setAllowances,
   admission,
 }: {
   meeting: Meeting
@@ -40,9 +38,7 @@ export function useRoomActions({
   toast: ToastFn
   onExit: (reason: EndReason) => void
   endedRef: MutableRefObject<boolean>
-  requestedAtRef: MutableRefObject<number>
   leavingRef: MutableRefObject<boolean>
-  setAllowances: Dispatch<SetStateAction<Record<string, StageAllowance>>>
   admission: Admission
 }) {
   const { live: liveActions } = useServerActions()
@@ -63,16 +59,21 @@ export function useRoomActions({
     run('mic', () => (me.audio ? meeting.self.disableAudio() : meeting.self.enableAudio()))
   const toggleCam = () =>
     run('cam', () => (me.video ? meeting.self.disableVideo() : meeting.self.enableVideo()))
+  // The stage shows one main thing: a shared screen or the whiteboard. Starting one stops
+  // the other (a co-host's share stops on their side: useShareYieldsToBoard).
   const toggleScreen = () =>
-    run('screen', () =>
-      me.screen ? meeting.self.disableScreenShare() : meeting.self.enableScreenShare(),
-    )
+    run('screen', async () => {
+      if (me.screen) return meeting.self.disableScreenShare()
+      if (board.plugin?.active) await board.plugin.deactivate()
+      await meeting.self.enableScreenShare()
+    })
   const toggleBoard = () =>
     run('board', async () => {
       const plugin = board.plugin
       if (!plugin) return
-      if (plugin.active) await plugin.deactivate()
-      else await plugin.activate()
+      if (plugin.active) return plugin.deactivate()
+      if (me.screen) await meeting.self.disableScreenShare()
+      await plugin.activate()
     })
   const toggleRecording = () =>
     run('rec', async () => {
@@ -87,11 +88,7 @@ export function useRoomActions({
       toast(action === 'start' ? 'Recording is starting.' : 'Recording stopped.')
     })
 
-  const raiseHand = () =>
-    run('hand', () => {
-      requestedAtRef.current = Date.now()
-      return meeting.stage.requestAccess()
-    })
+  const raiseHand = () => run('hand', () => meeting.stage.requestAccess())
   const lowerHand = () => run('hand', () => meeting.stage.cancelRequestAccess())
   const leaveStage = () =>
     run('hand', async () => {
@@ -99,34 +96,14 @@ export function useRoomActions({
       await meeting.stage.leave()
     })
 
-  /** Teacher: allow a student on stage with mic, camera or both. */
-  const allow = (who: { userId: string; peerId: string }, a: StageAllowance) =>
-    run(`allow-${who.userId}`, async () => {
-      setAllowances((m) => ({ ...m, [who.userId]: a }))
-      // Sent to the student (who acts on it) and the other teachers (who keep their list in
-      // step) only, not to the whole class
-      await meeting.participants
-        .broadcastMessage(
-          MSG_STAGE_ALLOW,
-          { userId: who.userId, ...a },
-          { participantIds: [who.peerId, ...presenterPeerIds(meeting)] },
-        )
-        .catch((): undefined => undefined)
-      const p = meeting.participants.joined.get(who.peerId)
-      if (p && String(p.stageStatus) === 'ON_STAGE') {
-        // Already on stage: only the allowance changes; turn off what is no longer allowed
-        if (!a.audio && p.audioEnabled) await p.disableAudio()
-        if (!a.video && p.videoEnabled) await p.disableVideo()
-        return
-      }
-      await meeting.stage.grantAccess([who.userId])
-    })
+  /** Teacher: let a raised hand speak. On stage a student has the mic only. */
+  const allow = (who: { userId: string }) =>
+    run(`allow-${who.userId}`, () => meeting.stage.grantAccess([who.userId]))
   const decline = (userId: string) =>
     run(`allow-${userId}`, () => meeting.stage.denyAccess([userId]))
   const removeFromStage = (p: Person) =>
     run(`stage-${p.userId}`, () => meeting.stage.kick([p.userId]))
   const muteMic = (p: Person) => run(`mute-${p.peerId}`, async () => p.remote?.disableAudio())
-  const stopCam = (p: Person) => run(`cam-${p.peerId}`, async () => p.remote?.disableVideo())
   /** Teacher: remove a student from the class. The server keeps them out until let back in. */
   const removeFromClass = (p: Person) =>
     run(`remove-${p.peerId}`, async () => {
@@ -173,7 +150,6 @@ export function useRoomActions({
     decline,
     removeFromStage,
     muteMic,
-    stopCam,
     removeFromClass,
     leave,
     endClass,

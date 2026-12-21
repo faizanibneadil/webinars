@@ -13,6 +13,8 @@ import type { User, Webinar } from '@/payload-types'
 import { isRemoved } from '@/utilities/isRemoved'
 import { requireUser } from '@/utilities/requireUser'
 import { isRealtimeConfigured } from '@/lib/realtimekit/api/rtk'
+import { stageImageUrl } from '@/services/liveClass/stageImageUrl'
+import { relId } from '@/utilities/relId'
 
 export const metadata: Metadata = { title: 'Live class' }
 export const dynamic = 'force-dynamic'
@@ -75,6 +77,8 @@ export default async function LiveClassPage({
     duration: webinar.duration ?? 60,
     chat: webinar.features?.chat !== false,
     whiteboard: webinar.features?.whiteboard !== false,
+    hostId: relId(webinar.host),
+    stageImage: await stageImageUrl(req, webinar),
   }
 
   // Development only: ?mock=1 runs the room against a simulated meeting, so the UI can be

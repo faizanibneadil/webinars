@@ -3,7 +3,7 @@ import type { CollectionConfig } from 'payload'
 import { isAdminOrApprovedTeacher } from '@/access/isAdminOrApprovedTeacher'
 import { accessModeField } from '@/fields/accessModeField'
 import { selectedStudentsField } from '@/fields/selectedStudentsField'
-import { removeReplacedThumbnail } from '@/hooks/removeReplacedThumbnail'
+import { removeReplacedImages } from '@/hooks/removeReplacedImages'
 import { revalidateLanding } from '@/hooks/revalidateLanding'
 
 import { canDeleteCourse } from './access/canDeleteCourse'
@@ -52,7 +52,7 @@ export const Courses: CollectionConfig = {
   hooks: {
     beforeChange: [enforceCourse],
     beforeDelete: [blockDeleteWithClasses],
-    afterChange: [removeReplacedThumbnail, revalidateLanding],
+    afterChange: [removeReplacedImages, revalidateLanding],
     afterDelete: [revalidateLanding],
   },
   versions: false,

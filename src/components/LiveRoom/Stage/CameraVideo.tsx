@@ -9,11 +9,11 @@ import { useMeetingObject } from '../useMeeting'
 import { videoTargetOf } from './videoTarget'
 
 /**
- * A participant's camera. The SDK binds the element (registerVideoElement) and keeps it
- * playing across track changes and reconnects. The element stays mounted while the tile
- * lives; with the camera off it is hidden, not removed.
+ * A teacher's camera. The SDK binds the element (registerVideoElement) and keeps it playing
+ * across track changes and reconnects, so the element stays mounted while the bubble lives,
+ * also when it grows to fill the stage.
  */
-export function TileVideo({ person }: { person: Person }) {
+export function CameraVideo({ person, className }: { person: Person; className?: string }) {
   const meeting = useMeetingObject()
   const ref = useRef<HTMLVideoElement>(null)
   const target = videoTargetOf(meeting, person)
@@ -36,8 +36,7 @@ export function TileVideo({ person }: { person: Person }) {
       autoPlay
       playsInline
       muted
-      hidden={!person.video}
-      className={cn('block size-full bg-black object-cover', person.isSelf && '-scale-x-100')}
+      className={cn('block size-full bg-black', person.isSelf && '-scale-x-100', className)}
     />
   )
 }

@@ -63,7 +63,7 @@ export function useLiveRoomPhase({
     (d: Devices, onBusy?: (s: number) => void): Prepared => {
       const meeting: Promise<Meeting> = mock
         ? import('./mockMeeting').then(
-            ({ createMockMeeting }) => createMockMeeting(role, me.name, d) as unknown as Meeting,
+            ({ createMockMeeting }) => createMockMeeting(role, me, room, d) as unknown as Meeting,
           )
         : // The SDK chunk and the token load at the same time
           Promise.all([postJoin(liveActions, room.id, onBusy), loadSdk()]).then(([join]) =>
@@ -73,7 +73,7 @@ export function useLiveRoomPhase({
       meeting.catch((): undefined => undefined)
       return { meeting, devices: d }
     },
-    [liveActions, me.name, mock, role, room],
+    [liveActions, me, mock, role, room],
   )
 
   // Lobby: preload the SDK, and for a live class get the token and client ready now

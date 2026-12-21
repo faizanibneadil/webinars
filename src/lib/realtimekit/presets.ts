@@ -4,7 +4,9 @@
 //                              stage requests, can start plugins (whiteboard)
 //   webinar_presenter_noboard  same, but plugins (whiteboard) off: class has whiteboard disabled
 //   webinar_viewer             students: mic/camera/screen off; can "raise hand" (request the
-//                              stage). The presenter decides what to allow once asked.
+//                              stage). Allowed up, a student may use the mic only: their
+//                              camera never reaches the stage or the recording, so video is
+//                              NOT_ALLOWED here and RealtimeKit refuses it, not only our UI.
 //                              Students start in the waiting room until a teacher admits them.
 //   webinar_viewer_nochat      same, but cannot send chat messages: class has chat disabled
 //
@@ -23,7 +25,7 @@
 // renders it when the panel is open.
 
 /** Bump when a definition below changes */
-export const PRESETS_VERSION = '2026-12-18.admit'
+export const PRESETS_VERSION = '2026-12-21.voice-only'
 
 export const PRESENTER_PRESET = 'webinar_presenter'
 export const VIEWER_PRESET = 'webinar_viewer'
@@ -75,6 +77,7 @@ const definition = (
   const chat = opts.chat !== false
   const plugins = presenter && opts.plugins !== false
   const produce: Produce = presenter ? 'ALLOWED' : 'CAN_REQUEST'
+  const video: Produce = presenter ? 'ALLOWED' : 'NOT_ALLOWED'
   return {
     name,
     config: {
@@ -114,7 +117,7 @@ const definition = (
       waiting_room_type: presenter ? 'SKIP' : 'SKIP_ON_ACCEPT',
       media: {
         audio: { can_produce: produce },
-        video: { can_produce: produce },
+        video: { can_produce: video },
         screenshare: { can_produce: presenter ? 'ALLOWED' : 'NOT_ALLOWED' },
       },
       chat: {

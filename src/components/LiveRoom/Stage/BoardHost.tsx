@@ -44,7 +44,7 @@ export function BoardHost({
       ref={ref}
       hidden={hidden}
       data-testid="stage-board"
-      className="relative flex-1 overflow-hidden rounded-[14px] bg-white [&>iframe]:block"
+      className="absolute inset-0 overflow-hidden bg-white [&>iframe]:block [&>iframe]:size-full"
     >
       {readOnly ? (
         <div

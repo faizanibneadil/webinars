@@ -4,12 +4,12 @@ import React from 'react'
 
 import { ChatPanel } from '../Chat'
 import { DevicesPanel } from '../Devices'
+import { StageImagePicker, type StageImagePickerProps } from '../Devices/StageImagePicker'
 import { PeoplePanel } from '../People'
 import { HandsPanel } from '../People/HandsPanel'
 import { WaitingList } from '../People/WaitingList'
 import type { Admission } from '../useAdmission'
 import type { Meeting } from '../useMeeting'
-import type { StageAllowance } from '../types'
 import type { PanelId } from './panels'
 import type { useRoomActions } from './useRoomActions'
 
@@ -19,36 +19,43 @@ export function PanelContent({
   meeting,
   presenter,
   selfUserId,
-  canProduce,
-  allowances,
+  canMic,
+  canCam,
   admission,
   actions,
+  stageImage,
 }: {
   id: PanelId
   meeting: Meeting
   presenter: boolean
   selfUserId: string
-  /** May send mic or camera (shows those device pickers) */
-  canProduce: boolean
-  allowances: Record<string, StageAllowance>
+  /** May send mic / camera (shows those device pickers) */
+  canMic: boolean
+  canCam: boolean
   admission: Admission
   actions: ReturnType<typeof useRoomActions>
+  /** Teachers: the image an empty stage shows */
+  stageImage: StageImagePickerProps | null
 }) {
   if (id === 'chat') return <ChatPanel selfUserId={selfUserId} />
-  if (id === 'devices') return <DevicesPanel meeting={meeting} canProduce={canProduce} />
+  if (id === 'devices') {
+    return (
+      <DevicesPanel meeting={meeting} canMic={canMic} canCam={canCam}>
+        {stageImage ? <StageImagePicker {...stageImage} /> : null}
+      </DevicesPanel>
+    )
+  }
   if (id === 'hands')
     return <HandsPanel busy={actions.busy} onAllow={actions.allow} onDecline={actions.decline} />
   return (
     <PeoplePanel
       presenter={presenter}
       waiting={presenter ? <WaitingList admission={admission} /> : null}
-      allowances={allowances}
       busy={actions.busy}
       onAllow={actions.allow}
       onDecline={actions.decline}
       onRemoveFromStage={actions.removeFromStage}
       onMute={actions.muteMic}
-      onStopCam={actions.stopCam}
       onRemoveFromClass={presenter ? actions.removeFromClass : undefined}
     />
   )

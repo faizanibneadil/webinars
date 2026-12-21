@@ -1,13 +1,13 @@
 'use client'
 
-import React, { useState } from 'react'
+import React from 'react'
 
 import { panelStyles } from '../panelStyles'
-import type { StageAllowance } from '../types'
-import { type AllowChoice, toAllowance, type Who } from './allowance'
-import { AllowSelect } from './AllowSelect'
 
-/** Allow a raised hand with mic, camera or both, or decline it. */
+/** A student with a raised hand. */
+export type Who = { userId: string; peerId: string; name: string }
+
+/** Let a raised hand speak (mic only: students never show video) or decline it. */
 export function AllowControls({
   who,
   busy,
@@ -16,25 +16,25 @@ export function AllowControls({
 }: {
   who: Who
   busy: boolean
-  onAllow: (who: Who, a: StageAllowance) => void
+  onAllow: (who: Who) => void
   onDecline: (userId: string) => void
 }) {
-  const [choice, setChoice] = useState<AllowChoice>('audio')
   return (
     <div className="flex flex-wrap items-center gap-2 pl-10">
-      <AllowSelect id={`allow-${who.userId}`} name={who.name} value={choice} onChange={setChoice} />
       <button
         type="button"
         className={panelStyles.btnAccent}
         disabled={busy}
-        onClick={() => onAllow(who, toAllowance(choice))}
+        aria-label={`Let ${who.name} speak`}
+        onClick={() => onAllow(who)}
       >
-        Allow
+        Let speak
       </button>
       <button
         type="button"
         className={panelStyles.btn}
         disabled={busy}
+        aria-label={`Decline ${who.name}`}
         onClick={() => onDecline(who.userId)}
       >
         Decline
