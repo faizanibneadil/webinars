@@ -11,8 +11,9 @@ import {
 } from 'payload'
 
 import { type ActionError, type ActionResult, type FieldErrors, fail } from '@/lib/actionResult'
-import { authHeaders, getUserFromHeaders } from '@/lib/session'
 import type { User } from '@/payload-types'
+import { getUserFromHeaders } from '@/utilities/getUserFromHeaders'
+import { authHeaders } from '@/utilities/authHeaders'
 
 // Shared by the server actions in this folder (not an action file itself: no 'use server').
 

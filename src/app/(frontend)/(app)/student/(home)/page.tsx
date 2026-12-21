@@ -2,25 +2,28 @@ import type { Metadata } from 'next'
 import Link from 'next/link'
 import React from 'react'
 
-import { TeacherRequest } from '@/components/app/TeacherRequest'
-import { AutoRefresh } from '@/components/student/AutoRefresh'
-import { JoinPanel } from '@/components/student/JoinPanel'
-import { RecordingRow, StudentClassRow, StudentRow } from '@/components/student/parts'
-import { LocalTime } from '@/components/teacher/LocalTime'
-import { StatusPill } from '@/components/teacher/StatusPill'
+import { TeacherRequest } from '@/collections/Users/components/TeacherRequest'
+import { AutoRefresh } from '@/components/AutoRefresh'
+import { JoinPanel } from '@/collections/Webinars/components/JoinPanel'
+import { LocalTime } from '@/components/LocalTime'
+import { StatusPill } from '@/components/StatusPill'
 import { EmptyState } from '@/components/ui/EmptyState'
 import { IconCalendar, IconRecording } from '@/components/ui/icons'
 import { PageHeader } from '@/components/ui/PageHeader'
 import { Section } from '@/components/ui/Section'
-import { getPayloadClient, requireStudent } from '@/lib/student'
-import {
-  findRecordings,
-  findUpcomingClasses,
-  getMyEnrollments,
-  isSoon,
-  pickUpcoming,
-} from '@/lib/studentData'
-import { getPeople, personLabel, relId } from '@/lib/teacher'
+import { getMyEnrollments } from '@/utilities/getMyEnrollments'
+import { findUpcomingClasses } from '@/utilities/findUpcomingClasses'
+import { pickUpcoming } from '@/utilities/pickUpcoming'
+import { findRecordings } from '@/utilities/findRecordings'
+import { isSoon } from '@/utilities/isSoon'
+import { getPayloadClient } from '@/utilities/getPayloadClient'
+import { parseRelId } from '@/utilities/parseRelId'
+import { getPeople } from '@/utilities/getPeople'
+import { personLabel } from '@/utilities/personLabel'
+import { requireStudent } from '@/utilities/requireStudent'
+import { StudentRow } from '@/components/StudentRow'
+import { StudentClassRow } from '@/collections/Webinars/components/StudentClassRow'
+import { RecordingRow } from '@/collections/Media/components/RecordingRow'
 
 export const metadata: Metadata = { title: 'My classes' }
 export const dynamic = 'force-dynamic'
@@ -37,7 +40,7 @@ export default async function StudentHome() {
   const upcoming = pickUpcoming(classes, mine)
   const next = upcoming[0]
   const later = upcoming.slice(1, 6)
-  const people = await getPeople(next ? [relId(next.host)] : [])
+  const people = await getPeople(next ? [parseRelId(next.host)] : [])
 
   // Requests that still matter: waiting ones, plus recent answers. A request still waiting
   // for a class that is already over (or cancelled) can't be answered usefully: leave it out.
@@ -65,7 +68,7 @@ export default async function StudentHome() {
       />
 
       {next ? (
-        <JoinPanel webinar={next} teacher={personLabel(people.get(relId(next.host) ?? -1))} />
+        <JoinPanel webinar={next} teacher={personLabel(people.get(parseRelId(next.host) ?? -1))} />
       ) : null}
 
       <div className="home-grid">

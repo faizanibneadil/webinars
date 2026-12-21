@@ -4,7 +4,7 @@ import type { CollectionConfig } from 'payload'
 // until shortly before it expires, so a reload or rejoin makes no RealtimeKit API call
 // (the API is rate limited for the whole account). Written and read only by server code
 // (overrideAccess): tokens are secrets, so nobody can read them through the API, not even
-// admins. See src/realtime/tokens.ts.
+// admins. See src/lib/realtimekit/participantTokens.ts.
 
 const nobody = () => false
 

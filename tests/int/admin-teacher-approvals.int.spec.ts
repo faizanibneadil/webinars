@@ -2,8 +2,7 @@ import { getPayload, handleEndpoints, Payload } from 'payload'
 import config from '@/payload.config'
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-
-import { homePathFor } from '@/lib/session'
+import { homePathFor } from '@/utilities/homePathFor'
 
 // The admin area (/manage) approves teachers through PATCH /api/users/:id.
 

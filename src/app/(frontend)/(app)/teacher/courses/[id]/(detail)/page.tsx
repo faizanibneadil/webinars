@@ -3,25 +3,23 @@ import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import React from 'react'
 
-import { ClassRow } from '@/components/teacher/ClassRow'
-import { EnrollmentActions } from '@/components/teacher/EnrollmentActions'
-import { GateView } from '@/components/teacher/GateView'
-import { StatusPill } from '@/components/teacher/StatusPill'
+import { ClassRow } from '@/collections/Webinars/components/ClassRow'
+import { EnrollmentActions } from '@/collections/Enrollments/components/EnrollmentActions'
+import { GateView } from '@/components/GateView'
+import { StatusPill } from '@/components/StatusPill'
 import { EmptyState } from '@/components/ui/EmptyState'
 import { IconLive, IconPlus } from '@/components/ui/icons'
 import { PageHeader } from '@/components/ui/PageHeader'
 import { Panel } from '@/components/ui/Panel'
 import { getRequest } from '@/lib/request'
-import {
-  getMyCourses,
-  getMyWebinars,
-  getPayloadClient,
-  getPeople,
-  mediaUrl,
-  personLabel,
-  relId,
-  requireTeacher,
-} from '@/lib/teacher'
+import { requireTeacher } from '@/utilities/requireTeacher'
+import { getPayloadClient } from '@/utilities/getPayloadClient'
+import { parseRelId } from '@/utilities/parseRelId'
+import { getMyCourses } from '@/utilities/getMyCourses'
+import { getMyWebinars } from '@/utilities/getMyWebinars'
+import { getPeople } from '@/utilities/getPeople'
+import { personLabel } from '@/utilities/personLabel'
+import { mediaUrl } from '@/utilities/mediaUrl'
 
 export const metadata: Metadata = { title: 'Course' }
 export const dynamic = 'force-dynamic'
@@ -62,14 +60,14 @@ export default async function CoursePage({ params }: { params: Promise<{ id: str
       : null,
   ])
 
-  const teacherId = relId(course.teacher)
-  const coHostIds = (course.coHosts ?? []).map(relId)
-  const selectedIds = (course.selectedStudents ?? []).map(relId)
+  const teacherId = parseRelId(course.teacher)
+  const coHostIds = (course.coHosts ?? []).map(parseRelId)
+  const selectedIds = (course.selectedStudents ?? []).map(parseRelId)
   const people = await getPeople([
     teacherId,
     ...coHostIds,
     ...selectedIds,
-    ...(enrollments?.docs ?? []).map((e) => relId(e.student)),
+    ...(enrollments?.docs ?? []).map((e) => parseRelId(e.student)),
   ])
   const thumb = mediaUrl(course.thumbnail)
   const waiting = (enrollments?.docs ?? []).filter((e) => e.status === 'pending').length
@@ -126,7 +124,7 @@ export default async function CoursePage({ params }: { params: Promise<{ id: str
                   {enrollments.docs.map((e) => (
                     <li key={e.id} className="row no-thumb request-row">
                       <div>
-                        <h3>{personLabel(people.get(relId(e.student) ?? -1))}</h3>
+                        <h3>{personLabel(people.get(parseRelId(e.student) ?? -1))}</h3>
                         <p className="meta">
                           <StatusPill status={e.status} />
                         </p>

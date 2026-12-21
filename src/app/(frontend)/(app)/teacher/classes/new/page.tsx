@@ -1,11 +1,12 @@
 import type { Metadata } from 'next'
 import React from 'react'
 
-import { GateView } from '@/components/teacher/GateView'
+import { GateView } from '@/components/GateView'
 import { PageHeader } from '@/components/ui/PageHeader'
-import { WebinarForm } from '@/components/teacher/WebinarForm'
-import { getMyCourses, requireTeacher } from '@/lib/teacher'
-import { defaultStart } from '@/lib/teacherForms'
+import { WebinarForm } from '@/collections/Webinars/components/WebinarForm'
+import { requireTeacher } from '@/utilities/requireTeacher'
+import { getMyCourses } from '@/utilities/getMyCourses'
+import { defaultStart } from '@/collections/Webinars/utilities/defaultStart'
 
 export const metadata: Metadata = { title: 'New class' }
 export const dynamic = 'force-dynamic'

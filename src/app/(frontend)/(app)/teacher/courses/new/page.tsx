@@ -1,10 +1,10 @@
 import type { Metadata } from 'next'
 import React from 'react'
 
-import { CourseForm } from '@/components/teacher/CourseForm'
-import { GateView } from '@/components/teacher/GateView'
+import { CourseForm } from '@/collections/Courses/components/CourseForm'
+import { GateView } from '@/components/GateView'
 import { PageHeader } from '@/components/ui/PageHeader'
-import { requireTeacher } from '@/lib/teacher'
+import { requireTeacher } from '@/utilities/requireTeacher'
 
 export const metadata: Metadata = { title: 'New course' }
 export const dynamic = 'force-dynamic'

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
-import { SCREENSHARE_CONSTRAINTS, isAutoplayBlock, tuneSenders } from '@/components/live/media'
-import type { Meeting } from '@/components/live/useMeeting'
+import { SCREENSHARE_CONSTRAINTS, isAutoplayBlock, tuneSenders } from '@/components/LiveRoom/media'
+import type { Meeting } from '@/components/LiveRoom/useMeeting'
 
 type Enc = Record<string, unknown>
 

@@ -1,11 +1,9 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import React from 'react'
-
-import { PersonCell } from '@/components/admin/PersonCell'
-import { TeacherApproval } from '@/components/admin/TeacherApproval'
-import { LocalTime } from '@/components/teacher/LocalTime'
-import { StatusPill } from '@/components/teacher/StatusPill'
+import { TeacherApproval } from '@/collections/Users/components/TeacherApproval'
+import { LocalTime } from '@/components/LocalTime'
+import { StatusPill } from '@/components/StatusPill'
 import { Badge } from '@/components/ui/Badge'
 import { DateBlock } from '@/components/ui/DateBlock'
 import { EmptyState } from '@/components/ui/EmptyState'
@@ -21,12 +19,17 @@ import {
 import { PageHeader } from '@/components/ui/PageHeader'
 import { Panel } from '@/components/ui/Panel'
 import { StatGrid, StatTile } from '@/components/ui/StatTile'
-import { requireAdmin, upcomingSince } from '@/lib/admin'
 import { getRequest } from '@/lib/request'
-import { displayStatus } from '@/lib/studentData'
-import { getPayloadClient, getPeople, personLabel, relId } from '@/lib/teacher'
-import { isRealtimeConfigured } from '@/realtime/client'
-import { getStoredSetupReport, setupProblem } from '@/realtime/meeting'
+import { displayStatus } from '@/utilities/displayStatus'
+import { getPayloadClient } from '@/utilities/getPayloadClient'
+import { parseRelId } from '@/utilities/parseRelId'
+import { getPeople } from '@/utilities/getPeople'
+import { personLabel } from '@/utilities/personLabel'
+import { requireAdmin } from '@/utilities/requireAdmin'
+import { upcomingSince } from '@/utilities/upcomingSince'
+import { isRealtimeConfigured } from '@/lib/realtimekit/api/rtk'
+import { getStoredSetupReport, setupProblem } from '@/lib/realtimekit/setupReport'
+import { PersonCell } from '@/collections/Users/components/PersonCell'
 
 export const metadata: Metadata = { title: 'Admin overview' }
 export const dynamic = 'force-dynamic'
@@ -98,7 +101,7 @@ export default async function AdminHome() {
     ])
 
   const classes = [...live.docs, ...upcoming.docs]
-  const hosts = await getPeople(classes.map((w) => relId(w.host)))
+  const hosts = await getPeople(classes.map((w) => parseRelId(w.host)))
   const realtimeReady = isRealtimeConfigured()
   const realtimeProblem = realtimeReady
     ? setupProblem(await getStoredSetupReport({ payload }).catch((): null => null))
@@ -260,7 +263,7 @@ export default async function AdminHome() {
                             <h3>{w.title}</h3>
                             <p className="meta">
                               <LocalTime iso={w.startTime} /> · {w.duration} min ·{' '}
-                              {personLabel(hosts.get(relId(w.host) ?? -1))}
+                              {personLabel(hosts.get(parseRelId(w.host) ?? -1))}
                             </p>
                           </div>
                           <div className="side">

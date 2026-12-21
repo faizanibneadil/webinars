@@ -3,13 +3,17 @@ import Link from 'next/link'
 import type { Where } from 'payload'
 import React from 'react'
 
-import { ClassRow } from '@/components/teacher/ClassRow'
-import { GateView } from '@/components/teacher/GateView'
+import { ClassRow } from '@/collections/Webinars/components/ClassRow'
+import { GateView } from '@/components/GateView'
 import { EmptyState } from '@/components/ui/EmptyState'
 import { IconLive, IconSearch } from '@/components/ui/icons'
 import { PageHeader } from '@/components/ui/PageHeader'
 import { checkIsAdmin } from '@/access/utilities'
-import { getMyWebinars, getPeople, personLabel, relId, requireTeacher } from '@/lib/teacher'
+import { requireTeacher } from '@/utilities/requireTeacher'
+import { parseRelId } from '@/utilities/parseRelId'
+import { getMyWebinars } from '@/utilities/getMyWebinars'
+import { getPeople } from '@/utilities/getPeople'
+import { personLabel } from '@/utilities/personLabel'
 
 export const metadata: Metadata = { title: 'Classes' }
 export const dynamic = 'force-dynamic'
@@ -62,7 +66,7 @@ export default async function ClassesPage({
   })
   // Admins see every teacher's classes, so each row names its host
   const isAdmin = checkIsAdmin(gate.user)
-  const hosts = isAdmin ? await getPeople(classes.map((w) => relId(w.host))) : null
+  const hosts = isAdmin ? await getPeople(classes.map((w) => parseRelId(w.host))) : null
 
   return (
     <>
@@ -118,7 +122,7 @@ export default async function ClassesPage({
             <ClassRow
               key={w.id}
               webinar={w}
-              host={hosts ? personLabel(hosts.get(relId(w.host) ?? -1)) : undefined}
+              host={hosts ? personLabel(hosts.get(parseRelId(w.host) ?? -1)) : undefined}
             />
           ))}
         </ul>

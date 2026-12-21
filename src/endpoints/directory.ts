@@ -1,6 +1,6 @@
 import type { Endpoint } from 'payload'
 
-import { toResponse } from '../lib/endpointResponse'
+import { toResponse } from '@/utilities/toResponse'
 import { searchDirectory } from '../services/directory'
 
 // People pickers for the teacher dashboard (logic in src/services/directory.ts).

@@ -2,9 +2,9 @@ import { getPayload, handleEndpoints, Payload } from 'payload'
 import config from '@/payload.config'
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-
-import { countActiveHostedClasses } from '@/lib/admin'
-import { displayStatus, isStartMissed } from '@/lib/studentData'
+import { isStartMissed } from '@/utilities/isStartMissed'
+import { displayStatus } from '@/utilities/displayStatus'
+import { countActiveHostedClasses } from '@/utilities/countActiveHostedClasses'
 
 // Removing a teacher, the teacher request time, and missed class starts.
 

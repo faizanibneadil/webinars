@@ -2,9 +2,11 @@ import type { Metadata } from 'next'
 import { redirect } from 'next/navigation'
 import React from 'react'
 
-import { AuthShell } from '@/components/auth/AuthShell'
-import { SignupForm } from '@/components/auth/SignupForm'
-import { getSessionUser, homePathFor, safeNext } from '@/lib/session'
+import { AuthShell } from '@/components/AuthShell'
+import { SignupForm } from '@/components/SignupForm'
+import { getSessionUser } from '@/utilities/getSessionUser'
+import { homePathFor } from '@/utilities/homePathFor'
+import { safeNext } from '@/utilities/safeNext'
 
 export const metadata: Metadata = { title: 'Sign up' }
 export const dynamic = 'force-dynamic'

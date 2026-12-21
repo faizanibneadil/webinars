@@ -138,8 +138,9 @@ the shared preview database and every other Preview sees it too.
 ## RealtimeKit (live classes) setup
 
 Live classes use [Cloudflare RealtimeKit](https://developers.cloudflare.com/realtime/realtimekit/).
-All server code is in `src/realtime/`. Without the settings below the app still works; joining a
-class answers `503 realtime_not_configured`.
+RealtimeKit client code is in `src/lib/realtimekit/`, the live-class logic in
+`src/services/liveClass/` and the API routes in `src/endpoints/realtimekit/`. Without the
+settings below the app still works; joining a class answers `503 realtime_not_configured`.
 
 **One-time setup**
 
@@ -200,7 +201,7 @@ app verifies it with RealtimeKit's public key.
 ## Live class room (`/live/:id`)
 
 A custom UI on the RealtimeKit **Web Core SDK** (`@cloudflare/realtimekit` v2, no prebuilt UI kit).
-Code: `src/app/(frontend)/live/[id]/page.tsx` (server access check) and `src/components/live/`.
+Code: `src/app/(frontend)/live/[id]/page.tsx` (server access check) and `src/components/LiveRoom/`.
 
 - Who enters: host, co-hosts, course staff and admins as presenters; students with access as
   viewers (same rules as `POST /api/webinars/:id/join`). Others see "no access".

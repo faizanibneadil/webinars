@@ -3,28 +3,31 @@ import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import React from 'react'
 
-import { AutoRefresh } from '@/components/student/AutoRefresh'
-import { EnrollButton } from '@/components/student/EnrollButton'
-import { JoinPanel, startsSoon } from '@/components/student/JoinPanel'
-import { ClassStatus, DetailLayout, RecordingRow } from '@/components/student/parts'
-import { LocalTime } from '@/components/teacher/LocalTime'
+import { AutoRefresh } from '@/components/AutoRefresh'
+import { EnrollButton } from '@/collections/Enrollments/components/EnrollButton'
+import { JoinPanel, startsSoon } from '@/collections/Webinars/components/JoinPanel'
+import { LocalTime } from '@/components/LocalTime'
 import { EmptyState } from '@/components/ui/EmptyState'
 import { IconRecording } from '@/components/ui/icons'
 import { PageHeader } from '@/components/ui/PageHeader'
 import { Panel } from '@/components/ui/Panel'
-import { getPayloadClient, requireStudent } from '@/lib/student'
-import {
-  canJoinClass,
-  enrollState,
-  findClasses,
-  findMyAttendance,
-  findRecordings,
-  formatMinutes,
-  getMyEnrollments,
-  isSoon,
-  missedOpenClass,
-} from '@/lib/studentData'
-import { getPeople, personLabel, relId } from '@/lib/teacher'
+import { getMyEnrollments } from '@/utilities/getMyEnrollments'
+import { canJoinClass } from '@/utilities/canJoinClass'
+import { enrollState } from '@/utilities/enrollState'
+import { findClasses } from '@/utilities/findClasses'
+import { findRecordings } from '@/utilities/findRecordings'
+import { missedOpenClass } from '@/utilities/missedOpenClass'
+import { findMyAttendance } from '@/utilities/findMyAttendance'
+import { formatMinutes } from '@/utilities/formatMinutes'
+import { isSoon } from '@/utilities/isSoon'
+import { getPayloadClient } from '@/utilities/getPayloadClient'
+import { parseRelId } from '@/utilities/parseRelId'
+import { getPeople } from '@/utilities/getPeople'
+import { personLabel } from '@/utilities/personLabel'
+import { requireStudent } from '@/utilities/requireStudent'
+import { ClassStatus } from '@/collections/Webinars/components/ClassStatus'
+import { RecordingRow } from '@/collections/Media/components/RecordingRow'
+import { DetailLayout } from '@/components/DetailLayout'
 
 export const metadata: Metadata = { title: 'Class' }
 export const dynamic = 'force-dynamic'
@@ -44,8 +47,8 @@ export default async function StudentClassPage({ params }: { params: Promise<{ i
 
   const canJoin = canJoinClass(w, mine)
   const state = enrollState('webinar', w, mine)
-  const hostId = relId(w.host)
-  const coHostIds = (w.coHosts ?? []).map(relId)
+  const hostId = parseRelId(w.host)
+  const coHostIds = (w.coHosts ?? []).map(parseRelId)
   const [recordings, attendance, people, missed] = await Promise.all([
     canJoin ? findRecordings(payload, user, { webinarId: w.id }) : Promise.resolve([]),
     w.features?.attendance ? findMyAttendance(payload, user) : Promise.resolve([]),

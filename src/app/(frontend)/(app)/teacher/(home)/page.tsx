@@ -2,24 +2,22 @@ import type { Metadata } from 'next'
 import Link from 'next/link'
 import React from 'react'
 
-import { ClassRow } from '@/components/teacher/ClassRow'
-import { GateView } from '@/components/teacher/GateView'
-import { LocalTime } from '@/components/teacher/LocalTime'
-import { StatusPill } from '@/components/teacher/StatusPill'
+import { ClassRow } from '@/collections/Webinars/components/ClassRow'
+import { GateView } from '@/components/GateView'
+import { LocalTime } from '@/components/LocalTime'
+import { StatusPill } from '@/components/StatusPill'
 import { EmptyState } from '@/components/ui/EmptyState'
 import { IconChevronRight, IconCourse, IconInbox, IconLive } from '@/components/ui/icons'
 import { PageHeader } from '@/components/ui/PageHeader'
 import { Section } from '@/components/ui/Section'
 import { StatGrid, StatTile } from '@/components/ui/StatTile'
-import {
-  getMyCourses,
-  getMyWebinars,
-  countWaitingRequests,
-  isLongPast,
-  mediaUrl,
-  relId,
-  requireTeacher,
-} from '@/lib/teacher'
+import { isLongPast } from '@/utilities/isLongPast'
+import { requireTeacher } from '@/utilities/requireTeacher'
+import { parseRelId } from '@/utilities/parseRelId'
+import { getMyCourses } from '@/utilities/getMyCourses'
+import { getMyWebinars } from '@/utilities/getMyWebinars'
+import { mediaUrl } from '@/utilities/mediaUrl'
+import { countWaitingRequests } from '@/utilities/countWaitingRequests'
 
 export const metadata: Metadata = { title: 'Teacher dashboard' }
 export const dynamic = 'force-dynamic'
@@ -58,7 +56,7 @@ export default async function TeacherHome() {
   // Upcoming classes per course, for the course list
   const perCourse = new Map<number, number>()
   for (const w of active) {
-    const cid = relId(w.course)
+    const cid = parseRelId(w.course)
     if (cid !== null) perCourse.set(cid, (perCourse.get(cid) ?? 0) + 1)
   }
   const firstName = (user.name || user.username).split(' ')[0]

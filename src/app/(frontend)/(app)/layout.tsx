@@ -1,13 +1,12 @@
 import React from 'react'
 
 import { checkCanTeach, checkIsAdmin } from '@/access/utilities'
-import type { AccountInfo } from '@/components/app/AccountMenu'
-import { AppShell } from '@/components/app/AppShell'
-import type { Badges, NavRole } from '@/components/app/nav'
-import { countTeacherRequests } from '@/lib/admin'
-import { getSessionUser } from '@/lib/session'
-import { countWaitingRequests } from '@/lib/teacher'
+import type { AccountInfo } from '@/components/AccountMenu'
+import { AppShell, type Badges, type NavRole } from '@/components/AppShell'
 import type { User } from '@/payload-types'
+import { countWaitingRequests } from '@/utilities/countWaitingRequests'
+import { countTeacherRequests } from '@/utilities/countTeacherRequests'
+import { getSessionUser } from '@/utilities/getSessionUser'
 
 const roleLabel = (user: Pick<User, 'role' | 'teacherStatus'>) => {
   if (user.role === 'admin') return 'Admin'

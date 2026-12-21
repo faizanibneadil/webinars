@@ -17,9 +17,9 @@ import { Attendance } from './collections/Attendance'
 import { RecordingImports } from './collections/RecordingImports'
 import { WebhookDeliveries } from './collections/WebhookDeliveries'
 import { RealtimeParticipants } from './collections/RealtimeParticipants'
-import { realtimeRootEndpoints } from './realtime/endpoints'
 import { directoryEndpoint } from './endpoints/directory'
 import { relsIndexes } from './db/indexes'
+import { realtimeRootEndpoints } from './endpoints/realtimekit'
 
 const filename = fileURLToPath(import.meta.url)
 const dirname = path.dirname(filename)
@@ -90,7 +90,7 @@ export default buildConfig({
   ],
   endpoints: [...realtimeRootEndpoints, directoryEndpoint],
   // Server-only: the R2 bucket (class recording copies) and the D1 binding (atomic job locks,
-  // cleanup) used by src/realtime/
+  // cleanup) used by src/lib/realtimekit/
   custom: { r2: cloudflare.env.R2, d1: cloudflare.env.D1 },
   editor: lexicalEditor(),
   secret: process.env.PAYLOAD_SECRET || '',

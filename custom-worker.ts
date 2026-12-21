@@ -1,6 +1,6 @@
 // Worker entry: OpenNext's generated worker plus a cron trigger (see wrangler.jsonc "triggers").
 // The cron continues recording copies that did not finish in the webhook's background time
-// (src/realtime/recordings.ts) and removes old webhook dedup rows. It calls the app's own
+// (src/lib/realtimekit/recordings/) and removes old webhook dedup rows. It calls the app's own
 // handler in-process (no network): POST /api/realtimekit/cron with a key derived from
 // PAYLOAD_SECRET, so only this Worker can trigger the long (up to 12 minute) run.
 

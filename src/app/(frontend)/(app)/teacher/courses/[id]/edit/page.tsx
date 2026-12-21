@@ -2,12 +2,14 @@ import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
 import React from 'react'
 
-import { CourseForm } from '@/components/teacher/CourseForm'
-import { GateView } from '@/components/teacher/GateView'
+import { CourseForm } from '@/collections/Courses/components/CourseForm'
+import { GateView } from '@/components/GateView'
 import { PageHeader } from '@/components/ui/PageHeader'
 import { checkIsAdmin } from '@/access/utilities'
-import { getMyCourses, relId, requireTeacher } from '@/lib/teacher'
-import { courseToForm } from '@/lib/teacherForms'
+import { requireTeacher } from '@/utilities/requireTeacher'
+import { parseRelId } from '@/utilities/parseRelId'
+import { getMyCourses } from '@/utilities/getMyCourses'
+import { courseToForm } from '@/collections/Courses/utilities/courseToForm'
 
 export const metadata: Metadata = { title: 'Edit course' }
 export const dynamic = 'force-dynamic'
@@ -25,9 +27,9 @@ export default async function EditCoursePage({ params }: { params: Promise<{ id:
         title="Edit course"
       />
       <CourseForm
-        teacherId={relId(course.teacher)}
+        teacherId={parseRelId(course.teacher)}
         initial={await courseToForm(course)}
-        canDelete={checkIsAdmin(gate.user) || relId(course.teacher) === gate.user.id}
+        canDelete={checkIsAdmin(gate.user) || parseRelId(course.teacher) === gate.user.id}
       />
     </>
   )

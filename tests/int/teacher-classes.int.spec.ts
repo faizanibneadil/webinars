@@ -180,7 +180,7 @@ describe('teacher class and course rules', () => {
   })
 
   it('waiting-request count leaves out the teacher’s own student requests', async () => {
-    const { countWaitingRequests } = await import('@/lib/teacher')
+    const { countWaitingRequests } = await import('@/utilities/countWaitingRequests')
     const mine = await webinar({ accessMode: 'enrollment' })
     const theirs = await webinar({ accessMode: 'enrollment' }, other)
     const before = await countWaitingRequests(teacher)
