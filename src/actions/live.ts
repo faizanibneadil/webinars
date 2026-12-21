@@ -12,6 +12,7 @@ import { setStudentRemoved } from '@/services/liveClass/setStudentRemoved'
 import { getRecordingState } from '@/services/liveClass/getRecordingState'
 import { controlRecording } from '@/services/liveClass/controlRecording'
 import { syncRecordings } from '@/services/liveClass/syncRecordings'
+import { setStageImage } from '@/services/liveClass/setStageImage'
 
 // Live classes: the same server functions as the /api/webinars/:id/... endpoints
 // (src/services/liveClass/), called for the logged-in person.
@@ -70,4 +71,12 @@ export async function setRecording(
 /** Staff: look for finished recordings that were not copied yet. */
 export async function syncClassRecordings(id: number) {
   return runAction((req) => syncRecordings(req, id))
+}
+
+/** Staff: the image the stage shows while camera and screen are off (null: the thumbnail). */
+export async function setClassStageImage(
+  id: number,
+  mediaId: number | null,
+): Promise<ActionResult<{ url: string | null }>> {
+  return runAction((req) => setStageImage(req, id, mediaId))
 }

@@ -13,7 +13,7 @@ import { useCallback, useEffect, useState } from 'react'
 
 import { errorText } from './roomUtils'
 import type { ToastFn } from './Room/Toasts'
-import { MSG_ADMIT_STATE, MSG_ADMIT_SYNC, isPresenterPreset } from './types'
+import { MSG_ADMIT_STATE, MSG_ADMIT_SYNC, PRESENTERS, isPresenterPreset } from './types'
 import {
   type Meeting,
   type WaitingPerson,
@@ -23,7 +23,6 @@ import {
 } from './useMeeting'
 import { admissionKey, readList, useAdmittedSet } from './useAdmittedSet'
 import { useReadmitKnown } from './useReadmitKnown'
-import { PRESENTERS } from './useStageAllowance'
 
 export type Admission = {
   waiting: WaitingPerson[]

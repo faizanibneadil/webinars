@@ -341,6 +341,10 @@ export interface Webinar {
   title: string;
   description?: string | null;
   thumbnail?: (number | null) | Media;
+  /**
+   * Shown on the live stage while the teacher's camera and screen are off. Empty: the thumbnail.
+   */
+  stageImage?: (number | null) | Media;
   topic?: string | null;
   startTime: string;
   duration: number;
@@ -769,6 +773,7 @@ export interface WebinarsSelect<T extends boolean = true> {
   title?: T;
   description?: T;
   thumbnail?: T;
+  stageImage?: T;
   topic?: T;
   startTime?: T;
   duration?: T;

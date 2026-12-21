@@ -4,20 +4,18 @@ import { Hand } from 'lucide-react'
 import React from 'react'
 
 import { panelStyles } from '../panelStyles'
-import type { StageAllowance } from '../types'
 import { useHands, useMeetingObject } from '../useMeeting'
-import { AllowControls } from './AllowControls'
-import type { Who } from './allowance'
+import { AllowControls, type Who } from './AllowControls'
 import { PersonAvatar } from './PersonAvatar'
 
-/** Teachers: raised hands, each with Allow (mic, camera or both) and Decline. */
+/** Teachers: raised hands, each with Let speak (mic only) and Decline. */
 export function HandsPanel({
   busy,
   onAllow,
   onDecline,
 }: {
   busy: string | null
-  onAllow: (who: Who, a: StageAllowance) => void
+  onAllow: (who: Who) => void
   onDecline: (userId: string) => void
 }) {
   const requests = useHands(useMeetingObject())

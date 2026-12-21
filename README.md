@@ -205,14 +205,21 @@ Code: `src/app/(frontend)/live/[id]/page.tsx` (server access check) and `src/com
 
 - Who enters: host, co-hosts, course staff and admins as presenters; students with access as
   viewers (same rules as `POST /api/webinars/:id/join`). Others see "no access".
-- Presenters: video grid, screen share, mic/camera, whiteboard (Cloudflare-hosted plugin, only
-  when `features.whiteboard` is on), record start/stop (via `POST /api/webinars/:id/recording`),
-  people list, raised hands with "Mic only / Camera only / Mic and camera", mute, stop camera,
-  remove from stage, leave, end class (`POST /api/webinars/:id/end`, then everyone is removed).
-- Students: watch the stage with mic/camera off, raise/lower hand, step on stage when allowed
-  and only use what the teacher allowed (sent as a broadcast message `class-stage-allow`).
+- The stage shows one main thing, a teacher's shared screen or the whiteboard (starting one
+  stops the other), with the teacher's camera in a round bubble teachers can drag. Its place
+  (and the image below) is the same for everyone: broadcast `class-stage-state` on drop; a
+  newcomer asks with `class-stage-sync` and one teacher answers. With neither, the camera fills
+  the stage; with the camera off too, the class's stage image (else its thumbnail) shows. A
+  teacher picks the stage image under Devices; it is saved on the class (`stageImage`).
+- Presenters: screen share, mic/camera, whiteboard (Cloudflare-hosted plugin, only when
+  `features.whiteboard` is on), record start/stop (via `POST /api/webinars/:id/recording`),
+  people list, raised hands with "Let speak", mute, remove from stage, leave, end class
+  (`POST /api/webinars/:id/end`, then everyone is removed).
+- Students: watch the stage with the mic off, raise/lower hand, and speak once a teacher lets
+  them (mic only: the student presets do not allow video, so a student never shows on stage).
 - Chat panel only when `features.chat` is on. Waiting screen (checks every 15 s), ended,
   not set up (503), no access, device errors, reconnecting banner, connection lost.
 - **Try it without RealtimeKit:** `pnpm dev`, then open `/live/<id>?mock=1` (development only;
   production ignores `?mock`). `window.__mockRoom` has helpers: `raiseHand()`, `chat(name, text)`,
-  `reconnect()`, `drop()`, `endClass()`, `toggleWhiteboard()`, `shareScreen()`, `grant()`, `deny()`.
+  `reconnect()`, `drop()`, `endClass()`, `toggleWhiteboard()`, `shareScreen()`, `grant()`, `deny()`,
+  `moveBubble(x, y)`, `stageImage(url)`.

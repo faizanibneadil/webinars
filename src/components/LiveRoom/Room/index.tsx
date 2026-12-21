@@ -20,7 +20,8 @@ import {
   useSelf,
 } from '../useMeeting'
 import { useRoomEvents } from '../useRoomEvents'
-import { TeacherEnforcer, useStageAllowance } from '../useStageAllowance'
+import { useStudentStage } from '../useStudentStage'
+import { useStageState } from '../Stage/useStageState'
 import { DesktopLayout } from './DesktopLayout'
 import { EndClassDialog } from './EndClassDialog'
 import { PanelContent } from './PanelContent'
@@ -31,6 +32,7 @@ import { StatusChip } from './StatusChip'
 import { Toasts, useToasts } from './Toasts'
 import { useClassSound } from './useClassSound'
 import { useRoomActions } from './useRoomActions'
+import { useShareYieldsToBoard } from './useShareYieldsToBoard'
 
 type RoomProps = {
   meeting: Meeting
@@ -86,8 +88,8 @@ function RoomInner({ meeting, room, role, mock, onExit, notice }: RoomProps) {
   const board = useBoard(meeting, room.whiteboard)
 
   useRoomEvents({ meeting, presenter, onExit, toast, endedRef, setNeedsSound })
-  const { allowance, allowances, allowancesRef, setAllowances, requestedAtRef, leavingRef } =
-    useStageAllowance({ meeting, presenter, toast, endedRef, myStage: me.stage })
+  const { leavingRef } = useStudentStage({ meeting, presenter, toast, endedRef, myStage: me.stage })
+  const stageState = useStageState(meeting, presenter, room.stageImage)
   // Teachers: students waiting to be let in
   const admission = useAdmission({ meeting, presenter, roomId: room.id, toast })
   const actions = useRoomActions({
@@ -99,11 +101,11 @@ function RoomInner({ meeting, room, role, mock, onExit, notice }: RoomProps) {
     toast,
     onExit,
     endedRef,
-    requestedAtRef,
     leavingRef,
-    setAllowances,
     admission,
   })
+
+  useShareYieldsToBoard(meeting, presenter, board, me.screen)
 
   // Only teachers open the board. If a student opened it anyway (browser console), the lead
   // teacher closes it again for everyone; students never show it (Stage).
@@ -128,8 +130,9 @@ function RoomInner({ meeting, room, role, mock, onExit, notice }: RoomProps) {
   const togglePanel = useCallback((id: PanelId) => setPanel((cur) => (cur === id ? null : id)), [])
   const closePanel = useCallback(() => setPanel(null), [])
   const openPeople = useCallback(() => setPanel('people'), [])
-  const canMic = presenter || (me.onStage && allowance.audio)
-  const canCam = presenter || (me.onStage && allowance.video)
+  // Students on stage only speak: no camera, ever
+  const canMic = presenter || me.onStage
+  const canCam = presenter
   const waiting = admission.waiting.length
 
   const stage = (
@@ -141,7 +144,14 @@ function RoomInner({ meeting, room, role, mock, onExit, notice }: RoomProps) {
         needsSound={needsSound}
         onEnableSound={enableSound}
       />
-      <Stage presenter={presenter} whiteboard={room.whiteboard} />
+      <Stage
+        presenter={presenter}
+        whiteboard={room.whiteboard}
+        hostId={room.hostId}
+        bubble={stageState.bubble}
+        image={stageState.image}
+        onMoveBubble={stageState.moveBubble}
+      />
       <Toasts toasts={toasts} />
     </div>
   )
@@ -173,9 +183,12 @@ function RoomInner({ meeting, room, role, mock, onExit, notice }: RoomProps) {
       meeting={meeting}
       presenter={presenter}
       selfUserId={me.userId}
-      canProduce={canMic || canCam}
-      allowances={allowances}
+      canMic={canMic}
+      canCam={canCam}
       admission={admission}
+      stageImage={
+        presenter ? { roomId: room.id, url: stageState.image, onChange: stageState.setImage } : null
+      }
       actions={actions}
     />
   ) : null
@@ -184,7 +197,6 @@ function RoomInner({ meeting, room, role, mock, onExit, notice }: RoomProps) {
   return (
     <div ref={roomRef} className="contents">
       <RoomAudio onBlocked={soundBlocked} />
-      {presenter ? <TeacherEnforcer allowances={allowances} allowancesRef={allowancesRef} /> : null}
       {laptop ? (
         <DesktopLayout
           {...layout}

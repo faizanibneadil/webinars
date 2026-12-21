@@ -60,7 +60,8 @@ const controlProps = (
 const buttonsOf = (props: RoomControlsProps, variant: 'floating' | 'phone') => {
   const meeting = createMockMeeting(
     props.presenter ? 'presenter' : 'viewer',
-    'Test',
+    { id: 1, name: 'Test' },
+    { hostId: 1, stageImage: null },
     {},
   ) as unknown as Meeting
   const html = renderToStaticMarkup(
@@ -90,7 +91,6 @@ describe('live room layout', () => {
     const allowed = [
       'useMeeting.ts',
       'mockMeeting.ts',
-      'useStageAllowance.ts',
       'joinFlow.ts',
       'media.ts',
     ]
@@ -154,7 +154,12 @@ describe('live room layout', () => {
   })
 
   it('names toggles by what a press does, without aria-pressed saying it again', () => {
-    const meeting = createMockMeeting('presenter', 'Test', {}) as unknown as Meeting
+    const meeting = createMockMeeting(
+      'presenter',
+      { id: 1, name: 'Test' },
+      { hostId: 1, stageImage: null },
+      {},
+    ) as unknown as Meeting
     for (const variant of ['floating', 'phone'] as const) {
       const html = renderToStaticMarkup(
         createElement(

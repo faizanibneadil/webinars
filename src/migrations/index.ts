@@ -1,15 +1,16 @@
-import * as migration_20250929_111647 from './20250929_111647'
-import * as migration_20261214_190823_v4_schema from './20261214_190823_v4_schema'
-import * as migration_20261214_193147_username_login from './20261214_193147_username_login'
-import * as migration_20261214_202045_roles_and_media_access from './20261214_202045_roles_and_media_access'
-import * as migration_20261214_204706_tasks2_courses_webinars from './20261214_204706_tasks2_courses_webinars'
-import * as migration_20261214_214859_realtimekit from './20261214_214859_realtimekit'
-import * as migration_20261214_221301_realtime_jobs from './20261214_221301_realtime_jobs'
-import * as migration_20261214_234850_task4_qa_fixes from './20261214_234850_task4_qa_fixes'
-import * as migration_20261215_013409_task6_qa_fixes from './20261215_013409_task6_qa_fixes'
-import * as migration_20261215_053002_task8_qa_fixes from './20261215_053002_task8_qa_fixes'
-import * as migration_20261215_172442_w3_realtime from './20261215_172442_w3_realtime'
-import * as migration_20261215_215511_perf_indexes from './20261215_215511_perf_indexes'
+import * as migration_20250929_111647 from './20250929_111647';
+import * as migration_20261214_190823_v4_schema from './20261214_190823_v4_schema';
+import * as migration_20261214_193147_username_login from './20261214_193147_username_login';
+import * as migration_20261214_202045_roles_and_media_access from './20261214_202045_roles_and_media_access';
+import * as migration_20261214_204706_tasks2_courses_webinars from './20261214_204706_tasks2_courses_webinars';
+import * as migration_20261214_214859_realtimekit from './20261214_214859_realtimekit';
+import * as migration_20261214_221301_realtime_jobs from './20261214_221301_realtime_jobs';
+import * as migration_20261214_234850_task4_qa_fixes from './20261214_234850_task4_qa_fixes';
+import * as migration_20261215_013409_task6_qa_fixes from './20261215_013409_task6_qa_fixes';
+import * as migration_20261215_053002_task8_qa_fixes from './20261215_053002_task8_qa_fixes';
+import * as migration_20261215_172442_w3_realtime from './20261215_172442_w3_realtime';
+import * as migration_20261215_215511_perf_indexes from './20261215_215511_perf_indexes';
+import * as migration_20261221_133045_stage_image from './20261221_133045_stage_image';
 
 export const migrations = [
   {
@@ -72,4 +73,9 @@ export const migrations = [
     down: migration_20261215_215511_perf_indexes.down,
     name: '20261215_215511_perf_indexes',
   },
-]
+  {
+    up: migration_20261221_133045_stage_image.up,
+    down: migration_20261221_133045_stage_image.down,
+    name: '20261221_133045_stage_image'
+  },
+];

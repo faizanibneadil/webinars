@@ -4,10 +4,8 @@ import React, { useCallback, useEffect, useRef, useState } from 'react'
 
 import { panelStyles } from '../panelStyles'
 import type { Person } from '../people'
-import type { StageAllowance } from '../types'
 import { useMeetingObject, useRoster } from '../useMeeting'
-import { AllowControls } from './AllowControls'
-import type { Who } from './allowance'
+import { AllowControls, type Who } from './AllowControls'
 import { PersonRow } from './PersonRow'
 import { StageControls } from './StageControls'
 import { WindowedList } from './WindowedList'
@@ -28,25 +26,21 @@ function Section({ title, children }: { title: string; children: React.ReactNode
 export function PeoplePanel({
   presenter,
   waiting,
-  allowances,
   busy,
   onAllow,
   onDecline,
   onRemoveFromStage,
   onMute,
-  onStopCam,
   onRemoveFromClass,
 }: {
   presenter: boolean
   /** Teachers: the "Waiting to join" section, shown first */
   waiting?: React.ReactNode
-  allowances: Record<string, StageAllowance>
   busy: string | null
-  onAllow: (who: Who, a: StageAllowance) => void
+  onAllow: (who: Who) => void
   onDecline: (userId: string) => void
   onRemoveFromStage: (p: Person) => void
   onMute: (p: Person) => void
-  onStopCam: (p: Person) => void
   onRemoveFromClass?: (p: Person) => void
 }) {
   const people = useRoster(useMeetingObject())
@@ -129,11 +123,8 @@ export function PeoplePanel({
                 presenter && !p.isSelf ? (
                   <StageControls
                     p={p}
-                    allowance={allowances[p.userId]}
                     busy={busy}
-                    onAllow={onAllow}
                     onMute={onMute}
-                    onStopCam={onStopCam}
                     onRemoveFromStage={onRemoveFromStage}
                   />
                 ) : null,

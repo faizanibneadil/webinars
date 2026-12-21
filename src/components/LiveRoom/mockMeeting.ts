@@ -7,7 +7,8 @@
 //
 // Fake people use canvas video. A few helpers are exposed on window.__mockRoom for testing:
 //   raiseHand(name?), chat(name, text), reconnect(), drop(), endClass(), toggleWhiteboard(),
-//   shareScreen(), grant(audio, video), deny(), kickMe(),
+//   shareScreen(), grant(), deny(), kickMe(),
+//   moveBubble(x, y), stageImage(url)  the teacher moves the camera bubble / picks an image
 //   addMany(n, spreadMs?)   n students join (spread over spreadMs, like a join wave)
 //   removeMany(n)           n students leave
 //   chatBurst(n, everyMs?)  n chat messages from students
@@ -25,7 +26,7 @@
 //   Whiteboard: toggleWhiteboard() (opened by the teacher), studentOpensBoard()
 
 import type { RoomRole } from './types'
-import { MSG_CLASS_ENDED, MSG_STAGE_ALLOW, WHITEBOARD_PLUGIN_ID } from './types'
+import { MSG_CLASS_ENDED, MSG_STAGE_STATE, MSG_STAGE_SYNC, WHITEBOARD_PLUGIN_ID } from './types'
 
 type Handler = (...args: any[]) => void
 
@@ -257,14 +258,12 @@ class MockParticipant extends Emitter {
   async disableVideo() {
     this.setVideo(false)
   }
+  async disableScreenShare() {
+    this.setScreen(false)
+  }
   async kick() {
     this.room.participants.joined.delete(this.id)
     this.room.syncActive()
-  }
-  /** Test helper: the student turns on media the teacher did not allow (console trick). */
-  cheat(kind: 'audio' | 'video') {
-    if (kind === 'video') this.setVideo(true)
-    else this.setAudio(true)
   }
 }
 
@@ -296,11 +295,12 @@ class MockSelf extends Emitter {
     private room: MockMeeting,
     name: string,
     role: RoomRole,
+    appUserId: number | undefined,
   ) {
     super()
     this.name = name
     this.userId = 'u-self'
-    this.customParticipantId = '999'
+    this.customParticipantId = String(appUserId ?? 999)
     this.presetName = role === 'presenter' ? 'webinar_presenter' : 'webinar_viewer'
     this._stage = role === 'presenter' ? 'ON_STAGE' : 'OFF_STAGE'
   }
@@ -477,6 +477,10 @@ export class MockMeeting {
     meetingId: string
     sessionId: string
   }
+  /** The class host's app user id: the simulated teacher (student view) */
+  hostId: number | null
+  /** The simulated teacher's stage (student view), sent when you ask for it */
+  stageState: { x: number; y: number; image: string }
   private requests: { displayName: string; userId: string; peerId: string }[] = []
   private timers: number[] = []
   nextId = 10
@@ -484,10 +488,12 @@ export class MockMeeting {
   constructor(
     private role: RoomRole,
     myName: string,
-    opts: { audio?: boolean; video?: boolean } = {},
+    opts: MockOptions = {},
   ) {
     const room = this
-    this.self = new MockSelf(this, myName, role)
+    this.hostId = opts.hostId ?? null
+    this.stageState = { x: 100, y: 100, image: opts.stageImage ?? '' }
+    this.self = new MockSelf(this, myName, role, opts.appUserId)
 
     const joined = new MockMap<MockParticipant>()
     const active = new MockMap<MockParticipant>()
@@ -543,9 +549,12 @@ export class MockMeeting {
     }
     this.participants = Object.assign(parts, {
       broadcastMessage: async (type: string, payload: any, target?: any) => {
-        // Recorded for tests; the simulated people never react to it
+        // Recorded for tests; only the simulated teacher answers "where is the stage"
         room.sent.push({ type, payload, target })
         if (room.sent.length > 200) room.sent.shift()
+        if (type === MSG_STAGE_SYNC && room.role !== 'presenter') {
+          room.later(300, () => room.teacherStage(room.stageState))
+        }
       },
       kickAll: async () => {
         joined.toArray().forEach((p) => joined.delete(p.id))
@@ -558,7 +567,7 @@ export class MockMeeting {
     stage.requestAccess = async () => {
       room.self.setStage('REQUESTED_TO_JOIN_STAGE')
       // The simulated teacher answers after 2.5 s: mic only
-      room.later(2500, () => room.grantSelf(true, false))
+      room.later(2500, () => room.grantSelf())
     }
     stage.cancelRequestAccess = async () => room.self.setStage('OFF_STAGE')
     stage.grantAccess = async (userIds: string[]) => {
@@ -661,7 +670,10 @@ export class MockMeeting {
     this.chat.emit('chatUpdate', { action: 'add', message: msg, messages: this.chat.messages })
   }
 
-  addPerson(name: string, opts: { presenter?: boolean; video?: boolean; audio?: boolean } = {}) {
+  addPerson(
+    name: string,
+    opts: { presenter?: boolean; video?: boolean; audio?: boolean; appUserId?: string } = {},
+  ) {
     const p = new MockParticipant(this, { id: `p${this.nextId++}`, name, ...opts })
     this.participants.joined.add(p)
     if (opts.presenter) this.syncActive()
@@ -675,15 +687,18 @@ export class MockMeeting {
     )
   }
 
-  private grantSelf(audio: boolean, video: boolean) {
-    if (this.self.stageStatus !== 'REQUESTED_TO_JOIN_STAGE' && this.self.stageStatus !== 'ON_STAGE')
-      return
+  /** The simulated teacher shares where the bubble is and which image an empty stage shows */
+  teacherStage(state: { x: number; y: number; image: string }) {
+    this.stageState = state
     this.participants.emit('broadcastedMessage', {
-      type: MSG_STAGE_ALLOW,
-      payload: { userId: this.self.userId, audio, video },
+      type: MSG_STAGE_STATE,
+      payload: state,
       peerId: this.teacherPeerId(),
       timestamp: Date.now(),
     })
+  }
+
+  private grantSelf() {
     if (this.self.stageStatus === 'REQUESTED_TO_JOIN_STAGE') {
       this.stage.emit('stageRequestApproved')
       this.self.setStage('ACCEPTED_TO_JOIN_STAGE')
@@ -752,7 +767,12 @@ export class MockMeeting {
         this.addChat('Bilal Ahmed', 'u-b', 'Assalam o alaikum sir, sound is clear.'),
       )
     } else {
-      const t = this.addPerson('Mr. Adil (teacher)', { presenter: true, video: true, audio: true })
+      const t = this.addPerson('Mr. Adil (teacher)', {
+        presenter: true,
+        video: true,
+        audio: true,
+        ...(this.hostId ? { appUserId: String(this.hostId) } : {}),
+      })
       t.isHost = true
       ;['Bilal Ahmed', 'Hamza Ali'].forEach((n) => this.addPerson(n))
       this.later(4000, () =>
@@ -948,8 +968,10 @@ export class MockMeeting {
       get sent() {
         return room.sent
       },
-      grant: (audio = true, video = false) => room.grantSelf(audio, video),
-      /** A student (not a teacher) sends a fake "class ended" or allowance message */
+      grant: () => room.grantSelf(),
+      moveBubble: (x: number, y: number) => room.teacherStage({ ...room.stageState, x, y }),
+      stageImage: (image = '') => room.teacherStage({ ...room.stageState, image }),
+      /** A student (not a teacher) sends a fake class message ("class ended", stage state) */
       spoof: (type = MSG_CLASS_ENDED, payload: any = {}) => {
         const s = room.participants.joined.toArray().find((p) => p.presetName === 'webinar_viewer')
         room.participants.emit('broadcastedMessage', {
@@ -959,12 +981,6 @@ export class MockMeeting {
           timestamp: Date.now(),
         })
       },
-      /** A student on stage turns on media that was not allowed */
-      cheat: (name: string, kind: 'audio' | 'video' = 'video') =>
-        room.participants.joined
-          .toArray()
-          .find((p) => p.name === name)
-          ?.cheat(kind),
       deny: () => {
         room.stage.emit('stageRequestRejected')
         room.self.setStage('OFF_STAGE')
@@ -981,8 +997,25 @@ export class MockMeeting {
   }
 }
 
+type MockOptions = {
+  audio?: boolean
+  video?: boolean
+  /** Your app user id (the host's, when you are the host) */
+  appUserId?: number
+  hostId?: number | null
+  /** The class's stage image (the simulated teacher shows it) */
+  stageImage?: string | null
+}
+
 export const createMockMeeting = (
   role: RoomRole,
-  name: string,
-  opts: { audio?: boolean; video?: boolean },
-) => new MockMeeting(role, name, opts)
+  me: { id: number; name: string },
+  room: { hostId: number | null; stageImage: string | null },
+  devices: { audio?: boolean; video?: boolean },
+) =>
+  new MockMeeting(role, me.name, {
+    ...devices,
+    appUserId: me.id,
+    hostId: room.hostId,
+    stageImage: room.stageImage,
+  })
