@@ -28,7 +28,7 @@ export function PhoneTabs({
     <Tabs
       value={current}
       onValueChange={(v) => onSelect(v as PanelId)}
-      className="flex min-h-0 flex-1 flex-col gap-0 overflow-hidden rounded-t-2xl bg-background text-foreground"
+      className="flex min-h-0 flex-1 flex-col gap-0 overflow-hidden rounded-t-2xl bg-background text-foreground landscape:row-span-2 landscape:my-2 landscape:mr-2 landscape:rounded-2xl"
     >
       <TabsList
         variant="line"

@@ -62,7 +62,6 @@ export const RoomControls = memo(function RoomControls({
         label={p.audio ? 'Turn off microphone' : 'Turn on microphone'}
         icon={p.audio ? <Mic /> : <MicOff />}
         tone={p.audio ? 'neutral' : 'off'}
-        pressed={p.audio}
         disabled={p.busy === 'mic'}
         onClick={p.onToggleMic}
       />
@@ -74,7 +73,6 @@ export const RoomControls = memo(function RoomControls({
         label={p.video ? 'Turn off camera' : 'Turn on camera'}
         icon={p.video ? <Video /> : <VideoOff />}
         tone={p.video ? 'neutral' : 'off'}
-        pressed={p.video}
         disabled={p.busy === 'cam'}
         onClick={p.onToggleCam}
       />
@@ -86,7 +84,6 @@ export const RoomControls = memo(function RoomControls({
         label={p.screen ? 'Stop sharing' : 'Share screen'}
         icon={<MonitorUp />}
         tone={p.screen ? 'active' : 'neutral'}
-        pressed={p.screen}
         disabled={p.busy === 'screen'}
         onClick={p.onToggleScreen}
       />
@@ -98,7 +95,6 @@ export const RoomControls = memo(function RoomControls({
         label={p.boardActive ? 'Close whiteboard' : 'Open whiteboard'}
         icon={<Presentation />}
         tone={p.boardActive ? 'active' : 'neutral'}
-        pressed={p.boardActive}
         disabled={p.busy === 'board'}
         onClick={p.onToggleBoard}
       />

@@ -57,7 +57,7 @@ export function ChatPanel({ selfUserId }: { selfUserId: string }) {
             autoComplete="off"
             enterKeyHint="send"
             onChange={(e) => setText(e.target.value)}
-            className="h-11 min-w-0 flex-1 rounded-full border border-input bg-background px-4 text-base placeholder:text-muted-foreground focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-brand sm:text-sm"
+            className="h-11 w-0 min-w-0 flex-1 rounded-full border border-input bg-background px-4 text-base placeholder:text-muted-foreground focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-brand sm:text-sm"
           />
           <button
             type="submit"

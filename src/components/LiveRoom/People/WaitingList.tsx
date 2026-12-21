@@ -32,10 +32,12 @@ export function WaitingList({ admission }: { admission: Admission }) {
       </div>
       <ul className={panelStyles.list}>
         {waiting.map((p) => (
-          <li key={p.peerId} className="flex min-w-0 flex-wrap items-center gap-2 py-1">
-            <PersonAvatar name={p.name} />
-            <span className="min-w-0 flex-1 truncate font-medium">{p.name}</span>
-            <span className="flex gap-2">
+          <li key={p.peerId} className="grid gap-2 py-1">
+            <div className="flex min-w-0 items-center gap-2">
+              <PersonAvatar name={p.name} />
+              <span className="min-w-0 flex-1 font-medium break-words">{p.name}</span>
+            </div>
+            <span className="flex gap-2 pl-10">
               <button
                 type="button"
                 className={panelStyles.btnAccent}

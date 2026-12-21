@@ -28,7 +28,10 @@ export function useToasts(): { toasts: Toast[]; toast: ToastFn } {
   return { toasts, toast }
 }
 
-/** Stacked at the bottom of the stage, clear of the controls, panels and chat input. */
+/**
+ * Stacked at the bottom of the stage, clear of the controls, panels and chat input. The phone
+ * stage is small, so there only the newest toast shows.
+ */
 export function Toasts({ toasts }: { toasts: Toast[] }) {
   return (
     <div
@@ -39,7 +42,7 @@ export function Toasts({ toasts }: { toasts: Toast[] }) {
         <p
           key={t.id}
           className={cn(
-            'max-w-md rounded-xl px-4 py-2.5 text-sm font-medium shadow-lg motion-safe:animate-in motion-safe:fade-in-0 motion-safe:slide-in-from-bottom-2',
+            'max-w-md rounded-xl px-3 py-2 text-sm font-medium shadow-lg not-last:max-lg:hidden lg:px-4 lg:py-2.5 motion-safe:animate-in motion-safe:fade-in-0 motion-safe:slide-in-from-bottom-2',
             t.tone === 'error' ? 'bg-destructive text-white' : 'bg-chalk text-board',
           )}
         >

@@ -25,20 +25,20 @@ export type ControlButtonProps = {
   icon: React.ReactNode
   onClick: () => void
   tone?: ControlTone
-  /** On or off, for toggles (mic, camera, share...) */
-  pressed?: boolean
   disabled?: boolean
   /** Laptop bar: round button with a tooltip. Phone bar: shares the bar's width, no tooltip. */
   variant: 'floating' | 'phone'
 }
 
-/** One icon button of the room's control bar. The label is its accessible name. */
+/**
+ * One icon button of the room's control bar. The label is its accessible name and, for toggles,
+ * says what a press does ("Turn off microphone"), so the button carries no aria-pressed.
+ */
 export function ControlButton({
   label,
   icon,
   onClick,
   tone = 'neutral',
-  pressed,
   disabled,
   variant,
 }: ControlButtonProps) {
@@ -52,7 +52,6 @@ export function ControlButton({
       <button
         type="button"
         aria-label={label}
-        aria-pressed={pressed}
         disabled={disabled}
         onClick={onClick}
         className={className}
@@ -65,7 +64,6 @@ export function ControlButton({
     <Tooltip>
       <TooltipTrigger
         aria-label={label}
-        aria-pressed={pressed}
         disabled={disabled}
         onClick={onClick}
         className={className}

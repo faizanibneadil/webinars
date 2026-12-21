@@ -9,7 +9,7 @@
 // the teachers' clients without asking again. Denied or removed students are forgotten, so they
 // wait (or stay out) next time.
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 
 import { errorText } from './roomUtils'
 import type { ToastFn } from './Room/Toasts'
@@ -21,33 +21,9 @@ import {
   useMeetingEvent,
   useWaitlisted,
 } from './useMeeting'
+import { admissionKey, readList, useAdmittedSet } from './useAdmittedSet'
+import { useReadmitKnown } from './useReadmitKnown'
 import { PRESENTERS } from './useStageAllowance'
-
-/** Who a waiting student is, across rejoins: our app user id, else the RealtimeKit one. */
-export const admissionKey = (p: { appUserId?: string | number | null; userId: string }) =>
-  p.appUserId ? `app:${p.appUserId}` : `rtk:${p.userId}`
-
-/** A non-lead presenter re-admits a known student only if the lead has not after this long. */
-const FALLBACK_ADMIT_MS = 4000
-
-const storageKey = (roomId: number, session: string) => `live-admitted:${roomId}:${session}`
-
-const sessionOf = (m: Meeting) => {
-  const meta = m.meta as unknown as { sessionId?: string; meetingStartedTimestamp?: Date | string }
-  if (meta?.sessionId) return String(meta.sessionId)
-  const t = meta?.meetingStartedTimestamp ? new Date(meta.meetingStartedTimestamp).getTime() : 0
-  return t ? String(t) : 'current'
-}
-
-const readList = (v: unknown): string[] => {
-  if (typeof v !== 'string') return []
-  try {
-    const list = JSON.parse(v) as unknown
-    return Array.isArray(list) ? list.filter((x): x is string => typeof x === 'string') : []
-  } catch {
-    return []
-  }
-}
 
 export type Admission = {
   waiting: WaitingPerson[]
@@ -76,39 +52,7 @@ export function useAdmission({
 }): Admission {
   const waiting = useWaitlisted(meeting, presenter)
   const [busy, setBusy] = useState<string | null>(null)
-  const session = useMemo(() => sessionOf(meeting), [meeting])
-  const admittedRef = useRef<Set<string> | null>(null)
-
-  // The admitted set, restored from this tab's storage for this class and live session
-  const admitted = useCallback((): Set<string> => {
-    if (admittedRef.current) return admittedRef.current
-    let set = new Set<string>()
-    try {
-      const raw = window.sessionStorage.getItem(storageKey(roomId, session))
-      set = new Set(readList(raw))
-      // Older sessions of this class are no use any more
-      for (let i = window.sessionStorage.length - 1; i >= 0; i--) {
-        const k = window.sessionStorage.key(i)
-        if (k?.startsWith(`live-admitted:${roomId}:`) && k !== storageKey(roomId, session))
-          window.sessionStorage.removeItem(k)
-      }
-    } catch {
-      /* storage blocked */
-    }
-    admittedRef.current = set
-    return set
-  }, [roomId, session])
-
-  const save = useCallback(() => {
-    try {
-      window.sessionStorage.setItem(
-        storageKey(roomId, session),
-        JSON.stringify([...admitted()].slice(-2000)),
-      )
-    } catch {
-      /* storage full or blocked */
-    }
-  }, [admitted, roomId, session])
+  const { admitted, remember, forgetKeys } = useAdmittedSet(meeting, roomId)
 
   const tellTeachers = useCallback(
     (change: { add?: string[]; remove?: string[] }, target?: string[]) => {
@@ -118,29 +62,15 @@ export function useAdmission({
         .broadcastMessage(
           MSG_ADMIT_STATE,
           // Payload values must be flat, so the lists travel as JSON text
-          { add: JSON.stringify(change.add ?? []), remove: JSON.stringify(change.remove ?? []) },
+          {
+            add: JSON.stringify(change.add ?? []),
+            remove: JSON.stringify(change.remove ?? []),
+          },
           { participantIds: others },
         )
         .catch((): undefined => undefined)
     },
     [meeting],
-  )
-
-  const remember = useCallback(
-    (keys: string[]) => {
-      const set = admitted()
-      keys.forEach((k) => set.add(k))
-      save()
-    },
-    [admitted, save],
-  )
-  const forgetKeys = useCallback(
-    (keys: string[]) => {
-      const set = admitted()
-      keys.forEach((k) => set.delete(k))
-      save()
-    },
-    [admitted, save],
   )
 
   /* ---------- teachers keep their lists in step ---------- */
@@ -225,7 +155,10 @@ export function useAdmission({
       .acceptAllWaitingRoomRequest(list.map((p) => p.id))
       .then(() => {
         const keys = list.map((p) =>
-          admissionKey({ appUserId: p.customParticipantId ?? null, userId: p.userId }),
+          admissionKey({
+            appUserId: p.customParticipantId ?? null,
+            userId: p.userId,
+          }),
         )
         remember(keys)
         tellTeachers({ add: keys })
@@ -257,62 +190,7 @@ export function useAdmission({
     [forgetKeys, tellTeachers],
   )
 
-  /* ---------- re-admit known students; tell about new ones ---------- */
-
-  const seenRef = useRef(new Set<string>())
-  const tried = useRef(new Map<string, number>())
-  // Fallback re-admissions waiting to fire, by peer id. Kept across re-renders: the list
-  // changing (another student arriving) must not cancel them, or nobody would retry.
-  const fallbacks = useRef(new Map<string, number>())
-  useEffect(() => {
-    const timers = fallbacks.current
-    return () => {
-      timers.forEach((t) => window.clearTimeout(t))
-      timers.clear()
-    }
-  }, [])
-  useEffect(() => {
-    if (!presenter) return
-    const set = admitted()
-    const selfId = meeting.self.id
-    // The lead teacher (lowest peer id) re-admits at once; the others only if it did not
-    const lead = [selfId, ...presenterPeerIds(meeting)].sort()[0] === selfId
-    const fresh: WaitingPerson[] = []
-    const known = (p: WaitingPerson) =>
-      admitted().has(admissionKey(p)) || admitted().has(admissionKey({ userId: p.userId }))
-    for (const p of waiting) {
-      if (set.has(admissionKey(p)) || set.has(admissionKey({ userId: p.userId }))) {
-        if (tried.current.has(p.peerId)) continue
-        tried.current.set(p.peerId, Date.now())
-        const go = () => {
-          fallbacks.current.delete(p.peerId)
-          try {
-            if (!meeting.participants.waitlisted.get(p.peerId)) return
-            // Denied or removed by another teacher in the meantime
-            if (!known(p)) return
-            meeting.participants.acceptWaitingRoomRequest(p.peerId)
-          } catch {
-            /* not joined any more */
-          }
-        }
-        if (lead) go()
-        else fallbacks.current.set(p.peerId, window.setTimeout(go, FALLBACK_ADMIT_MS))
-        continue
-      }
-      if (!seenRef.current.has(p.peerId)) fresh.push(p)
-    }
-    seenRef.current = new Set(waiting.map((p) => p.peerId))
-    for (const id of tried.current.keys()) if (!seenRef.current.has(id)) tried.current.delete(id)
-    for (const [id, t] of fallbacks.current) {
-      if (seenRef.current.has(id)) continue
-      window.clearTimeout(t)
-      fallbacks.current.delete(id)
-    }
-    if (fresh.length === 1)
-      toast(`${fresh[0].name} is waiting to join. Open People to let them in.`)
-    else if (fresh.length > 1)
-      toast(`${fresh.length} students are waiting to join. Open People to let them in.`)
-  }, [admitted, meeting, presenter, toast, waiting])
+  useReadmitKnown({ meeting, presenter, waiting, admitted, toast })
 
   return { waiting, admit, admitAll, deny, forget, busy }
 }

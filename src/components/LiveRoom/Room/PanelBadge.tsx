@@ -11,23 +11,27 @@ const placements = {
 }
 type Placement = keyof typeof placements
 
-function Count({ n, placement }: { n: number; placement: Placement }) {
+/** The number, with words for screen readers ("16 unread messages, Chat" rather than "16Chat"). */
+function Count({ n, what, placement }: { n: number; what: string; placement: Placement }) {
   if (!n) return null
   return (
     <span
       className={`${placements[placement]} grid h-[18px] min-w-[18px] place-items-center rounded-full bg-marigold px-1 text-[11px] leading-none font-bold text-on-marigold`}
     >
-      {n > 99 ? '99+' : n}
+      <span aria-hidden>{n > 99 ? '99+' : n}</span>
+      <span className="sr-only">{`${n} ${what},`}</span>
     </span>
   )
 }
 
 function ChatCount({ placement }: { placement: Placement }) {
-  return <Count n={useChatUnread(useMeetingObject())} placement={placement} />
+  return (
+    <Count n={useChatUnread(useMeetingObject())} what="unread messages" placement={placement} />
+  )
 }
 
 function HandsCount({ placement }: { placement: Placement }) {
-  return <Count n={useHands(useMeetingObject()).length} placement={placement} />
+  return <Count n={useHands(useMeetingObject()).length} what="raised hands" placement={placement} />
 }
 
 /**
@@ -51,6 +55,7 @@ export function PanelBadge({
 }) {
   if (id === 'chat') return open ? null : <ChatCount placement={placement} />
   if (id === 'hands' && presenter) return <HandsCount placement={placement} />
-  if (id === 'people' && presenter) return <Count n={waiting} placement={placement} />
+  if (id === 'people' && presenter)
+    return <Count n={waiting} what="waiting to join" placement={placement} />
   return null
 }

@@ -1,18 +1,18 @@
 'use client'
 
-import React from 'react'
+import React, { useCallback, useEffect } from 'react'
 
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from '@/components/ui/resizable'
 
 import { RoomControls, type RoomControlsProps } from '../Controls'
-import { IconRail } from './IconRail'
+import { IconRail, railButtonId } from './IconRail'
 import { type PanelId, panelInfo } from './panels'
 import { SidePanel } from './SidePanel'
 
 /**
  * Laptop (1024 px and up): no header or footer. The stage takes all free space with the
  * floating bar under it; an open panel sits beside the rail, split from the stage by a drag
- * handle; the icon rail is at the far right.
+ * handle; the icon rail is at the far right. Esc anywhere in the room closes the panel.
  */
 export function DesktopLayout({
   stage,
@@ -36,6 +36,23 @@ export function DesktopLayout({
   /** The open panel's body */
   children: React.ReactNode
 }) {
+  // The panel's content goes away, so focus returns to its rail button instead of the page
+  const close = useCallback(() => {
+    if (panel) document.getElementById(railButtonId(panel))?.focus()
+    onClosePanel()
+  }, [panel, onClosePanel])
+  // On the whole page, as focus is often on nothing after a click. An open dialog (End class)
+  // takes the Esc for itself.
+  useEffect(() => {
+    if (!panel) return
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || e.defaultPrevented || document.querySelector('[role="dialog"]'))
+        return
+      close()
+    }
+    document.addEventListener('keydown', onKey)
+    return () => document.removeEventListener('keydown', onKey)
+  }, [panel, close])
   return (
     <div className="flex h-dvh overflow-hidden bg-board p-2 pr-0 text-chalk">
       <ResizablePanelGroup className="min-w-0 flex-1">
@@ -53,7 +70,7 @@ export function DesktopLayout({
               withHandle
             />
             <ResizablePanel id="side-panel" defaultSize={360} minSize={280} maxSize="50%">
-              <SidePanel title={panelInfo[panel].title} onClose={onClosePanel}>
+              <SidePanel title={panelInfo[panel].title} onClose={close}>
                 {children}
               </SidePanel>
             </ResizablePanel>
