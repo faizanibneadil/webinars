@@ -4,20 +4,21 @@ import React, { memo, useMemo, useState } from 'react'
 
 import { useBoard, useMeetingObject, useStagePeople } from '../useMeeting'
 import { BoardHost } from './BoardHost'
-import type { BubblePosition } from './bubblePosition'
+import type { BubblePosition, Bubbles, BubbleSlot } from './bubblePosition'
 import { CameraBubble } from './CameraBubble'
-import { featuredPresenter } from './featuredPresenter'
 import { openedByStudent } from './openedByStudent'
 import { ScreenVideo } from './ScreenVideo'
 import { StageImage } from './StageImage'
+import { stageCameras } from './stageCameras'
 
-/** What fills the stage, besides the camera bubble. */
+/** What fills the stage, besides the camera bubbles. */
 type StageMode = 'board' | 'screen' | 'camera' | 'image'
 
 /**
  * The stage: what students watch and what is recorded. One main thing at a time, the
- * whiteboard or a teacher's shared screen, with the teacher's camera in a round bubble on
- * top. With neither, the camera fills the stage; with the camera off too, an image.
+ * whiteboard or a teacher's shared screen, with the host's and a co-host's cameras in round
+ * bubbles on top (each only while on). With neither, the cameras fill the stage, side by
+ * side when both are on; with the cameras off too, an image.
  * Students never appear here (they only speak), and nothing else is drawn on it: no names,
  * no labels.
  */
@@ -25,16 +26,16 @@ export const Stage = memo(function Stage({
   presenter,
   whiteboard,
   hostId,
-  bubble,
+  bubbles,
   image,
   onMoveBubble,
 }: {
   presenter: boolean
   whiteboard: boolean
   hostId: number | null
-  bubble: BubblePosition
+  bubbles: Bubbles
   image: string | null
-  onMoveBubble: (p: BubblePosition) => void
+  onMoveBubble: (slot: BubbleSlot, p: BubblePosition) => void
 }) {
   const meeting = useMeetingObject()
   const people = useStagePeople(meeting)
@@ -46,17 +47,16 @@ export const Stage = memo(function Stage({
   if (boardOpen && board.element && board.element !== boardEl) setBoardEl(board.element)
 
   const sharer = useMemo(() => people.find((p) => p.presenter && p.screen) ?? null, [people])
-  const featured = useMemo(
-    () => featuredPresenter(people, hostId, sharer),
-    [people, hostId, sharer],
-  )
+  const cameras = useMemo(() => stageCameras(people, hostId), [people, hostId])
   const mode: StageMode = boardOpen
     ? 'board'
     : sharer
       ? 'screen'
-      : featured?.video
+      : cameras.length > 0
         ? 'camera'
         : 'image'
+  const fillOf = (slot: BubbleSlot) =>
+    mode !== 'camera' ? null : cameras.length === 1 ? 'whole' : slot === 'host' ? 'left' : 'right'
 
   return (
     <div
@@ -69,16 +69,17 @@ export const Stage = memo(function Stage({
         <ScreenVideo sharer={mode === 'screen' ? sharer : null} />
       </div>
       {mode === 'image' ? <StageImage src={image} /> : null}
-      {featured ? (
+      {cameras.map(({ person, slot }) => (
         <CameraBubble
-          key={featured.userId}
-          person={featured}
-          fill={mode === 'camera'}
-          position={bubble}
+          key={person.userId}
+          person={person}
+          slot={slot}
+          fill={fillOf(slot)}
+          position={bubbles[slot]}
           movable={presenter}
           onMove={onMoveBubble}
         />
-      ) : null}
+      ))}
     </div>
   )
 })

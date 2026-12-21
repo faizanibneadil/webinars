@@ -8,7 +8,10 @@
 // Fake people use canvas video. A few helpers are exposed on window.__mockRoom for testing:
 //   raiseHand(name?), chat(name, text), reconnect(), drop(), endClass(), toggleWhiteboard(),
 //   shareScreen(), grant(), deny(), kickMe(),
-//   moveBubble(x, y), stageImage(url)  the teacher moves the camera bubble / picks an image
+//   moveBubble(x, y, slot?), stageImage(url)  the teacher moves a camera bubble ('host' or
+//                           'coHost', default 'host') / picks an image
+//   coHostJoins(video?)     a co-host teacher joins (student view)
+//   camera(name, on?)       someone's camera on / off
 //   addMany(n, spreadMs?)   n students join (spread over spreadMs, like a join wave)
 //   removeMany(n)           n students leave
 //   chatBurst(n, everyMs?)  n chat messages from students
@@ -480,7 +483,7 @@ export class MockMeeting {
   /** The class host's app user id: the simulated teacher (student view) */
   hostId: number | null
   /** The simulated teacher's stage (student view), sent when you ask for it */
-  stageState: { x: number; y: number; image: string }
+  stageState: StageMessage
   private requests: { displayName: string; userId: string; peerId: string }[] = []
   private timers: number[] = []
   nextId = 10
@@ -492,7 +495,13 @@ export class MockMeeting {
   ) {
     const room = this
     this.hostId = opts.hostId ?? null
-    this.stageState = { x: 100, y: 100, image: opts.stageImage ?? '' }
+    this.stageState = {
+      hostX: 0,
+      hostY: 100,
+      coHostX: 100,
+      coHostY: 100,
+      image: opts.stageImage ?? '',
+    }
     this.self = new MockSelf(this, myName, role, opts.appUserId)
 
     const joined = new MockMap<MockParticipant>()
@@ -688,7 +697,7 @@ export class MockMeeting {
   }
 
   /** The simulated teacher shares where the bubble is and which image an empty stage shows */
-  teacherStage(state: { x: number; y: number; image: string }) {
+  teacherStage(state: StageMessage) {
     this.stageState = state
     this.participants.emit('broadcastedMessage', {
       type: MSG_STAGE_STATE,
@@ -969,7 +978,8 @@ export class MockMeeting {
         return room.sent
       },
       grant: () => room.grantSelf(),
-      moveBubble: (x: number, y: number) => room.teacherStage({ ...room.stageState, x, y }),
+      moveBubble: (x: number, y: number, slot: 'host' | 'coHost' = 'host') =>
+        room.teacherStage({ ...room.stageState, [`${slot}X`]: x, [`${slot}Y`]: y }),
       stageImage: (image = '') => room.teacherStage({ ...room.stageState, image }),
       /** A student (not a teacher) sends a fake class message ("class ended", stage state) */
       spoof: (type = MSG_CLASS_ENDED, payload: any = {}) => {
@@ -985,6 +995,13 @@ export class MockMeeting {
         room.stage.emit('stageRequestRejected')
         room.self.setStage('OFF_STAGE')
       },
+      coHostJoins: (video = true) =>
+        room.addPerson('Sara Khan (co-host)', { presenter: true, video, audio: true }),
+      camera: (name: string, on = true) =>
+        room.participants.joined
+          .toArray()
+          .find((p) => p.name === name)
+          ?.setVideo(on),
       /** Someone's mic on or off (their sound plays through the room's <audio> elements) */
       mic: (name: string, on = true) =>
         room.participants.joined
@@ -995,6 +1012,14 @@ export class MockMeeting {
         room.self.emit('mediaPermissionError', { message: 'DENIED', kind, constraints: {} }),
     }
   }
+}
+
+type StageMessage = {
+  hostX: number
+  hostY: number
+  coHostX: number
+  coHostY: number
+  image: string
 }
 
 type MockOptions = {

@@ -4,17 +4,25 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 
 import { MSG_STAGE_STATE, MSG_STAGE_SYNC, PRESENTERS, isPresenterPreset } from '../types'
 import { type Meeting, presenterPeerIds, useMeetingEvent } from '../useMeeting'
-import { readSavedBubble, saveBubble } from './bubbleMemory'
-import { type BubblePosition, DEFAULT_BUBBLE, readBubble, samePlace } from './bubblePosition'
+import { readSavedBubbles, saveBubbles } from './bubbleMemory'
+import {
+  type BubblePosition,
+  type Bubbles,
+  type BubbleSlot,
+  DEFAULT_BUBBLES,
+  flatBubbles,
+  readBubbles,
+  samePlace,
+} from './bubblePosition'
 
-export type StageState = { bubble: BubblePosition; image: string | null }
+export type StageState = { bubbles: Bubbles; image: string | null }
 
 /** Only our own uploaded images (a presenter's message could carry any address). */
 const readImage = (v: unknown): string | null | undefined =>
   v === '' ? null : typeof v === 'string' && v.startsWith('/api/media/') ? v : undefined
 
 /**
- * What every screen shows the same way on the stage: where the camera bubble sits and which
+ * What every screen shows the same way on the stage: where the camera bubbles sit and which
  * image fills an empty stage. A teacher's change goes to everyone at once; whoever joins
  * later, or comes back after a connection drop, asks the teachers, and one of them (the
  * lowest peer id) answers. Teachers also keep the last spot in their tab, for when no
@@ -31,18 +39,18 @@ export function useStageState({
   presenter: boolean
   image: string | null
 }) {
-  const [saved] = useState(() => (presenter ? readSavedBubble(roomId) : null))
-  const [state, setState] = useState<StageState>({ bubble: saved ?? DEFAULT_BUBBLE, image })
+  const [saved] = useState(() => (presenter ? readSavedBubbles(roomId) : null))
+  const [state, setState] = useState<StageState>({ bubbles: saved ?? DEFAULT_BUBBLES, image })
   const stateRef = useRef(state)
   useEffect(() => {
     stateRef.current = state
-    if (presenter) saveBubble(roomId, state.bubble)
+    if (presenter) saveBubbles(roomId, state.bubbles)
   }, [state, presenter, roomId])
 
   const send = useCallback(
     (s: StageState, to?: { participantIds: string[] }): void =>
       void meeting.participants
-        .broadcastMessage(MSG_STAGE_STATE, { ...s.bubble, image: s.image ?? '' }, to)
+        .broadcastMessage(MSG_STAGE_STATE, { ...flatBubbles(s.bubbles), image: s.image ?? '' }, to)
         .catch((): undefined => undefined),
     [meeting],
   )
@@ -77,10 +85,10 @@ export function useStageState({
           return
         }
         if (!fromTeacher) return
-        const bubble = readBubble(payload.x, payload.y)
+        const bubbles = readBubbles(payload)
         const img = readImage(payload.image)
-        if (!bubble || img === undefined) return
-        setState({ bubble, image: img })
+        if (!bubbles || img === undefined) return
+        setState({ bubbles, image: img })
       },
       [meeting, presenter, send],
     ),
@@ -122,8 +130,9 @@ export function useStageState({
     [send],
   )
   const moveBubble = useCallback(
-    (bubble: BubblePosition) => {
-      if (!samePlace(bubble, stateRef.current.bubble)) change({ bubble })
+    (slot: BubbleSlot, to: BubblePosition) => {
+      const { bubbles } = stateRef.current
+      if (!samePlace(to, bubbles[slot])) change({ bubbles: { ...bubbles, [slot]: to } })
     },
     [change],
   )

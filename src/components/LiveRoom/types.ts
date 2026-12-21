@@ -20,9 +20,9 @@ export type RoomRole = 'presenter' | 'viewer'
 /** Broadcast message types sent between participants of a class. */
 export const MSG_CLASS_ENDED = 'class-ended'
 /**
- * From a presenter: where the camera bubble sits and which image the stage shows,
- * { x, y, image } (x and y: 0-100 across the room the bubble can move in, see
- * Stage/bubblePosition; image '' for none).
+ * From a presenter: where the camera bubbles sit and which image the stage shows,
+ * { hostX, hostY, coHostX, coHostY, image } (each 0-100 across the room a bubble can move
+ * in, see Stage/bubblePosition; image '' for none).
  */
 export const MSG_STAGE_STATE = 'class-stage-state'
 /** Someone who just joined asks the presenters for MSG_STAGE_STATE. */
