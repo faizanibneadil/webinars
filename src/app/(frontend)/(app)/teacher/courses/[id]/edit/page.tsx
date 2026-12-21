@@ -5,7 +5,7 @@ import React from 'react'
 import { CourseForm } from '@/components/teacher/CourseForm'
 import { GateView } from '@/components/teacher/GateView'
 import { PageHeader } from '@/components/ui/PageHeader'
-import { checkIsAdmin } from '@/access'
+import { checkIsAdmin } from '@/access/utilities'
 import { getMyCourses, relId, requireTeacher } from '@/lib/teacher'
 import { courseToForm } from '@/lib/teacherForms'
 

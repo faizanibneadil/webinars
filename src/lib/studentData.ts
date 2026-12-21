@@ -1,6 +1,7 @@
 import type { Payload, Where } from 'payload'
 
-import { getAccessScope, isOpenWebinar } from '@/access/webinars'
+import { getAccessScope } from '@/utilities/getAccessScope'
+import { isOpenWebinar } from '@/utilities/isOpenWebinar'
 import type { Attendance, Course, Enrollment, Media, User, Webinar } from '@/payload-types'
 
 import { getRequest } from './request'

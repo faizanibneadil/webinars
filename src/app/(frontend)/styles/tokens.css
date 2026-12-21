@@ -52,7 +52,7 @@
   --ease: cubic-bezier(0.22, 1, 0.36, 1);
   --shadow: 0 1px 2px rgb(17 32 27 / 0.06), 0 8px 24px rgb(17 32 27 / 0.08);
 
-  /* ---- App (dashboard) tokens, overhaul W2. The public site keeps the tokens above. ---- */
+  /* ---- App (dashboard) tokens. The public site keeps the tokens above. ---- */
   --surface-2: #f6f8f7; /* hover rows, table headers */
   --line-strong: #c4d0c9;
 

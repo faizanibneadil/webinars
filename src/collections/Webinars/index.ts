@@ -1,0 +1,146 @@
+import type { CollectionConfig } from 'payload'
+
+import { isAdminOrApprovedTeacher } from '@/access/isAdminOrApprovedTeacher'
+import { isStaffOfDoc } from '@/utilities/isStaffOfDoc'
+import { accessModeField } from '@/fields/accessModeField'
+import { selectedStudentsField } from '@/fields/selectedStudentsField'
+import { removeReplacedThumbnail } from '@/hooks/removeReplacedThumbnail'
+import { revalidateLanding } from '@/hooks/revalidateLanding'
+import { webinarEndpoints } from '@/realtime/endpoints'
+
+import { canDeleteWebinar } from './access/canDeleteWebinar'
+import { canReadWebinar } from './access/canReadWebinar'
+import { canUpdateWebinar } from './access/canUpdateWebinar'
+import { cleanUpBeforeDelete } from './hooks/cleanUpBeforeDelete'
+import { closeMeetingAfterDelete } from './hooks/closeMeetingAfterDelete'
+import { createMeetingWhenScheduled } from './hooks/createMeetingWhenScheduled'
+import { enforceWebinar } from './hooks/enforceWebinar'
+import { setDefaultAccessMode } from './hooks/setDefaultAccessMode'
+
+// A webinar is one live class. It can stand alone or be one class of a course.
+// API routes check rights with canAccessWebinar / canManageWebinar from src/utilities.
+
+export const Webinars: CollectionConfig = {
+  slug: 'webinars',
+  admin: {
+    useAsTitle: 'title',
+    defaultColumns: ['title', 'startTime', 'status', 'host', 'course'],
+  },
+  access: {
+    read: canReadWebinar,
+    create: isAdminOrApprovedTeacher,
+    update: canUpdateWebinar,
+    delete: canDeleteWebinar,
+  },
+  fields: [
+    { name: 'title', type: 'text', required: true },
+    { name: 'description', type: 'textarea' },
+    { name: 'thumbnail', type: 'upload', relationTo: 'media' },
+    { name: 'topic', type: 'text' },
+    {
+      type: 'row',
+      fields: [
+        {
+          name: 'startTime',
+          label: 'Start time',
+          type: 'date',
+          required: true,
+          index: true,
+          admin: { date: { pickerAppearance: 'dayAndTime' } },
+        },
+        {
+          name: 'duration',
+          label: 'Duration (minutes)',
+          type: 'number',
+          required: true,
+          defaultValue: 60,
+          min: 5,
+          max: 600,
+        },
+      ],
+    },
+    {
+      name: 'status',
+      type: 'select',
+      required: true,
+      defaultValue: 'draft',
+      index: true,
+      options: [
+        { label: 'Draft', value: 'draft' },
+        { label: 'Scheduled', value: 'scheduled' },
+        { label: 'Live', value: 'live' },
+        { label: 'Ended', value: 'ended' },
+        { label: 'Cancelled', value: 'cancelled' },
+      ],
+      admin: { position: 'sidebar', description: 'Students cannot see drafts.' },
+    },
+    {
+      name: 'host',
+      type: 'relationship',
+      relationTo: 'users',
+      index: true,
+      admin: { position: 'sidebar', description: 'Set to the creator automatically.' },
+    },
+    {
+      name: 'coHosts',
+      label: 'Co-hosts',
+      type: 'relationship',
+      relationTo: 'users',
+      hasMany: true,
+      admin: { position: 'sidebar', description: 'Other approved teachers who present.' },
+    },
+    {
+      name: 'course',
+      type: 'relationship',
+      relationTo: 'courses',
+      index: true,
+      admin: { position: 'sidebar', description: 'Optional: make this a class of a course.' },
+    },
+    accessModeField(true),
+    selectedStudentsField('webinar'),
+    {
+      // Students a teacher removed from the live room. The join API refuses them until a
+      // teacher lets them back in (POST /api/webinars/:id/remove-student { allow: true }).
+      name: 'removedStudents',
+      label: 'Removed from the live room',
+      type: 'relationship',
+      relationTo: 'users',
+      hasMany: true,
+      access: { create: () => false, update: () => false, read: isStaffOfDoc('webinar') },
+      admin: {
+        position: 'sidebar',
+        readOnly: true,
+        description: 'Let a student back in from the class page.',
+      },
+    },
+    {
+      name: 'meetingId',
+      label: 'RealtimeKit meeting ID',
+      type: 'text',
+      index: true,
+      // Filled by server code (overrideAccess) when the meeting is created
+      // Only staff can read it; students join through the server's token API, never by this id
+      access: { create: () => false, update: () => false, read: isStaffOfDoc('webinar') },
+      admin: { position: 'sidebar', readOnly: true },
+    },
+    {
+      name: 'features',
+      type: 'group',
+      fields: [
+        { name: 'whiteboard', type: 'checkbox', defaultValue: true },
+        { name: 'autoRecording', label: 'Auto recording', type: 'checkbox', defaultValue: false },
+        { name: 'chat', type: 'checkbox', defaultValue: true },
+        { name: 'attendance', label: 'Track attendance', type: 'checkbox', defaultValue: false },
+      ],
+    },
+  ],
+  hooks: {
+    beforeValidate: [setDefaultAccessMode],
+    beforeChange: [enforceWebinar],
+    beforeDelete: [cleanUpBeforeDelete],
+    afterChange: [createMeetingWhenScheduled, removeReplacedThumbnail, revalidateLanding],
+    afterDelete: [closeMeetingAfterDelete, revalidateLanding],
+  },
+  endpoints: webinarEndpoints,
+  versions: false,
+}

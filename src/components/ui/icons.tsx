@@ -78,7 +78,7 @@ export const IconCalendar = (props: P) => (
   </svg>
 )
 
-/* ---- App shell and dashboard icons (overhaul W2) ---- */
+/* ---- App shell and dashboard icons ---- */
 
 export const IconHome = (props: P) => (
   <svg {...base(props)}>

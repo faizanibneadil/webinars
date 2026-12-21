@@ -1,10 +1,11 @@
 import type { PayloadRequest } from 'payload'
 
-import { checkIsAdmin } from '../access'
-import { getAccessScope, relId } from '../access/webinars'
+import { checkIsAdmin } from '@/access/utilities'
+import { getAccessScope } from '@/utilities/getAccessScope'
+import { relId } from '@/utilities/relId'
 import type { Webinar } from '../payload-types'
 
-// The same rules as canManageWebinar / canAccessWebinar (src/access/webinars.ts), checked in
+// The same rules as canManageWebinar / canAccessWebinar (src/utilities), checked in
 // memory against an already loaded webinar (depth 0). The access scope is built once per
 // request (cached on req.context), so join / live-status cost no extra count queries.
 // Keep in step with webinarStaffWhere / webinarAccessWhere; tests compare both.

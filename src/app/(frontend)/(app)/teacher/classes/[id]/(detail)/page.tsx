@@ -3,7 +3,7 @@ import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import React from 'react'
 
-import { checkIsAdmin } from '@/access'
+import { checkIsAdmin } from '@/access/utilities'
 import { ClassControls } from '@/components/teacher/ClassControls'
 import { EnrollmentActions } from '@/components/teacher/EnrollmentActions'
 import { GateView } from '@/components/teacher/GateView'

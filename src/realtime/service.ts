@@ -1,6 +1,6 @@
 import type { PayloadRequest } from 'payload'
 
-import { canManageWebinar } from '../access/webinars'
+import { canManageWebinar } from '@/utilities/canManageWebinar'
 import { type ActionResult, fail, ok } from '../lib/actionResult'
 import type { User, Webinar } from '../payload-types'
 import { accessSelect, webinarRole } from './access'

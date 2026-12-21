@@ -1,5 +1,5 @@
 /* ============================================================
- * Live class room (/live/:id), task 7
+ * Live class room (/live/:id)
  * A dark chalkboard room: the stage fills the screen, controls sit at the bottom and the
  * side panel (people, raised hands, chat, devices) docks right on desktop and slides up on
  * phones. Same tokens and three body sizes as the rest of the app.
@@ -231,7 +231,7 @@
 
 /* ---------- stage ---------- */
 
-/* One stage root for every layout, so tiles and their videos never remount (W3) */
+/* One stage root for every layout, so tiles and their videos never remount */
 .stage-root {
   flex: 1;
   min-width: 0;
@@ -990,7 +990,7 @@
   gap: 0.5rem;
   margin-top: 0.5rem;
 }
-/* The room keeps the original 44 px pill buttons (shared .btn moved to the app scale in W2) */
+/* The room keeps the original 44 px pill buttons (shared .btn uses the app scale) */
 .room-screen .btn,
 .room-dialog .btn {
   gap: 0.5rem;

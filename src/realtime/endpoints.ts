@@ -1,6 +1,6 @@
 import type { Endpoint, PayloadRequest } from 'payload'
 
-import { checkIsAdmin } from '../access'
+import { checkIsAdmin } from '@/access/utilities'
 import { toResponse } from '../lib/endpointResponse'
 import { isRealtimeConfigured } from './client'
 import { checkAndStoreSetup, runAppSetup } from './meeting'

@@ -1,6 +1,6 @@
 import type { Payload } from 'payload'
 
-import { relId } from '../access/webinars'
+import { relId } from '@/utilities/relId'
 import type { RecordingImport, Webinar } from '../payload-types'
 import { getRecording, isRealtimeConfigured, type RtkRecording } from './client'
 

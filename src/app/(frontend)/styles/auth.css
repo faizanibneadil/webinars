@@ -92,7 +92,7 @@
   color: var(--chalk);
 }
 
-/* Buttons: the W2 button system at the public-site size (48 px, matches the inputs) */
+/* Buttons: the app button system at the public-site size (48 px, matches the inputs) */
 .auth .btn-lg {
   min-height: 48px;
   padding: 0 var(--space-6);

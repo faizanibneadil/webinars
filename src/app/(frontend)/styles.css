@@ -1,5 +1,5 @@
 /*
- * Entry for the site styles. Each partial is owned by one workstream; keep this order
+ * Entry for the site styles. Keep this order
  * (later files win on equal specificity).
  *
  * tokens        design tokens (:root)
