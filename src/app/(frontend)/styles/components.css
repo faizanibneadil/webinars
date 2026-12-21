@@ -1,5 +1,5 @@
 /* ============================================================
- * Shared components (overhaul W2): buttons, forms, alerts, badges, menus.
+ * Shared components: buttons, forms, alerts, badges, menus.
  * Sizes follow the app scale (36 px controls, 8 px radius). The public site keeps its
  * older 44 px pill buttons through `.btn-pill` (site.css) until the landing rebuild.
  * ============================================================ */

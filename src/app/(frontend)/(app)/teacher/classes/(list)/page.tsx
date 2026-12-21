@@ -8,7 +8,7 @@ import { GateView } from '@/components/teacher/GateView'
 import { EmptyState } from '@/components/ui/EmptyState'
 import { IconLive, IconSearch } from '@/components/ui/icons'
 import { PageHeader } from '@/components/ui/PageHeader'
-import { checkIsAdmin } from '@/access'
+import { checkIsAdmin } from '@/access/utilities'
 import { getMyWebinars, getPeople, personLabel, relId, requireTeacher } from '@/lib/teacher'
 
 export const metadata: Metadata = { title: 'Classes' }

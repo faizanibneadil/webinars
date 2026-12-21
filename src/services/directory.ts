@@ -1,6 +1,6 @@
 import type { PayloadRequest, Where } from 'payload'
 
-import { checkCanTeach } from '../access'
+import { checkCanTeach } from '@/access/utilities'
 import { type ActionResult, fail, ok } from '../lib/actionResult'
 
 // People pickers for the teacher dashboard. Users can only read their own account through

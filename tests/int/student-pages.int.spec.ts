@@ -17,7 +17,7 @@ import {
   searchWhere,
 } from '@/lib/studentData'
 
-// Task 6: data helpers behind the student pages (/student).
+// Data helpers behind the student pages (/student).
 
 let payload: Payload
 const prefix = `t6_${Date.now()}_`

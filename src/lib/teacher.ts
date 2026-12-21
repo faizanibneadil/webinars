@@ -2,8 +2,8 @@ import config from '@payload-config'
 import { redirect } from 'next/navigation'
 import { getPayload, type Where } from 'payload'
 
-import { checkCanTeach, checkIsAdmin } from '@/access'
-import { getAccessScope } from '@/access/webinars'
+import { checkCanTeach, checkIsAdmin } from '@/access/utilities'
+import { getAccessScope } from '@/utilities/getAccessScope'
 import type { Course, Media, User, Webinar } from '@/payload-types'
 
 import { getRequest } from './request'

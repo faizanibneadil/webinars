@@ -1,6 +1,6 @@
 import React from 'react'
 
-import { checkCanTeach, checkIsAdmin } from '@/access'
+import { checkCanTeach, checkIsAdmin } from '@/access/utilities'
 import type { AccountInfo } from '@/components/app/AccountMenu'
 import { AppShell } from '@/components/app/AppShell'
 import type { Badges, NavRole } from '@/components/app/nav'

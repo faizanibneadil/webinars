@@ -1,6 +1,6 @@
 import { redirect } from 'next/navigation'
 
-import { checkIsAdmin } from '@/access'
+import { checkIsAdmin } from '@/access/utilities'
 import type { User } from '@/payload-types'
 
 import { activeHostedWhere } from './hostedClasses'

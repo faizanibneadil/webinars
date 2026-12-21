@@ -1,6 +1,6 @@
 import type { PayloadRequest } from 'payload'
 
-import { canManageWebinar } from '../access/webinars'
+import { canManageWebinar } from '@/utilities/canManageWebinar'
 import type { Webinar } from '../payload-types'
 import { runInBackground } from './background'
 import { getActiveRecording, isRealtimeConfigured, startRecording } from './client'

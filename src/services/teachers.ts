@@ -1,13 +1,13 @@
 import type { PayloadRequest } from 'payload'
 
-import { checkIsAdmin } from '../access'
+import { checkIsAdmin } from '@/access/utilities'
 import { type ActionResult, fail, ok } from '../lib/actionResult'
 import { activeHostedWhere } from '../lib/hostedClasses'
 import type { User, Webinar } from '../payload-types'
 import { SKIP_MEETING_HOOK } from '../realtime/meeting'
 import { endWebinar } from '../realtime/service'
 
-// Admin: take teacher access away from someone (QA task 8 M1). Used by
+// Admin: take teacher access away from someone. Used by
 // POST /api/users/:id/remove-teacher (src/endpoints/removeTeacher.ts) and the
 // removeTeacher server action.
 //
