@@ -7,7 +7,8 @@ import { renderToStaticMarkup } from 'react-dom/server'
 
 import { AllowControls } from '@/components/LiveRoom/People/AllowControls'
 import { StageControls } from '@/components/LiveRoom/People/StageControls'
-import { bubbleAt, readBubble } from '@/components/LiveRoom/Stage/bubblePosition'
+import { readSavedBubble, saveBubble } from '@/components/LiveRoom/Stage/bubbleMemory'
+import { bubbleAt, readBubble, samePlace } from '@/components/LiveRoom/Stage/bubblePosition'
 import { featuredPresenter } from '@/components/LiveRoom/Stage/featuredPresenter'
 import type { Person } from '@/components/LiveRoom/people'
 import { PRESETS_VERSION, presetDefinitions, presetFor } from '@/lib/realtimekit/presets'
@@ -295,5 +296,45 @@ describe('camera bubble position', () => {
     expect(readBubble(-5, 140)).toEqual({ x: 0, y: 100 })
     expect(readBubble('20', 80)).toBeNull()
     expect(readBubble(Number.NaN, 1)).toBeNull()
+  })
+  it('treats a click without a move, or an arrow key at the edge, as the same place', () => {
+    expect(samePlace({ x: 100, y: 100 }, { x: 100, y: 100 })).toBe(true)
+    expect(samePlace({ x: 40, y: 60 }, { x: 40.6, y: 59.5 })).toBe(true)
+    expect(samePlace({ x: 40, y: 60 }, { x: 45, y: 60 })).toBe(false)
+  })
+})
+
+describe('remembered bubble spot (teacher reload)', () => {
+  const memoryStore = () => {
+    const data = new Map<string, string>()
+    return {
+      getItem: (k: string) => data.get(k) ?? null,
+      setItem: (k: string, v: string): void => void data.set(k, v),
+    }
+  }
+
+  it('gives back the last spot per class, and nothing for a class never moved', () => {
+    const store = memoryStore()
+    saveBubble(7, { x: 0, y: 0 }, store)
+    saveBubble(8, { x: 30, y: 70 }, store)
+    expect(readSavedBubble(7, store)).toEqual({ x: 0, y: 0 })
+    expect(readSavedBubble(8, store)).toEqual({ x: 30, y: 70 })
+    expect(readSavedBubble(9, store)).toBeNull()
+  })
+
+  it('ignores broken or missing storage', () => {
+    const store = memoryStore()
+    store.setItem('stage-bubble:7', 'not json')
+    expect(readSavedBubble(7, store)).toBeNull()
+    store.setItem('stage-bubble:7', '{"x":"a","y":1}')
+    expect(readSavedBubble(7, store)).toBeNull()
+    expect(readSavedBubble(7, null)).toBeNull()
+    const full = {
+      getItem: (): null => null,
+      setItem: (): void => {
+        throw new Error('full')
+      },
+    }
+    expect(() => saveBubble(7, { x: 1, y: 1 }, full)).not.toThrow()
   })
 })

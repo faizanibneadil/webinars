@@ -26,3 +26,10 @@ export const bubbleAt = (
   x: clamp(((cx - box.left - m) / Math.max(1, box.width - 2 * m)) * 100),
   y: clamp(((cy - box.top - m) / Math.max(1, box.height - 2 * m)) * 100),
 })
+
+/**
+ * True when two positions are the same spot for the eye (under 1% apart). A click on the
+ * bubble without moving it, or an arrow key at the edge, then sends nothing.
+ */
+export const samePlace = (a: BubblePosition, b: BubblePosition) =>
+  Math.abs(a.x - b.x) < 1 && Math.abs(a.y - b.y) < 1

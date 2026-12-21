@@ -4,7 +4,8 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 
 import { MSG_STAGE_STATE, MSG_STAGE_SYNC, PRESENTERS, isPresenterPreset } from '../types'
 import { type Meeting, presenterPeerIds, useMeetingEvent } from '../useMeeting'
-import { type BubblePosition, DEFAULT_BUBBLE, readBubble } from './bubblePosition'
+import { readSavedBubble, saveBubble } from './bubbleMemory'
+import { type BubblePosition, DEFAULT_BUBBLE, readBubble, samePlace } from './bubblePosition'
 
 export type StageState = { bubble: BubblePosition; image: string | null }
 
@@ -15,15 +16,28 @@ const readImage = (v: unknown): string | null | undefined =>
 /**
  * What every screen shows the same way on the stage: where the camera bubble sits and which
  * image fills an empty stage. A teacher's change goes to everyone at once; whoever joins
- * later asks the teachers, and one of them (the lowest peer id) answers.
- * Messages count only when a teacher sent them.
+ * later, or comes back after a connection drop, asks the teachers, and one of them (the
+ * lowest peer id) answers. Teachers also keep the last spot in their tab, for when no
+ * other teacher is there to answer after a reload. Messages count only when a teacher sent them.
  */
-export function useStageState(meeting: Meeting, presenter: boolean, image: string | null) {
-  const [state, setState] = useState<StageState>({ bubble: DEFAULT_BUBBLE, image })
+export function useStageState({
+  meeting,
+  roomId,
+  presenter,
+  image,
+}: {
+  meeting: Meeting
+  roomId: number
+  presenter: boolean
+  image: string | null
+}) {
+  const [saved] = useState(() => (presenter ? readSavedBubble(roomId) : null))
+  const [state, setState] = useState<StageState>({ bubble: saved ?? DEFAULT_BUBBLE, image })
   const stateRef = useRef(state)
   useEffect(() => {
     stateRef.current = state
-  }, [state])
+    if (presenter) saveBubble(roomId, state.bubble)
+  }, [state, presenter, roomId])
 
   const send = useCallback(
     (s: StageState, to?: { participantIds: string[] }): void =>
@@ -72,12 +86,31 @@ export function useStageState(meeting: Meeting, presenter: boolean, image: strin
     ),
   )
 
-  // Just joined (or reloaded): ask the teachers where things are
+  // Ask the teachers where things are: on joining (or a reload), and after the SDK
+  // reconnects by itself, since a move during the gap never reached us
+  const ask = useCallback(
+    (): void =>
+      void meeting.participants
+        .broadcastMessage(MSG_STAGE_SYNC, { at: Date.now() }, PRESENTERS)
+        .catch((): undefined => undefined),
+    [meeting],
+  )
+  useEffect(ask, [ask])
+  // A teacher back from a reload, with no other teacher here: students who joined meanwhile
+  // got no answer, so share the remembered spot (another teacher would answer instead)
   useEffect(() => {
-    void meeting.participants
-      .broadcastMessage(MSG_STAGE_SYNC, { at: Date.now() }, PRESENTERS)
-      .catch((): undefined => undefined)
-  }, [meeting])
+    if (saved && presenterPeerIds(meeting).length === 0) send(stateRef.current)
+  }, [saved, meeting, send])
+  useMeetingEvent(
+    meeting.self,
+    'roomJoined',
+    useCallback(
+      (p?: { reconnected?: boolean }) => {
+        if (p?.reconnected) ask()
+      },
+      [ask],
+    ),
+  )
 
   const change = useCallback(
     (patch: Partial<StageState>) => {
@@ -88,7 +121,12 @@ export function useStageState(meeting: Meeting, presenter: boolean, image: strin
     },
     [send],
   )
-  const moveBubble = useCallback((bubble: BubblePosition) => change({ bubble }), [change])
+  const moveBubble = useCallback(
+    (bubble: BubblePosition) => {
+      if (!samePlace(bubble, stateRef.current.bubble)) change({ bubble })
+    },
+    [change],
+  )
   const setImage = useCallback((url: string | null) => change({ image: url }), [change])
 
   return { ...state, moveBubble, setImage }
