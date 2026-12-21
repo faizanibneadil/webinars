@@ -9,7 +9,7 @@ import { requireTeacher } from '@/utilities/requireTeacher'
 import { parseRelId } from '@/utilities/parseRelId'
 import { getMyCourses } from '@/utilities/getMyCourses'
 import { getMyWebinars } from '@/utilities/getMyWebinars'
-import { webinarToForm } from '@/utilities/webinarToForm'
+import { webinarToForm } from '@/collections/Webinars/utilities/webinarToForm'
 
 export const metadata: Metadata = { title: 'Edit class' }
 export const dynamic = 'force-dynamic'

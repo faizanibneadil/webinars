@@ -1,8 +1,8 @@
 import type { Course } from '@/payload-types'
 import type { CourseFormValues } from '@/collections/Courses/components/CourseForm'
-import { idsOf } from './idsOf'
-import { getPeople } from './getPeople'
-import { thumbOf } from './thumbOf'
+import { idsOf } from '@/utilities/idsOf'
+import { getPeople } from '@/utilities/getPeople'
+import { thumbOf } from '@/utilities/thumbOf'
 
 export const courseToForm = async (c: Course): Promise<CourseFormValues> => {
   const students = idsOf(c.selectedStudents)

@@ -9,7 +9,7 @@ import { checkIsAdmin } from '@/access/utilities'
 import { requireTeacher } from '@/utilities/requireTeacher'
 import { parseRelId } from '@/utilities/parseRelId'
 import { getMyCourses } from '@/utilities/getMyCourses'
-import { courseToForm } from '@/utilities/courseToForm'
+import { courseToForm } from '@/collections/Courses/utilities/courseToForm'
 
 export const metadata: Metadata = { title: 'Edit course' }
 export const dynamic = 'force-dynamic'

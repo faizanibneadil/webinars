@@ -4,7 +4,7 @@ import React from 'react'
 import { LocalTime } from '@/components/LocalTime'
 import { StatusPill } from '@/components/StatusPill'
 import type { Webinar } from '@/payload-types'
-import { hasStarted } from '@/utilities/hasStarted'
+import { hasStarted } from './hasStarted'
 
 /** Starts within this many minutes (or already due): Join is shown, waiting for the teacher. */
 export const SOON_MINUTES = 15

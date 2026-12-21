@@ -5,7 +5,7 @@ import { SKIP_MEETING_HOOK } from '@/lib/realtimekit/ensureMeeting'
 import { isRealtimeConfigured } from '@/lib/realtimekit/api/rtk'
 import { getActiveRecording, stopRecording } from '@/lib/realtimekit/api/recordings'
 import { setMeetingStatus } from '@/lib/realtimekit/api/meetings'
-import { clearClassTokens } from '@/lib/realtimekit/participantTokens'
+import { clearClassTokens } from '@/lib/realtimekit/clearClassTokens'
 
 export const setStatus = (req: PayloadRequest, id: number, status: Webinar['status']) =>
   req.payload.update({

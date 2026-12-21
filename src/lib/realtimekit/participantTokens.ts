@@ -20,12 +20,6 @@ const HOUR = 3600_000
 export const participantKey = (webinarId: number | string, userId: number | string) =>
   `${webinarId}:${userId}`
 
-type D1Like = {
-  prepare: (sql: string) => { bind: (...args: unknown[]) => { run: () => Promise<unknown> } }
-}
-const d1Of = (req: PayloadRequest) =>
-  (req.payload.config.custom as { d1?: D1Like } | undefined)?.d1 ?? null
-
 export type ParticipantToken = {
   token: string
   participantId: string
@@ -178,30 +172,3 @@ export const forgetParticipant = (req: PayloadRequest, webinarId: number, userId
     select: { key: true },
     req,
   })
-
-/**
- * Clears every stored token of a class (class ended or restarted). Participant ids are kept,
- * so the next join refreshes the token (1 call) instead of adding the participant again.
- */
-export const clearClassTokens = async (req: PayloadRequest, webinarId: number) => {
-  const d1 = d1Of(req)
-  if (d1) {
-    // One statement, whatever the class size
-    await d1
-      .prepare(
-        'UPDATE realtime_participants SET token = NULL, expires_on = NULL WHERE webinar_id = ?1',
-      )
-      .bind(webinarId)
-      .run()
-    return
-  }
-  await req.payload.update({
-    collection: COLLECTION,
-    where: { webinarId: { equals: webinarId } },
-    data: { token: null, expiresOn: null },
-    overrideAccess: true,
-    depth: 0,
-    select: { key: true },
-    req,
-  })
-}

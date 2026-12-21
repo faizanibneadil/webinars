@@ -1,7 +1,7 @@
 import Link from 'next/link'
 import React from 'react'
 
-import { LocalTime } from './LocalTime'
+import { CacheableTime } from './CacheableTime'
 import type { PublicClass } from '@/utilities/findUpcomingPublicClasses'
 
 const BROWSE = '/signup?next=/student/browse'
@@ -30,16 +30,16 @@ export const UpcomingClasses = ({ classes }: { classes: PublicClass[] }) => (
               <Link href={BROWSE} className="lp-class-row">
                 <span className="lp-class-when">
                   <span className="lp-class-day">
-                    <LocalTime iso={c.startTime} format="day" />
+                    <CacheableTime iso={c.startTime} format="day" />
                   </span>{' '}
                   <span className="lp-class-date">
-                    <LocalTime iso={c.startTime} format="date" />
+                    <CacheableTime iso={c.startTime} format="date" />
                   </span>
                 </span>{' '}
                 <span className="lp-class-what">
                   <strong>{c.title}</strong>{' '}
                   <span className="lp-class-meta">
-                    <LocalTime iso={c.startTime} format="time" />
+                    <CacheableTime iso={c.startTime} format="time" />
                     {` · ${c.duration} min`}
                     {c.courseTitle ? ` · ${c.courseTitle}` : ''}
                   </span>{' '}
