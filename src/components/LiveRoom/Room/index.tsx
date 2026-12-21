@@ -89,7 +89,7 @@ function RoomInner({ meeting, room, role, mock, onExit, notice }: RoomProps) {
 
   useRoomEvents({ meeting, presenter, onExit, toast, endedRef, setNeedsSound })
   const { leavingRef } = useStudentStage({ meeting, presenter, toast, endedRef, myStage: me.stage })
-  const stageState = useStageState(meeting, presenter, room.stageImage)
+  const stageState = useStageState({ meeting, roomId: room.id, presenter, image: room.stageImage })
   // Teachers: students waiting to be let in
   const admission = useAdmission({ meeting, presenter, roomId: room.id, toast })
   const actions = useRoomActions({
