@@ -39,7 +39,6 @@ export function HandButton({
       label={raised ? 'Lower hand' : 'Raise hand'}
       icon={<Hand />}
       tone={raised ? 'active' : 'neutral'}
-      pressed={raised}
       disabled={busy}
       onClick={raised ? onLower : onRaise}
     />

@@ -24,7 +24,6 @@ export function RecordButton({
       label={recording || recState === 'STARTING' ? 'Stop recording' : 'Record'}
       icon={<Disc />}
       tone={recording ? 'active' : 'neutral'}
-      pressed={recording}
       disabled={busy || recState === 'STOPPING'}
       onClick={onToggle}
     />

@@ -30,7 +30,9 @@ export const PersonRow = memo(function PersonRow({
     <li className={panelStyles.row}>
       <div className="flex min-h-9 min-w-0 items-center gap-2">
         <PersonAvatar name={p.name} />
-        <span className="min-w-0 flex-1 truncate font-medium">
+        {/* One line: the Watching list is drawn with one fixed row height. The Waiting and
+            Hands lists, where the teacher decides who comes in, show the whole name. */}
+        <span className="min-w-0 flex-1 truncate font-medium" title={p.name}>
           {p.name}
           {p.isSelf ? ' (you)' : ''}
         </span>

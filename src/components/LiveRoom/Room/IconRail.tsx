@@ -7,6 +7,9 @@ import { cn } from '@/lib/utils'
 import { PanelBadge } from './PanelBadge'
 import { type PanelId, panelInfo } from './panels'
 
+/** The rail button of a panel, where focus goes back when that panel closes. */
+export const railButtonId = (id: PanelId) => `room-rail-${id}`
+
 /** Laptop: the narrow strip at the far right. A click opens that panel; a second click closes it. */
 export function IconRail({
   panels,
@@ -28,6 +31,7 @@ export function IconRail({
       <li key={id}>
         <button
           type="button"
+          id={railButtonId(id)}
           aria-pressed={active}
           aria-controls="room-side-panel"
           onClick={() => onToggle(id)}

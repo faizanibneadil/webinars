@@ -38,7 +38,7 @@ export function HandsPanel({
           <li key={r.userId} className={`${panelStyles.row} bg-warning-bg`}>
             <div className="flex min-w-0 items-center gap-2">
               <PersonAvatar name={r.displayName} />
-              <span className="min-w-0 flex-1 truncate font-medium">{r.displayName}</span>
+              <span className="min-w-0 flex-1 font-medium break-words">{r.displayName}</span>
               <Hand className="size-4 shrink-0 text-warning" aria-label="Hand raised" />
             </div>
             <AllowControls

@@ -38,10 +38,7 @@ export const StatusChip = memo(function StatusChip({ title }: { title: string })
         ? 'Weak connection'
         : null
   return (
-    <div
-      aria-live="polite"
-      className="pointer-events-none absolute top-2 right-2 left-2 z-10 flex min-w-0 flex-wrap items-center gap-1.5 text-chalk"
-    >
+    <div className="pointer-events-none absolute top-2 right-2 left-2 z-10 flex min-w-0 flex-wrap items-center gap-1.5 text-chalk">
       <p className={`${pill} min-w-0 max-w-full`} title={title}>
         <span className="truncate">{title}</span>
         <span aria-hidden className="text-chalk-muted">
@@ -53,28 +50,31 @@ export const StatusChip = memo(function StatusChip({ title }: { title: string })
         <span className="sr-only">,</span>
         <span className="shrink-0 whitespace-nowrap text-chalk-muted">{total} in class</span>
       </p>
-      {recState !== 'IDLE' ? (
-        <p className={pill}>
-          <span
-            aria-hidden
-            className={`size-2 rounded-full ${recording ? 'bg-red-500 motion-safe:animate-pulse' : 'bg-chalk-muted'}`}
-          />
-          {recState === 'STARTING'
-            ? 'Starting recording'
-            : recState === 'STOPPING'
-              ? 'Stopping'
-              : 'Recording'}
-        </p>
-      ) : null}
-      {connection ? (
-        <p
-          className={`${pill} text-marigold`}
-          title={score !== null ? `Upload quality ${score} of 10` : undefined}
-        >
-          <WifiOff className="size-3.5" aria-hidden />
-          {connection}
-        </p>
-      ) : null}
+      {/* Announced when they change; the title pill is not, as its clock ticks every second */}
+      <div aria-live="polite" className="flex flex-wrap items-center gap-1.5">
+        {recState !== 'IDLE' ? (
+          <p className={pill}>
+            <span
+              aria-hidden
+              className={`size-2 rounded-full ${recording ? 'bg-red-500 motion-safe:animate-pulse' : 'bg-chalk-muted'}`}
+            />
+            {recState === 'STARTING'
+              ? 'Starting recording'
+              : recState === 'STOPPING'
+                ? 'Stopping'
+                : 'Recording'}
+          </p>
+        ) : null}
+        {connection ? (
+          <p
+            className={`${pill} text-marigold`}
+            title={score !== null ? `Upload quality ${score} of 10` : undefined}
+          >
+            <WifiOff className="size-3.5" aria-hidden />
+            {connection}
+          </p>
+        ) : null}
+      </div>
     </div>
   )
 })

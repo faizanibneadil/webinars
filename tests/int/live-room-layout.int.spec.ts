@@ -9,6 +9,10 @@ import { createMockMeeting } from '@/components/LiveRoom/mockMeeting'
 import { phaseForError } from '@/components/LiveRoom/phases'
 import { panelsFor } from '@/components/LiveRoom/Room/panels'
 import { RoomScreen } from '@/components/LiveRoom/RoomScreen'
+import { PanelBadge } from '@/components/LiveRoom/Room/PanelBadge'
+import { WaitingList } from '@/components/LiveRoom/People/WaitingList'
+import type { Admission } from '@/components/LiveRoom/useAdmission'
+import { admissionKey, readList } from '@/components/LiveRoom/useAdmittedSet'
 import type { Meeting } from '@/components/LiveRoom/useMeeting'
 import { MeetingProvider } from '@/components/LiveRoom/useMeeting'
 import { ApiError } from '@/lib/actionResult'
@@ -86,7 +90,6 @@ describe('live room layout', () => {
     const allowed = [
       'useMeeting.ts',
       'mockMeeting.ts',
-      'useAdmission.ts',
       'useStageAllowance.ts',
       'joinFlow.ts',
       'media.ts',
@@ -148,6 +151,57 @@ describe('live room layout', () => {
       else delete nav.mediaDevices
     }
     expect(buttonsOf(controlProps(true), 'floating')).not.toContain('Share screen')
+  })
+
+  it('names toggles by what a press does, without aria-pressed saying it again', () => {
+    const meeting = createMockMeeting('presenter', 'Test', {}) as unknown as Meeting
+    for (const variant of ['floating', 'phone'] as const) {
+      const html = renderToStaticMarkup(
+        createElement(
+          MeetingProvider,
+          { value: meeting },
+          createElement(RoomControls, { ...controlProps(true), variant }),
+        ),
+      )
+      expect(html).not.toContain('aria-pressed')
+    }
+  })
+
+  it('reads panel badges as words ("3 waiting to join"), not a bare number', () => {
+    const html = renderToStaticMarkup(
+      createElement(PanelBadge, {
+        id: 'people',
+        open: false,
+        presenter: true,
+        waiting: 3,
+        placement: 'corner',
+      }),
+    )
+    expect(html).toContain('<span aria-hidden="true">3</span>')
+    expect(html).toContain('3 waiting to join,')
+  })
+
+  it('shows the whole name of a student waiting to join, with Admit and Deny below it', () => {
+    const name = 'Zara Khan Abdul Rehman Siddiqui'
+    const admission: Admission = {
+      waiting: [{ peerId: 'p1', userId: 'u1', appUserId: null, name }],
+      admit: noop,
+      admitAll: noop,
+      deny: noop,
+      forget: noop,
+      busy: null,
+    }
+    const html = renderToStaticMarkup(createElement(WaitingList, { admission }))
+    expect(html).toContain(`>${name}</span>`)
+    expect(html).not.toMatch(/truncate[^"]*">Zara/)
+    expect(html).toContain(`aria-label="Admit ${name}"`)
+  })
+
+  it('keys admitted students by app user id, else the RealtimeKit one', () => {
+    expect(admissionKey({ appUserId: 7, userId: 'rtk-1' })).toBe('app:7')
+    expect(admissionKey({ appUserId: null, userId: 'rtk-1' })).toBe('rtk:rtk-1')
+    expect(readList('["a",1,"b"]')).toEqual(['a', 'b'])
+    expect(readList('not json')).toEqual([])
   })
 
   it('maps join errors to the right screen', () => {
