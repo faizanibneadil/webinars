@@ -6,6 +6,8 @@ import type { Badges, NavRole } from './nav'
 import { Sidebar } from './Sidebar'
 import { TopBar } from './TopBar'
 
+export type { Badges, NavRole }
+
 /** Logged-in layout: sidebar (desktop) or top bar + bottom tabs (below 1024 px). */
 export function AppShell({
   role,

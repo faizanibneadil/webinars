@@ -1,9 +1,9 @@
 import type { Webinar } from '@/payload-types'
 import type { WebinarFormValues } from '@/collections/Webinars/components/WebinarForm'
-import { idsOf } from './idsOf'
-import { getPeople } from './getPeople'
-import { thumbOf } from './thumbOf'
-import { parseRelId } from './parseRelId'
+import { idsOf } from '@/utilities/idsOf'
+import { getPeople } from '@/utilities/getPeople'
+import { thumbOf } from '@/utilities/thumbOf'
+import { parseRelId } from '@/utilities/parseRelId'
 
 /** Turn a saved webinar into the form's starting values (names for picked people included). */
 export const webinarToForm = async (w: Webinar): Promise<WebinarFormValues> => {

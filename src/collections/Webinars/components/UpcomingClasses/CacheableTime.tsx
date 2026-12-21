@@ -23,7 +23,7 @@ const noop = () => () => {}
  * A class time. The static HTML shows it in UTC (with "UTC" after the time); in the browser
  * it switches to the visitor's own time zone, so the page itself can stay cached.
  */
-export function LocalTime({ iso, format: f }: { iso: string; format: Format }) {
+export function CacheableTime({ iso, format: f }: { iso: string; format: Format }) {
   const inBrowser = useSyncExternalStore(
     noop,
     () => true,

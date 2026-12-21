@@ -6,7 +6,7 @@ import { PageHeader } from '@/components/ui/PageHeader'
 import { WebinarForm } from '@/collections/Webinars/components/WebinarForm'
 import { requireTeacher } from '@/utilities/requireTeacher'
 import { getMyCourses } from '@/utilities/getMyCourses'
-import { defaultStart } from '@/utilities/defaultStart'
+import { defaultStart } from '@/collections/Webinars/utilities/defaultStart'
 
 export const metadata: Metadata = { title: 'New class' }
 export const dynamic = 'force-dynamic'

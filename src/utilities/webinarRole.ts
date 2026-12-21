@@ -3,6 +3,7 @@ import type { PayloadRequest } from 'payload'
 import { checkIsAdmin } from '@/access/utilities'
 import { getAccessScope } from './getAccessScope'
 import { relId } from './relId'
+import { toIds } from './toIds'
 import type { Webinar } from '@/payload-types'
 
 // The same rules as canManageWebinar / canAccessWebinar (src/utilities), checked in
@@ -25,9 +26,6 @@ export const accessSelect = {
   selectedStudents: true,
 } as const
 
-const ids = (list: unknown): number[] =>
-  Array.isArray(list) ? (list.map(relId).filter((v) => v !== null) as number[]) : []
-
 export const webinarRole = async (
   req: PayloadRequest,
   webinar: WebinarForAccess,
@@ -41,7 +39,7 @@ export const webinarRole = async (
   const presenter =
     scope.canTeach &&
     (relId(webinar.host) === me ||
-      ids(webinar.coHosts).includes(me) ||
+      toIds(webinar.coHosts).includes(me) ||
       (course !== null && scope.staffCourseIds.includes(course)))
   if (presenter) return { presenter, allowed: true }
   if (webinar.status === 'draft') return { presenter, allowed: false }
@@ -52,7 +50,7 @@ export const webinarRole = async (
       allowed = true
       break
     case 'selected':
-      allowed = ids(webinar.selectedStudents).includes(me)
+      allowed = toIds(webinar.selectedStudents).includes(me)
       break
     case 'enrollment':
       allowed = scope.enrolledWebinarIds.includes(id)
