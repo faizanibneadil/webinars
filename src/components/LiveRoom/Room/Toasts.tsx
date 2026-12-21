@@ -2,6 +2,8 @@
 
 import React, { useCallback, useEffect, useRef, useState } from 'react'
 
+import { cn } from '@/lib/utils'
+
 export type Toast = { id: number; text: string; tone: 'info' | 'error' }
 export type ToastFn = (text: string, tone?: Toast['tone']) => void
 
@@ -26,11 +28,24 @@ export function useToasts(): { toasts: Toast[]; toast: ToastFn } {
   return { toasts, toast }
 }
 
+/**
+ * Stacked at the bottom of the stage, clear of the controls, panels and chat input. The phone
+ * stage is small, so there only the newest toast shows.
+ */
 export function Toasts({ toasts }: { toasts: Toast[] }) {
   return (
-    <div className="room-toasts" aria-live="polite">
+    <div
+      aria-live="polite"
+      className="pointer-events-none absolute inset-x-3 bottom-3 z-20 flex flex-col items-center gap-2"
+    >
       {toasts.map((t) => (
-        <p key={t.id} className={`room-toast${t.tone === 'error' ? ' is-error' : ''}`}>
+        <p
+          key={t.id}
+          className={cn(
+            'max-w-md rounded-xl px-3 py-2 text-sm font-medium shadow-lg not-last:max-lg:hidden lg:px-4 lg:py-2.5 motion-safe:animate-in motion-safe:fade-in-0 motion-safe:slide-in-from-bottom-2',
+            t.tone === 'error' ? 'bg-destructive text-white' : 'bg-chalk text-board',
+          )}
+        >
           {t.text}
         </p>
       ))}

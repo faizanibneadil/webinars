@@ -1,9 +1,8 @@
-import Link from 'next/link'
 import React from 'react'
 
-import { SkeletonLine } from '@/components/ui/Skeleton'
-import { BrandMark } from '@/components/ui/icons'
-import { site } from '@/lib/site'
+import { RoomScreen } from '@/components/LiveRoom/RoomScreen'
+import { screenStyles } from '@/components/LiveRoom/RoomScreen/screenStyles'
+import { Spinner } from '@/components/LiveRoom/RoomScreen/Spinner'
 
 /**
  * Live room while the server checks access: the same dark room screen as the lobby and the
@@ -11,18 +10,15 @@ import { site } from '@/lib/site'
  */
 export default function Loading() {
   return (
-    <main className="room-screen room-loading" aria-busy="true">
-      <Link href="/dashboard" className="room-screen-brand" aria-label={`${site.name} home`}>
-        <BrandMark /> <span>{site.name}</span>
-      </Link>
-      <div className="room-screen-body" role="status">
-        <p className="room-screen-class" aria-hidden="true">
-          <SkeletonLine width={180} dark />
-        </p>
-        <h1>Opening the class…</h1>
-        <p>Checking your seat. This takes a moment.</p>
-        <div className="room-spinner" aria-hidden />
-      </div>
-    </main>
+    <RoomScreen
+      busy
+      classTitle={<span aria-hidden className="block h-4 w-44 rounded bg-board-line" />}
+    >
+      <h1 className={screenStyles.heading}>Opening the class…</h1>
+      <p className={screenStyles.text} role="status">
+        Checking your seat. This takes a moment.
+      </p>
+      <Spinner />
+    </RoomScreen>
   )
 }

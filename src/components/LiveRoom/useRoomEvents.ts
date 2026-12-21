@@ -2,9 +2,9 @@
 
 import { type MutableRefObject, useCallback } from 'react'
 
-import type { EndReason } from '@/components/LiveRoom'
+import type { EndReason } from './phases'
 import { deviceErrorText } from './roomUtils'
-import type { ToastFn } from './Toasts'
+import type { ToastFn } from './Room/Toasts'
 import { type Meeting, useMeetingEvent } from './useMeeting'
 
 /** Room-level SDK events: leaving, reconnects, device errors, autoplay and hands. */

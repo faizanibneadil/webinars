@@ -416,7 +416,8 @@ class MockPlugin extends Emitter {
     this.component = null
     if (typeof document !== 'undefined') {
       const el = document.createElement('div')
-      el.className = 'mock-board'
+      el.className =
+        'grid h-full place-items-center bg-[linear-gradient(var(--color-line)_1px,transparent_1px),linear-gradient(90deg,var(--color-line)_1px,transparent_1px)] bg-size-[32px_32px] p-8 text-center text-text-muted'
       el.textContent =
         'Whiteboard (simulated). The real board loads from Cloudflare in a live class.'
       this.component = el
