@@ -12,7 +12,6 @@
  * student       student pages
  * teacher       teacher pages
  * admin         admin pages
- * live          live class room
  * status-pages  not found / error
  * loading       loading skeletons (loading.tsx, Suspense fallbacks)
  *
@@ -40,6 +39,5 @@
 @import './styles/student.css' layer(legacy);
 @import './styles/teacher.css' layer(legacy);
 @import './styles/admin.css' layer(legacy);
-@import './styles/live.css' layer(legacy);
 @import './styles/status-pages.css' layer(legacy);
 @import './styles/loading.css' layer(legacy);

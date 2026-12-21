@@ -17,7 +17,7 @@ export const RoomAudio = memo(function RoomAudio({ onBlocked }: { onBlocked: () 
   const speaker = useSpeakerId(meeting)
   const hostRef = useRef<HTMLDivElement>(null)
   return (
-    <div ref={hostRef} className="room-audio" hidden aria-hidden>
+    <div ref={hostRef} hidden aria-hidden>
       {tracks.map((t) => (
         <TrackAudio
           key={t.key}

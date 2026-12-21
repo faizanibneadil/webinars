@@ -1,8 +1,8 @@
 import Link from 'next/link'
 import React from 'react'
 
-import { BrandMark } from '@/components/ui/icons'
-import { site } from '@/lib/site'
+import { RoomScreen } from './RoomScreen'
+import { screenStyles } from './RoomScreen/screenStyles'
 
 type Kind = 'denied' | 'cancelled' | 'not-configured' | 'removed'
 
@@ -41,18 +41,12 @@ export function RoomNotice({
 }) {
   const { heading, body } = copy[kind](presenter)
   return (
-    <main className="room-screen">
-      <Link href="/dashboard" className="room-screen-brand" aria-label={`${site.name} home`}>
-        <BrandMark /> <span>{site.name}</span>
+    <RoomScreen classTitle={title}>
+      <h1 className={screenStyles.heading}>{heading}</h1>
+      <p className={screenStyles.text}>{body}</p>
+      <Link className={screenStyles.primary} href={backHref}>
+        Go back
       </Link>
-      <div className="room-screen-body">
-        {title ? <p className="room-screen-class">{title}</p> : null}
-        <h1>{heading}</h1>
-        <p>{body}</p>
-        <Link className="btn btn-primary" href={backHref}>
-          Go back
-        </Link>
-      </div>
-    </main>
+    </RoomScreen>
   )
 }

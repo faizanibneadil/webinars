@@ -3,7 +3,7 @@
 import { type MutableRefObject, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
 import { allowanceText, errorText, readAllowance, sameAllowance, waitFor } from './roomUtils'
-import type { ToastFn } from './Toasts'
+import type { ToastFn } from './Room/Toasts'
 import type { StageAllowance } from './types'
 import {
   DEFAULT_ALLOWANCE,

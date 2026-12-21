@@ -2,10 +2,12 @@
 
 import React, { useCallback, useEffect, useState } from 'react'
 
-import { type Meeting, useMeetingEvent } from './useMeeting'
+import { panelStyles } from '../panelStyles'
+import { type Meeting, useMeetingEvent } from '../useMeeting'
 
 type Device = { deviceId: string; label: string; kind: string }
 
+/** Pick microphone, camera and speaker. */
 export function DevicesPanel({ meeting, canProduce }: { meeting: Meeting; canProduce: boolean }) {
   const [lists, setLists] = useState<{ audio: Device[]; video: Device[]; speaker: Device[] }>({
     audio: [],
@@ -62,10 +64,10 @@ export function DevicesPanel({ meeting, canProduce }: { meeting: Meeting; canPro
   }
 
   const select = (kind: 'audio' | 'video' | 'speaker', label: string) => (
-    <label className="device-field">
+    <label className="grid gap-1.5 text-sm font-medium">
       <span>{label}</span>
       <select
-        className="room-select"
+        className={`${panelStyles.select} h-10 w-full`}
         value={current[kind] ?? ''}
         onChange={(e) => pick(kind, e.target.value)}
         disabled={!lists[kind].length}
@@ -81,16 +83,16 @@ export function DevicesPanel({ meeting, canProduce }: { meeting: Meeting; canPro
   )
 
   return (
-    <div className="devices">
+    <div className={`${panelStyles.scroll} grid content-start gap-4`}>
       {canProduce ? select('audio', 'Microphone') : null}
       {canProduce ? select('video', 'Camera') : null}
       {select('speaker', 'Speaker')}
       {!canProduce ? (
-        <p className="people-note">
+        <p className={panelStyles.note}>
           Your mic and camera stay off while you watch. Raise your hand to ask to speak.
         </p>
       ) : null}
-      {error ? <p className="chat-error">{error}</p> : null}
+      {error ? <p className={panelStyles.error}>{error}</p> : null}
     </div>
   )
 }

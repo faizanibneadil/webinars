@@ -9,11 +9,10 @@
 // the teachers' clients without asking again. Denied or removed students are forgotten, so they
 // wait (or stay out) next time.
 
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
-import { initials } from './people'
 import { errorText } from './roomUtils'
-import type { ToastFn } from './Toasts'
+import type { ToastFn } from './Room/Toasts'
 import { MSG_ADMIT_STATE, MSG_ADMIT_SYNC, isPresenterPreset } from './types'
 import {
   type Meeting,
@@ -316,69 +315,4 @@ export function useAdmission({
   }, [admitted, meeting, presenter, toast, waiting])
 
   return { waiting, admit, admitAll, deny, forget, busy }
-}
-
-/** Teachers: the "Waiting to join" list at the top of the People panel. */
-export function WaitingSection({ admission }: { admission: Admission }) {
-  const { waiting, admit, admitAll, deny, busy } = admission
-  if (!waiting.length) return null
-  return (
-    <section className="waiting-section" aria-labelledby="waiting-title">
-      <div className="waiting-head">
-        <h3 id="waiting-title">Waiting to join ({waiting.length})</h3>
-        {waiting.length > 1 ? (
-          <button
-            type="button"
-            className="room-btn room-btn-accent"
-            disabled={busy === 'admit-all'}
-            onClick={admitAll}
-          >
-            Admit all
-          </button>
-        ) : null}
-      </div>
-      <ul className="people-list">
-        {waiting.map((p) => (
-          <li key={p.peerId} className="person is-waiting">
-            <div className="person-line">
-              <span className="person-avatar" aria-hidden>
-                {initials(p.name)}
-              </span>
-              <span className="person-name">{p.name}</span>
-            </div>
-            <div className="allow-row">
-              <button
-                type="button"
-                className="room-btn room-btn-accent"
-                disabled={busy === `admit-${p.peerId}` || busy === 'admit-all'}
-                onClick={() => admit(p)}
-                aria-label={`Admit ${p.name}`}
-              >
-                Admit
-              </button>
-              <button
-                type="button"
-                className="room-btn"
-                disabled={busy === `deny-${p.peerId}` || busy === 'admit-all'}
-                onClick={() => deny(p)}
-                aria-label={`Deny ${p.name}`}
-              >
-                Deny
-              </button>
-            </div>
-          </li>
-        ))}
-      </ul>
-    </section>
-  )
-}
-
-/** Teachers: a bar under the header while students wait and the People panel is closed. */
-export function WaitingBanner({ count, onOpen }: { count: number; onOpen: () => void }) {
-  if (!count) return null
-  return (
-    <button type="button" className="room-banner room-banner-action room-waiting" onClick={onOpen}>
-      {count === 1 ? '1 student is' : `${count} students are`} waiting to join. Review
-    </button>
-  )
 }

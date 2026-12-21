@@ -238,13 +238,3 @@
 .auth .skel-btn.is-lg {
   height: 48px;
 }
-
-/* ---------- Live class room (dark) ---------- */
-
-.room-loading .room-screen-body {
-  width: min(480px, 100%);
-}
-
-.room-loading .skel-line {
-  margin-inline: auto;
-}
