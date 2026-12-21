@@ -6,7 +6,7 @@ import { AutoSubmitSelect } from '@/components/AutoSubmitSelect'
 import { EmptyState } from '@/components/ui/EmptyState'
 import { IconCourse, IconLive, IconSearch } from '@/components/ui/icons'
 import { PageHeader } from '@/components/ui/PageHeader'
-import { Tabs } from '@/components/ui/Tabs'
+import { PageTabs } from '@/components/PageTabs'
 import { getMyEnrollments } from '@/utilities/getMyEnrollments'
 import { enrollState } from '@/utilities/enrollState'
 import { isUpcoming } from '@/utilities/isUpcoming'
@@ -135,7 +135,7 @@ export default async function BrowsePage({ searchParams }: { searchParams: Promi
     <>
       <PageHeader title="Browse" />
 
-      <Tabs
+      <PageTabs
         label="Classes or courses"
         items={[
           { href: tabHref('classes'), label: 'Classes', current: type === 'classes' },

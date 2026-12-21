@@ -8,7 +8,7 @@ import { Badge, type BadgeTone } from '@/components/ui/Badge'
 import { EmptyState } from '@/components/ui/EmptyState'
 import { IconSearch, IconUsers } from '@/components/ui/icons'
 import { PageHeader } from '@/components/ui/PageHeader'
-import { Tabs } from '@/components/ui/Tabs'
+import { PageTabs } from '@/components/PageTabs'
 import type { User } from '@/payload-types'
 import { searchWhere } from '@/utilities/searchWhere'
 import { matchesSearch } from '@/utilities/matchesSearch'
@@ -121,7 +121,7 @@ export default async function PeoplePage({
       />
 
       <div className="people-bar">
-        <Tabs
+        <PageTabs
           label="Filter by role"
           items={TABS.map((t) => ({
             href: href({ role: t.key, page: 1 }),

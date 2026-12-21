@@ -10,7 +10,7 @@ export type TabItem = {
 }
 
 /** Underline link tabs (one page per tab, the current one gets aria-current="page"). */
-export function Tabs({ items, label }: { items: TabItem[]; label: string }) {
+export function PageTabs({ items, label }: { items: TabItem[]; label: string }) {
   return (
     <nav className="tabs" aria-label={label}>
       {items.map((t) => (

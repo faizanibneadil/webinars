@@ -1,0 +1,88 @@
+/*
+ * Tailwind theme for new screens (Tailwind + shadcn/ui).
+ *
+ * The brand values live once, in tokens.css; this file only maps them to Tailwind and to the
+ * colour names shadcn components use (bg-primary, text-muted-foreground, border-border...).
+ *
+ * `inline` makes utilities use the values directly instead of `var(--radius-md)` and the like.
+ * tokens.css already owns several of those names (--radius-*, --shadow-*, --accent) with other
+ * meanings, so without it the old tokens would leak into the new components.
+ */
+@theme inline {
+  /* Brand */
+  --color-board: var(--board);
+  --color-board-2: var(--board-2);
+  --color-board-line: var(--board-line);
+  --color-chalk: var(--chalk);
+  --color-chalk-muted: var(--chalk-muted);
+  --color-marigold: var(--accent);
+  --color-marigold-strong: var(--accent-strong);
+  --color-on-marigold: var(--on-accent);
+  --color-brand: var(--brand);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-text: var(--text);
+  --color-text-muted: var(--text-muted);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-success: var(--success);
+  --color-success-bg: var(--success-bg);
+  --color-warning: var(--warning);
+  --color-warning-bg: var(--warning-bg);
+  --color-danger-bg: var(--danger-bg);
+
+  /* shadcn names, on the light app surfaces */
+  --color-background: var(--bg);
+  --color-foreground: var(--text);
+  --color-card: var(--bg);
+  --color-card-foreground: var(--text);
+  --color-popover: var(--bg);
+  --color-popover-foreground: var(--text);
+  --color-primary: var(--board);
+  --color-primary-foreground: var(--chalk);
+  --color-secondary: var(--surface);
+  --color-secondary-foreground: var(--text);
+  --color-muted: var(--surface);
+  --color-muted-foreground: var(--text-muted);
+  --color-accent: var(--surface-2);
+  --color-accent-foreground: var(--text);
+  --color-destructive: var(--danger);
+  --color-border: var(--line);
+  --color-input: var(--line-strong);
+  --color-ring: var(--brand);
+
+  /* Fonts from next/font in the root layout */
+  --font-display: var(--font-bricolage), 'Segoe UI', system-ui, sans-serif;
+  --font-sans: var(--font-inter), 'Segoe UI', system-ui, sans-serif;
+
+  /* shadcn radius scale around a 10px base */
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 10px;
+  --radius-xl: 14px;
+  --radius-2xl: 18px;
+}
+
+/*
+ * Stock shadcn files also read a few colours as plain variables (`var(--secondary)` in
+ * color-mix and the like), so the same mapping is exposed under those names. `--accent`,
+ * `--radius` and `--shadow` stay out: tokens.css owns them with other meanings.
+ */
+:root {
+  --background: var(--bg);
+  --foreground: var(--text);
+  --card: var(--bg);
+  --card-foreground: var(--text);
+  --popover: var(--bg);
+  --popover-foreground: var(--text);
+  --primary: var(--board);
+  --primary-foreground: var(--chalk);
+  --secondary: var(--surface);
+  --secondary-foreground: var(--text);
+  --muted: var(--surface);
+  --muted-foreground: var(--text-muted);
+  --destructive: var(--danger);
+  --border: var(--line);
+  --input: var(--line-strong);
+  --ring: var(--brand);
+}

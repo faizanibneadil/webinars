@@ -426,7 +426,7 @@ export function SkeletonTable({
   )
 }
 
-/** Mirrors <Tabs> (underline link tabs). */
+/** Mirrors <PageTabs> (underline link tabs). */
 export function SkeletonTabs({ widths = [72, 56] }: { widths?: Size[] }) {
   return (
     <div className="tabs skel-tabs">

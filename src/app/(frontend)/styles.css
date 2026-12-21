@@ -15,17 +15,31 @@
  * live          live class room
  * status-pages  not found / error
  * loading       loading skeletons (loading.tsx, Suspense fallbacks)
+ *
+ * Tailwind + shadcn/ui style all new screens (theme.css maps the tokens). The partials above are
+ * legacy: they sit in their own `legacy` layer, after Tailwind's reset (so old pages look as
+ * before) and before Tailwind's utilities (so utility classes win on new components). Old
+ * partials are removed screen by screen as screens move to Tailwind; add no new classes here.
  */
-@import './styles/tokens.css';
-@import './styles/base.css';
-@import './styles/components.css';
-@import './styles/site.css';
-@import './styles/auth.css';
-@import './styles/app-shell.css';
-@import './styles/dashboard.css';
-@import './styles/student.css';
-@import './styles/teacher.css';
-@import './styles/admin.css';
-@import './styles/live.css';
-@import './styles/status-pages.css';
-@import './styles/loading.css';
+@layer theme, base, legacy, components, utilities;
+
+/* Only app code is scanned for class names (not docs, skills or tests). */
+@import 'tailwindcss' theme(inline) source('../..');
+/* The old pages own a `.container` class; Tailwind's utility of that name would resize them. */
+@source not inline('container');
+@import 'tw-animate-css';
+@import './styles/theme.css';
+
+@import './styles/tokens.css' layer(legacy);
+@import './styles/base.css' layer(legacy);
+@import './styles/components.css' layer(legacy);
+@import './styles/site.css' layer(legacy);
+@import './styles/auth.css' layer(legacy);
+@import './styles/app-shell.css' layer(legacy);
+@import './styles/dashboard.css' layer(legacy);
+@import './styles/student.css' layer(legacy);
+@import './styles/teacher.css' layer(legacy);
+@import './styles/admin.css' layer(legacy);
+@import './styles/live.css' layer(legacy);
+@import './styles/status-pages.css' layer(legacy);
+@import './styles/loading.css' layer(legacy);
