@@ -29,9 +29,7 @@ Live classes for one teacher's students: Payload CMS 4 + Next.js 16 on Cloudflar
 
 ## Folder layout
 
-This is the target layout. Payload code already follows it. Folders marked *(planned)* do not
-exist yet: until a later task moves the code, it lives in the folder named after "now". Put new
-code in the target folder.
+All code follows this layout. Put new code in the folder its job belongs to.
 
 ```
 src/
@@ -45,24 +43,27 @@ src/
       index.ts              the collection config
       access/               this collection's access, built from global access
       hooks/                this collection's Payload hooks
-      components/           UI that shows this collection's data
+      components/<Name>/    UI that shows this collection's data (index.tsx, parts beside it)
       utilities/            helpers only this collection uses (one function per file)
     <Name>.ts               a small collection with no own access or hooks stays one file
   components/
     ui/                     shadcn components (lowercase files)
-    <PascalName>/index.tsx  every other component in its own folder (planned; now
-                            components/live, site, student, teacher...)
-    PayloadComponents/      custom components for the Payload admin panel (planned;
-                            now components/admin)
+    <PascalName>/index.tsx  every other component in its own folder; parts only it uses
+                            sit beside index.tsx (LiveRoom, AppShell...)
+    PayloadComponents/      custom components for the Payload admin panel (none yet)
   fields/                   Payload fields used by more than one collection
   hooks/                    Payload hooks used by more than one collection
-  lib/                      app helpers; lib/realtimekit/ for the RealtimeKit server client
-                            (planned; now src/realtime/)
-  utilities/                one helper per file, named after the function
-  providers/                React providers (planned)
-  actions/                  server actions used by pages
-  endpoints/                custom Payload endpoints
-  services/                 server logic shared by server actions and endpoints
+  lib/                      small shared modules: constants (site, authRules, username),
+                            actionResult types, the request cache, loginRateLimit
+    realtimekit/            RealtimeKit: REST client (api/), presets, meeting setup,
+                            participant tokens, webhook handling, recording copies
+  utilities/                one helper per file, named after the function (data loaders,
+                            page guards, React hooks such as useFocusFirstError)
+  providers/<Name>/         React context providers
+  actions/                  server actions used by pages (one file per area)
+  endpoints/                custom Payload endpoints; endpoints/realtimekit/ for live classes
+  services/                 server logic shared by server actions and endpoints;
+                            services/liveClass/ for join, start, end, removal, recording
   db/                       database helpers (D1)
   migrations/
   payload.config.ts
@@ -77,8 +78,9 @@ Access rules:
 - A collection's rule lives in that collection's `access/` folder and imports the global
   pieces it needs. It moves to `src/access/` only when a second collection needs it.
 - Access helpers that answer "who may see or run this class" (`getAccessScope`, the
-  `*Where` builders, `canAccessWebinar`, `canManageWebinar`, `isStaffOfDoc`) live in `src/utilities/`, so
-  collections, API routes and pages share one set of rules.
+  `*Where` builders, `canAccessWebinar`, `canManageWebinar`, `isStaffOfDoc`, `webinarRole`,
+  `isRemoved`) live in `src/utilities/`, so collections, API routes and pages share one set
+  of rules.
 
 ## Commands
 

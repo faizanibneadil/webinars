@@ -4,27 +4,25 @@ import { notFound } from 'next/navigation'
 import React from 'react'
 
 import { checkIsAdmin } from '@/access/utilities'
-import { ClassControls } from '@/components/teacher/ClassControls'
-import { EnrollmentActions } from '@/components/teacher/EnrollmentActions'
-import { GateView } from '@/components/teacher/GateView'
-import { LetBackIn } from '@/components/teacher/LetBackIn'
-import { LocalTime } from '@/components/teacher/LocalTime'
-import { RecordingsPanel } from '@/components/teacher/RecordingsPanel'
-import { StatusPill } from '@/components/teacher/StatusPill'
+import { ClassControls } from '@/collections/Webinars/components/ClassControls'
+import { EnrollmentActions } from '@/collections/Enrollments/components/EnrollmentActions'
+import { GateView } from '@/components/GateView'
+import { LetBackIn } from '@/collections/Webinars/components/LetBackIn'
+import { LocalTime } from '@/components/LocalTime'
+import { RecordingsPanel } from '@/collections/Webinars/components/RecordingsPanel'
+import { StatusPill } from '@/components/StatusPill'
 import { Panel } from '@/components/ui/Panel'
-import { displayStatus } from '@/lib/studentData'
-import { isRealtimeConfigured } from '@/realtime/client'
-import { listImportJobs } from '@/realtime/recordings'
 import { getRequest } from '@/lib/request'
-import {
-  getMyWebinars,
-  getPayloadClient,
-  getPeople,
-  mediaUrl,
-  personLabel,
-  relId,
-  requireTeacher,
-} from '@/lib/teacher'
+import { displayStatus } from '@/utilities/displayStatus'
+import { requireTeacher } from '@/utilities/requireTeacher'
+import { getPayloadClient } from '@/utilities/getPayloadClient'
+import { parseRelId } from '@/utilities/parseRelId'
+import { getMyWebinars } from '@/utilities/getMyWebinars'
+import { getPeople } from '@/utilities/getPeople'
+import { personLabel } from '@/utilities/personLabel'
+import { mediaUrl } from '@/utilities/mediaUrl'
+import { isRealtimeConfigured } from '@/lib/realtimekit/api/rtk'
+import { listImportJobs } from '@/lib/realtimekit/recordings/listImportJobs'
 
 export const metadata: Metadata = { title: 'Class' }
 export const dynamic = 'force-dynamic'
@@ -96,17 +94,19 @@ export default async function ClassPage({ params }: { params: Promise<{ id: stri
       : null,
   ])
 
-  const hostId = relId(w.host)
-  const coHostIds = (w.coHosts ?? []).map(relId)
-  const selectedIds = (w.selectedStudents ?? []).map(relId)
-  const removedIds = (w.removedStudents ?? []).map(relId).filter((v): v is number => v !== null)
+  const hostId = parseRelId(w.host)
+  const coHostIds = (w.coHosts ?? []).map(parseRelId)
+  const selectedIds = (w.selectedStudents ?? []).map(parseRelId)
+  const removedIds = (w.removedStudents ?? [])
+    .map(parseRelId)
+    .filter((v): v is number => v !== null)
   const people = await getPeople([
     ...removedIds,
     hostId,
     ...coHostIds,
     ...selectedIds,
-    ...(enrollments?.docs ?? []).map((e) => relId(e.student)),
-    ...(attendance?.docs ?? []).map((a) => relId(a.student)),
+    ...(enrollments?.docs ?? []).map((e) => parseRelId(e.student)),
+    ...(attendance?.docs ?? []).map((a) => parseRelId(a.student)),
   ])
 
   // Attendance: one line per student, all their joins added up
@@ -120,7 +120,7 @@ export default async function ClassPage({ params }: { params: Promise<{ id: stri
   }
   const lines = new Map<number, Line>()
   for (const a of attendance?.docs ?? []) {
-    const sid = relId(a.student)
+    const sid = parseRelId(a.student)
     if (sid === null) continue
     const line = lines.get(sid) ?? {
       id: sid,
@@ -213,7 +213,7 @@ export default async function ClassPage({ params }: { params: Promise<{ id: stri
                   {enrollments.docs.map((e) => (
                     <li key={e.id} className="row no-thumb request-row">
                       <div>
-                        <h3>{personLabel(people.get(relId(e.student) ?? -1))}</h3>
+                        <h3>{personLabel(people.get(parseRelId(e.student) ?? -1))}</h3>
                         <p className="meta">
                           <StatusPill status={e.status} />
                         </p>

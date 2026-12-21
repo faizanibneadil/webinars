@@ -2,30 +2,34 @@ import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
 import React from 'react'
 
-import { AutoRefresh } from '@/components/student/AutoRefresh'
-import { EnrollButton } from '@/components/student/EnrollButton'
-import { JoinPanel, startsSoon } from '@/components/student/JoinPanel'
-import { DetailLayout, StudentClassRow, StudentRow } from '@/components/student/parts'
-import { LocalTime } from '@/components/teacher/LocalTime'
-import { StatusPill } from '@/components/teacher/StatusPill'
+import { AutoRefresh } from '@/components/AutoRefresh'
+import { EnrollButton } from '@/collections/Enrollments/components/EnrollButton'
+import { JoinPanel, startsSoon } from '@/collections/Webinars/components/JoinPanel'
+import { LocalTime } from '@/components/LocalTime'
+import { StatusPill } from '@/components/StatusPill'
 import { DateBlock } from '@/components/ui/DateBlock'
 import { EmptyState } from '@/components/ui/EmptyState'
 import { IconCalendar } from '@/components/ui/icons'
 import { PageHeader } from '@/components/ui/PageHeader'
 import { Panel } from '@/components/ui/Panel'
-import { getPayloadClient, requireStudent } from '@/lib/student'
-import {
-  canJoinClass,
-  coursePreview,
-  enrollState,
-  findClasses,
-  findCourses,
-  getMyEnrollments,
-  hasCourseAccess,
-  isSoon,
-  isUpcoming,
-} from '@/lib/studentData'
-import { getPeople, mediaUrl, personLabel, relId } from '@/lib/teacher'
+import { getMyEnrollments } from '@/utilities/getMyEnrollments'
+import { canJoinClass } from '@/utilities/canJoinClass'
+import { hasCourseAccess } from '@/utilities/hasCourseAccess'
+import { enrollState } from '@/utilities/enrollState'
+import { isUpcoming } from '@/utilities/isUpcoming'
+import { findClasses } from '@/utilities/findClasses'
+import { findCourses } from '@/utilities/findCourses'
+import { coursePreview } from '@/utilities/coursePreview'
+import { isSoon } from '@/utilities/isSoon'
+import { getPayloadClient } from '@/utilities/getPayloadClient'
+import { parseRelId } from '@/utilities/parseRelId'
+import { getPeople } from '@/utilities/getPeople'
+import { personLabel } from '@/utilities/personLabel'
+import { mediaUrl } from '@/utilities/mediaUrl'
+import { requireStudent } from '@/utilities/requireStudent'
+import { StudentRow } from '@/components/StudentRow'
+import { StudentClassRow } from '@/collections/Webinars/components/StudentClassRow'
+import { DetailLayout } from '@/components/DetailLayout'
 
 export const metadata: Metadata = { title: 'Course' }
 export const dynamic = 'force-dynamic'
@@ -49,7 +53,7 @@ export default async function StudentCoursePage({ params }: { params: Promise<{ 
   const state = enrollState('course', course, mine)
   // Without access yet: also list the course's own classes (title and time only)
   const visibleIds = new Set(classes.map((w) => w.id))
-  const teacherIds = [relId(course.teacher), ...(course.coHosts ?? []).map(relId)]
+  const teacherIds = [parseRelId(course.teacher), ...(course.coHosts ?? []).map(parseRelId)]
   const [preview, people] = await Promise.all([
     access
       ? Promise.resolve([])
@@ -96,7 +100,9 @@ export default async function StudentCoursePage({ params }: { params: Promise<{ 
       {now ? (
         <JoinPanel
           webinar={now}
-          teacher={personLabel(people.get(relId(now.host) ?? -1)) || teachers[0] || 'Your teacher'}
+          teacher={
+            personLabel(people.get(parseRelId(now.host) ?? -1)) || teachers[0] || 'Your teacher'
+          }
         />
       ) : null}
 

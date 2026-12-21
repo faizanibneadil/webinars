@@ -2,15 +2,19 @@ import type { Metadata } from 'next'
 import Link from 'next/link'
 import React from 'react'
 
-import { EnrollmentActions } from '@/components/teacher/EnrollmentActions'
-import { GateView } from '@/components/teacher/GateView'
-import { LocalTime } from '@/components/teacher/LocalTime'
-import { StatusPill } from '@/components/teacher/StatusPill'
+import { EnrollmentActions } from '@/collections/Enrollments/components/EnrollmentActions'
+import { GateView } from '@/components/GateView'
+import { LocalTime } from '@/components/LocalTime'
+import { StatusPill } from '@/components/StatusPill'
 import { EmptyState } from '@/components/ui/EmptyState'
 import { IconInbox } from '@/components/ui/icons'
 import { PageHeader } from '@/components/ui/PageHeader'
 import { getRequest } from '@/lib/request'
-import { getPayloadClient, getPeople, personLabel, relId, requireTeacher } from '@/lib/teacher'
+import { requireTeacher } from '@/utilities/requireTeacher'
+import { getPayloadClient } from '@/utilities/getPayloadClient'
+import { parseRelId } from '@/utilities/parseRelId'
+import { getPeople } from '@/utilities/getPeople'
+import { personLabel } from '@/utilities/personLabel'
 
 export const metadata: Metadata = { title: 'Enrollment requests' }
 export const dynamic = 'force-dynamic'
@@ -46,7 +50,7 @@ export default async function RequestsPage({
     req,
     overrideAccess: false,
   })
-  const people = await getPeople(res.docs.map((e) => relId(e.student)))
+  const people = await getPeople(res.docs.map((e) => parseRelId(e.student)))
 
   return (
     <>
@@ -81,7 +85,7 @@ export default async function RequestsPage({
             return (
               <li key={e.id} className="row no-thumb request-row">
                 <div>
-                  <h3>{personLabel(people.get(relId(e.student) ?? -1))}</h3>
+                  <h3>{personLabel(people.get(parseRelId(e.student) ?? -1))}</h3>
                   <p className="meta">
                     {target ? (
                       <>

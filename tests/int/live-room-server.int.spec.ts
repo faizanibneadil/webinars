@@ -6,12 +6,13 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vites
 
 import { canAccessWebinar } from '@/utilities/canAccessWebinar'
 import { canManageWebinar } from '@/utilities/canManageWebinar'
-import { webinarRole } from '@/realtime/access'
-import { retryPolicy } from '@/realtime/client'
-import { realtimeRootEndpoints, webinarEndpoints } from '@/realtime/endpoints'
-import { PRESETS_VERSION, presetDefinitions } from '@/realtime/presets'
-import { runAppSetup } from '@/realtime/meeting'
+import { webinarRole } from '@/utilities/webinarRole'
+import { PRESETS_VERSION, presetDefinitions } from '@/lib/realtimekit/presets'
 import { enforceD1Limits } from '../helpers/d1Limits'
+import { retryPolicy } from '@/lib/realtimekit/api/rtk'
+import { runAppSetup } from '@/lib/realtimekit/appSetup'
+import { webinarEndpoints } from '@/endpoints/realtimekit/webinarEndpoints'
+import { realtimeRootEndpoints } from '@/endpoints/realtimekit'
 
 // Live room scalability (server side): participant token reuse, 429 backoff, the cheap
 // live-status endpoint, slim attendance webhooks and preset tuning. RealtimeKit is mocked.

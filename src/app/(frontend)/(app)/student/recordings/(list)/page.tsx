@@ -1,12 +1,12 @@
 import type { Metadata } from 'next'
 import React from 'react'
-
-import { RecordingCard } from '@/components/student/parts'
 import { EmptyState } from '@/components/ui/EmptyState'
 import { IconRecording } from '@/components/ui/icons'
 import { PageHeader } from '@/components/ui/PageHeader'
-import { getPayloadClient, requireStudent } from '@/lib/student'
-import { findRecordings } from '@/lib/studentData'
+import { findRecordings } from '@/utilities/findRecordings'
+import { getPayloadClient } from '@/utilities/getPayloadClient'
+import { requireStudent } from '@/utilities/requireStudent'
+import { RecordingCard } from '@/collections/Media/components/RecordingCard'
 
 export const metadata: Metadata = { title: 'Recordings' }
 export const dynamic = 'force-dynamic'

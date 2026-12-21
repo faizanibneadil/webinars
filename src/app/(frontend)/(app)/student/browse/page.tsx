@@ -2,24 +2,26 @@ import type { Metadata } from 'next'
 import Link from 'next/link'
 import React from 'react'
 
-import { AutoSubmitSelect } from '@/components/student/AutoSubmitSelect'
-import { ClassCard, CourseCard } from '@/components/student/parts'
+import { AutoSubmitSelect } from '@/components/AutoSubmitSelect'
 import { EmptyState } from '@/components/ui/EmptyState'
 import { IconCourse, IconLive, IconSearch } from '@/components/ui/icons'
 import { PageHeader } from '@/components/ui/PageHeader'
 import { Tabs } from '@/components/ui/Tabs'
-import { getPayloadClient, requireStudent } from '@/lib/student'
-import {
-  enrollState,
-  findClasses,
-  findCourses,
-  getMyEnrollments,
-  isUpcoming,
-  matchesSearch,
-  searchWhere,
-  upcomingWhere,
-} from '@/lib/studentData'
-import { getPeople, personLabel, relId } from '@/lib/teacher'
+import { getMyEnrollments } from '@/utilities/getMyEnrollments'
+import { enrollState } from '@/utilities/enrollState'
+import { isUpcoming } from '@/utilities/isUpcoming'
+import { upcomingWhere } from '@/utilities/upcomingWhere'
+import { searchWhere } from '@/utilities/searchWhere'
+import { matchesSearch } from '@/utilities/matchesSearch'
+import { findClasses } from '@/utilities/findClasses'
+import { findCourses } from '@/utilities/findCourses'
+import { getPayloadClient } from '@/utilities/getPayloadClient'
+import { parseRelId } from '@/utilities/parseRelId'
+import { getPeople } from '@/utilities/getPeople'
+import { personLabel } from '@/utilities/personLabel'
+import { requireStudent } from '@/utilities/requireStudent'
+import { ClassCard } from '@/collections/Webinars/components/ClassCard'
+import { CourseCard } from '@/collections/Courses/components/CourseCard'
 
 export const metadata: Metadata = { title: 'Browse classes' }
 export const dynamic = 'force-dynamic'
@@ -66,7 +68,7 @@ export default async function BrowsePage({ searchParams }: { searchParams: Promi
       .map((w) => ({ w, state: enrollState('webinar', w, mine) }))
       .filter((x) => keep(x.state))
     count = classes.length
-    const people = await getPeople(classes.map((x) => relId(x.w.host)))
+    const people = await getPeople(classes.map((x) => parseRelId(x.w.host)))
     content = classes.length ? (
       <ul className="bcards">
         {classes.map(({ w, state }) => (
@@ -74,7 +76,7 @@ export default async function BrowsePage({ searchParams }: { searchParams: Promi
             key={w.id}
             webinar={w}
             state={state}
-            teacher={personLabel(people.get(relId(w.host) ?? -1))}
+            teacher={personLabel(people.get(parseRelId(w.host) ?? -1))}
           />
         ))}
       </ul>
@@ -93,7 +95,7 @@ export default async function BrowsePage({ searchParams }: { searchParams: Promi
     count = courses.length
     const ids = courses.map((x) => x.c.id)
     const [people, upcoming] = await Promise.all([
-      getPeople(courses.map((x) => relId(x.c.teacher))),
+      getPeople(courses.map((x) => parseRelId(x.c.teacher))),
       ids.length
         ? findClasses(payload, user, {
             where: { and: [{ course: { in: ids } }, upcomingWhere()] },
@@ -103,7 +105,7 @@ export default async function BrowsePage({ searchParams }: { searchParams: Promi
     ])
     const perCourse = new Map<number, number>()
     for (const w of upcoming.filter(isUpcoming)) {
-      const id = relId(w.course)
+      const id = parseRelId(w.course)
       if (id) perCourse.set(id, (perCourse.get(id) ?? 0) + 1)
     }
     content = courses.length ? (
@@ -114,7 +116,7 @@ export default async function BrowsePage({ searchParams }: { searchParams: Promi
             course={c}
             state={state}
             classes={perCourse.get(c.id) ?? 0}
-            teacher={personLabel(people.get(relId(c.teacher) ?? -1))}
+            teacher={personLabel(people.get(parseRelId(c.teacher) ?? -1))}
           />
         ))}
       </ul>

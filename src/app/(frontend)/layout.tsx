@@ -3,7 +3,7 @@ import { Bricolage_Grotesque, Inter } from 'next/font/google'
 import React from 'react'
 
 import { serverActions } from '@/actions'
-import { ServerActionsProvider } from '@/components/actions/ServerActionsProvider'
+import { ServerActionsProvider } from '@/providers/ServerActions'
 import { site } from '@/lib/site'
 
 import './styles.css'

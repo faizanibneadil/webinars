@@ -1,16 +1,17 @@
 import type { Metadata } from 'next'
 import React from 'react'
-
-import { DateCell, PersonCell } from '@/components/admin/PersonCell'
-import { TeacherApproval } from '@/components/admin/TeacherApproval'
-import { LocalTime } from '@/components/teacher/LocalTime'
+import { TeacherApproval } from '@/collections/Users/components/TeacherApproval'
+import { LocalTime } from '@/components/LocalTime'
 import { Badge } from '@/components/ui/Badge'
 import { EmptyState } from '@/components/ui/EmptyState'
 import { IconCheck, IconInbox, IconUsers } from '@/components/ui/icons'
 import { PageHeader } from '@/components/ui/PageHeader'
 import { Tabs } from '@/components/ui/Tabs'
-import { countActiveHostedClasses, requireAdmin } from '@/lib/admin'
-import { getPayloadClient } from '@/lib/teacher'
+import { getPayloadClient } from '@/utilities/getPayloadClient'
+import { requireAdmin } from '@/utilities/requireAdmin'
+import { countActiveHostedClasses } from '@/utilities/countActiveHostedClasses'
+import { PersonCell } from '@/collections/Users/components/PersonCell'
+import { DateCell } from '@/components/DateCell'
 
 export const metadata: Metadata = { title: 'Teacher requests' }
 export const dynamic = 'force-dynamic'

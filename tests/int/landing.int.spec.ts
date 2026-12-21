@@ -2,8 +2,8 @@ import { getPayload, Payload } from 'payload'
 import config from '@/payload.config'
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-
-import { findPublicCourses, findUpcomingPublicClasses } from '@/lib/landing'
+import { findUpcomingPublicClasses } from '@/utilities/findUpcomingPublicClasses'
+import { findPublicCourses } from '@/utilities/findPublicCourses'
 
 // The landing page reads classes and courses without a session (overrideAccess), so the
 // DTOs must carry only public fields and must leave out picked-student and draft classes.

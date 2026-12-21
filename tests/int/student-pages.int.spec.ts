@@ -2,20 +2,17 @@ import { getPayload, Payload } from 'payload'
 import config from '@/payload.config'
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-
-import {
-  canJoinClass,
-  coursePreview,
-  enrollState,
-  findClasses,
-  findCourses,
-  findMyAttendance,
-  findMyUpcoming,
-  findRecordings,
-  getMyEnrollments,
-  hasCourseAccess,
-  searchWhere,
-} from '@/lib/studentData'
+import { getMyEnrollments } from '@/utilities/getMyEnrollments'
+import { canJoinClass } from '@/utilities/canJoinClass'
+import { hasCourseAccess } from '@/utilities/hasCourseAccess'
+import { enrollState } from '@/utilities/enrollState'
+import { searchWhere } from '@/utilities/searchWhere'
+import { findClasses } from '@/utilities/findClasses'
+import { findCourses } from '@/utilities/findCourses'
+import { findMyUpcoming } from '@/utilities/findMyUpcoming'
+import { coursePreview } from '@/utilities/coursePreview'
+import { findRecordings } from '@/utilities/findRecordings'
+import { findMyAttendance } from '@/utilities/findMyAttendance'
 
 // Data helpers behind the student pages (/student).
 

@@ -1,24 +1,20 @@
 'use server'
 
 import type { ActionResult } from '@/lib/actionResult'
-import {
-  controlRecording,
-  endWebinarAsStaff,
-  getLiveStatus,
-  getRecordingState,
-  joinWebinar,
-  setStudentRemoved,
-  startWebinar,
-  syncRecordings,
-  type JoinData,
-  type LiveStatusData,
-  type RecordingState,
-} from '@/realtime/service'
 
 import { runAction } from './context'
+import type { JoinData, LiveStatusData, RecordingState } from '@/services/liveClass/types'
+import { joinWebinar } from '@/services/liveClass/joinWebinar'
+import { getLiveStatus } from '@/services/liveClass/getLiveStatus'
+import { startWebinar } from '@/services/liveClass/startWebinar'
+import { endWebinarAsStaff } from '@/services/liveClass/endWebinarAsStaff'
+import { setStudentRemoved } from '@/services/liveClass/setStudentRemoved'
+import { getRecordingState } from '@/services/liveClass/getRecordingState'
+import { controlRecording } from '@/services/liveClass/controlRecording'
+import { syncRecordings } from '@/services/liveClass/syncRecordings'
 
 // Live classes: the same server functions as the /api/webinars/:id/... endpoints
-// (src/realtime/service.ts), called for the logged-in person.
+// (src/services/liveClass/), called for the logged-in person.
 
 /** A participant token for the live room. */
 export async function joinClass(id: number): Promise<ActionResult<JoinData>> {

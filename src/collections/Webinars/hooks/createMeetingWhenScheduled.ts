@@ -1,7 +1,6 @@
 import type { CollectionAfterChangeHook } from 'payload'
-
-import { isRealtimeConfigured } from '@/realtime/client'
-import { SKIP_MEETING_HOOK, ensureMeeting } from '@/realtime/meeting'
+import { isRealtimeConfigured } from '@/lib/realtimekit/api/rtk'
+import { ensureMeeting, SKIP_MEETING_HOOK } from '@/lib/realtimekit/ensureMeeting'
 
 /**
  * Once a webinar is scheduled (or live), create its RealtimeKit meeting.

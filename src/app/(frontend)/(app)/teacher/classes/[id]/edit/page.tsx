@@ -2,11 +2,14 @@ import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
 import React from 'react'
 
-import { GateView } from '@/components/teacher/GateView'
+import { GateView } from '@/components/GateView'
 import { PageHeader } from '@/components/ui/PageHeader'
-import { WebinarForm } from '@/components/teacher/WebinarForm'
-import { getMyCourses, getMyWebinars, relId, requireTeacher } from '@/lib/teacher'
-import { webinarToForm } from '@/lib/teacherForms'
+import { WebinarForm } from '@/collections/Webinars/components/WebinarForm'
+import { requireTeacher } from '@/utilities/requireTeacher'
+import { parseRelId } from '@/utilities/parseRelId'
+import { getMyCourses } from '@/utilities/getMyCourses'
+import { getMyWebinars } from '@/utilities/getMyWebinars'
+import { webinarToForm } from '@/utilities/webinarToForm'
 
 export const metadata: Metadata = { title: 'Edit class' }
 export const dynamic = 'force-dynamic'
@@ -41,7 +44,7 @@ export default async function EditClassPage({ params }: { params: Promise<{ id: 
         title="Edit class"
       />
       <WebinarForm
-        hostId={relId(webinar.host)}
+        hostId={parseRelId(webinar.host)}
         courses={options}
         initial={await webinarToForm(webinar)}
       />

@@ -1,6 +1,6 @@
 import { redirect } from 'next/navigation'
-
-import { getSessionUser, homePathFor } from '@/lib/session'
+import { getSessionUser } from '@/utilities/getSessionUser'
+import { homePathFor } from '@/utilities/homePathFor'
 
 export const dynamic = 'force-dynamic'
 

@@ -1,6 +1,6 @@
 import type { Endpoint } from 'payload'
 
-import { toResponse } from '../lib/endpointResponse'
+import { toResponse } from '@/utilities/toResponse'
 import { removeTeacherAccess } from '../services/teachers'
 
 // Admin: take teacher access away from someone (logic in src/services/teachers.ts).

@@ -3,13 +3,16 @@ import config from '@/payload.config'
 import { generateKeyPairSync, createSign } from 'node:crypto'
 
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
-
-import { cronKey, realtimeRootEndpoints, webinarEndpoints } from '@/realtime/endpoints'
-import { listMeetingRecordings } from '@/realtime/client'
-import { presetDefinitions } from '@/realtime/presets'
-import { queueRecordingImport, runImportJob, recordingFilename } from '@/realtime/recordings'
-import { resetWebhookKeyCache } from '@/realtime/webhook'
+import { presetDefinitions } from '@/lib/realtimekit/presets'
 import { enforceD1Limits } from '../helpers/d1Limits'
+import { listMeetingRecordings } from '@/lib/realtimekit/api/recordings'
+import { resetWebhookKeyCache } from '@/lib/realtimekit/webhook/verifyWebhookSignature'
+import { recordingFilename } from '@/lib/realtimekit/recordings/importJobs'
+import { queueRecordingImport } from '@/lib/realtimekit/recordings/queueRecordingImport'
+import { runImportJob } from '@/lib/realtimekit/recordings/runImportJob'
+import { webinarEndpoints } from '@/endpoints/realtimekit/webinarEndpoints'
+import { cronKey } from '@/endpoints/realtimekit/cronEndpoint'
+import { realtimeRootEndpoints } from '@/endpoints/realtimekit'
 
 // RealtimeKit integration: the RealtimeKit REST API is mocked (fetch), the webhook signature
 // is checked with a test RSA key (REALTIMEKIT_WEBHOOK_PUBLIC_KEY).

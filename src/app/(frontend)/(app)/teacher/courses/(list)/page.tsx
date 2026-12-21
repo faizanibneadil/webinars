@@ -2,11 +2,14 @@ import type { Metadata } from 'next'
 import Link from 'next/link'
 import React from 'react'
 
-import { GateView } from '@/components/teacher/GateView'
+import { GateView } from '@/components/GateView'
 import { EmptyState } from '@/components/ui/EmptyState'
 import { IconChevronRight, IconCourse } from '@/components/ui/icons'
 import { PageHeader } from '@/components/ui/PageHeader'
-import { getMyCourses, getMyWebinars, mediaUrl, requireTeacher } from '@/lib/teacher'
+import { requireTeacher } from '@/utilities/requireTeacher'
+import { getMyCourses } from '@/utilities/getMyCourses'
+import { getMyWebinars } from '@/utilities/getMyWebinars'
+import { mediaUrl } from '@/utilities/mediaUrl'
 
 export const metadata: Metadata = { title: 'Courses' }
 export const dynamic = 'force-dynamic'

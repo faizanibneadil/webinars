@@ -2,23 +2,22 @@ import type { Metadata } from 'next'
 import Link from 'next/link'
 import React from 'react'
 
-import { AutoRefresh } from '@/components/student/AutoRefresh'
-import { DateGroups } from '@/components/student/DateGroups'
-import { StudentClassRow } from '@/components/student/parts'
+import { AutoRefresh } from '@/components/AutoRefresh'
+import { DateGroups } from '@/components/DateGroups'
 import { EmptyState } from '@/components/ui/EmptyState'
 import { IconCalendar } from '@/components/ui/icons'
 import { PageHeader } from '@/components/ui/PageHeader'
 import { Tabs } from '@/components/ui/Tabs'
-import { getPayloadClient, requireStudent } from '@/lib/student'
-import {
-  canJoinClass,
-  findClasses,
-  findUpcomingClasses,
-  getMyEnrollments,
-  isLongPast,
-  isSoon,
-  pickUpcoming,
-} from '@/lib/studentData'
+import { getMyEnrollments } from '@/utilities/getMyEnrollments'
+import { canJoinClass } from '@/utilities/canJoinClass'
+import { isLongPast } from '@/utilities/isLongPast'
+import { findClasses } from '@/utilities/findClasses'
+import { findUpcomingClasses } from '@/utilities/findUpcomingClasses'
+import { pickUpcoming } from '@/utilities/pickUpcoming'
+import { isSoon } from '@/utilities/isSoon'
+import { getPayloadClient } from '@/utilities/getPayloadClient'
+import { requireStudent } from '@/utilities/requireStudent'
+import { StudentClassRow } from '@/collections/Webinars/components/StudentClassRow'
 
 export const metadata: Metadata = { title: 'My classes' }
 export const dynamic = 'force-dynamic'

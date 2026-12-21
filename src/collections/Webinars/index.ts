@@ -6,7 +6,6 @@ import { accessModeField } from '@/fields/accessModeField'
 import { selectedStudentsField } from '@/fields/selectedStudentsField'
 import { removeReplacedThumbnail } from '@/hooks/removeReplacedThumbnail'
 import { revalidateLanding } from '@/hooks/revalidateLanding'
-import { webinarEndpoints } from '@/realtime/endpoints'
 
 import { canDeleteWebinar } from './access/canDeleteWebinar'
 import { canReadWebinar } from './access/canReadWebinar'
@@ -16,6 +15,7 @@ import { closeMeetingAfterDelete } from './hooks/closeMeetingAfterDelete'
 import { createMeetingWhenScheduled } from './hooks/createMeetingWhenScheduled'
 import { enforceWebinar } from './hooks/enforceWebinar'
 import { setDefaultAccessMode } from './hooks/setDefaultAccessMode'
+import { webinarEndpoints } from '@/endpoints/realtimekit/webinarEndpoints'
 
 // A webinar is one live class. It can stand alone or be one class of a course.
 // API routes check rights with canAccessWebinar / canManageWebinar from src/utilities.

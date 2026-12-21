@@ -2,8 +2,8 @@ import type { Metadata } from 'next'
 import Link from 'next/link'
 import React from 'react'
 
-import { Brand } from '@/components/site/Brand'
-import { PageTitle } from '@/components/site/PageTitle'
+import { Brand } from '@/components/Brand'
+import { PageTitle } from '@/components/PageTitle'
 import { site } from '@/lib/site'
 
 export const metadata: Metadata = { title: 'Page not found' }

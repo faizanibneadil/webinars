@@ -4,8 +4,10 @@ import config from '@/payload.config'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
 import { mediaCacheHeaders } from '@/collections/Media/utilities/mediaCacheHeaders'
-import { formatSeconds } from '@/lib/duration'
-import { findClasses, matchesSearch, searchWhere } from '@/lib/studentData'
+import { formatSeconds } from '@/utilities/formatSeconds'
+import { searchWhere } from '@/utilities/searchWhere'
+import { matchesSearch } from '@/utilities/matchesSearch'
+import { findClasses } from '@/utilities/findClasses'
 
 // Enrollment delete rules, no duplicate enrollments, no requests for
 // finished classes, literal search, recording length text, cache headers on files.

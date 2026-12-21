@@ -3,7 +3,7 @@
 import Link from 'next/link'
 import React from 'react'
 
-import { Brand } from '@/components/site/Brand'
+import { Brand } from '@/components/Brand'
 
 /** Shown when a page fails to load (for example a short network or database hiccup). */
 export default function ErrorPage({ reset }: { error: Error; reset: () => void }) {

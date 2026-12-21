@@ -1,10 +1,10 @@
 /**
  * Results of server actions and the shared server functions behind them (src/actions,
- * src/realtime/service.ts, src/services). Plain serializable objects: server actions never
- * throw to the browser, they answer `{ ok: false, error }` instead.
+ * src/services). Plain serializable objects: server actions never throw to the browser,
+ * they answer `{ ok: false, error }` instead.
  *
  * This file is shared by server and browser code: no server-only or client-only imports
- * here. The browser helper `unwrap` lives in ./unwrap.ts.
+ * here. The browser helper `unwrap` lives in src/utilities/unwrap.ts.
  */
 export type FieldErrors = Record<string, string>
 

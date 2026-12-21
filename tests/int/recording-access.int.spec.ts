@@ -4,9 +4,10 @@ import config from '@/payload.config'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
 import { startRequest } from '@/lib/request'
-import { findRecordings, missedOpenClass } from '@/lib/studentData'
-import { handleWebhookEvent } from '@/realtime/webhook'
 import type { User } from '@/payload-types'
+import { findRecordings } from '@/utilities/findRecordings'
+import { missedOpenClass } from '@/utilities/missedOpenClass'
+import { handleWebhookEvent } from '@/lib/realtimekit/webhook/handleWebhookEvent'
 
 // Who may watch a class recording (media doc with `webinar` + showToStudents):
 //   - staff (host, co-hosts, course staff, admins): always

@@ -7,26 +7,23 @@ import { canAccessWebinar } from '@/utilities/canAccessWebinar'
 import { canManageWebinar } from '@/utilities/canManageWebinar'
 import { getAccessScope, scopeStats } from '@/utilities/getAccessScope'
 import { webinarRights } from '@/utilities/webinarRights'
-import { countTeacherRequests, upcomingSince } from '@/lib/admin'
 import { startRequest } from '@/lib/request'
-import { getUserFromHeaders } from '@/lib/session'
-import {
-  findRecordings,
-  findUpcomingClasses,
-  getMyEnrollments,
-  pickUpcoming,
-} from '@/lib/studentData'
-import {
-  countWaitingRequests,
-  getMyCourses,
-  getMyWebinars,
-  getPeople,
-  listPopulate,
-  relId,
-} from '@/lib/teacher'
 import type { User } from '@/payload-types'
 
 import { countQueries, installQueryCounter } from '../helpers/queryCount'
+import { getMyEnrollments } from '@/utilities/getMyEnrollments'
+import { findUpcomingClasses } from '@/utilities/findUpcomingClasses'
+import { pickUpcoming } from '@/utilities/pickUpcoming'
+import { findRecordings } from '@/utilities/findRecordings'
+import { parseRelId } from '@/utilities/parseRelId'
+import { getMyCourses } from '@/utilities/getMyCourses'
+import { getMyWebinars } from '@/utilities/getMyWebinars'
+import { listPopulate } from '@/utilities/listPopulate'
+import { getPeople } from '@/utilities/getPeople'
+import { countWaitingRequests } from '@/utilities/countWaitingRequests'
+import { countTeacherRequests } from '@/utilities/countTeacherRequests'
+import { upcomingSince } from '@/utilities/upcomingSince'
+import { getUserFromHeaders } from '@/utilities/getUserFromHeaders'
 
 // Performance budgets: D1 statements per page view, measured with the query counter in
 // tests/helpers/queryCount.ts. Each flow repeats what the page and its layout run, sharing
@@ -204,7 +201,7 @@ describe('D1 query budgets per page view', () => {
       expect(upcoming.length).toBe(12)
       expect(mine.docs.length).toBe(1)
       expect(recordings.length).toBe(1)
-      await getPeople(upcoming[0] ? [relId(upcoming[0].host)] : [])
+      await getPeople(upcoming[0] ? [parseRelId(upcoming[0].host)] : [])
     })
     expect(scopeBuilds).toBe(1)
     expect(count).toBeLessThanOrEqual(BUDGET.student)
@@ -304,7 +301,7 @@ describe('D1 query budgets per page view', () => {
           ...as,
         }),
       ])
-      await getPeople([...live.docs, ...upcoming.docs].map((w) => relId(w.host)))
+      await getPeople([...live.docs, ...upcoming.docs].map((w) => parseRelId(w.host)))
     })
     expect(count).toBeLessThanOrEqual(BUDGET.manage)
   })
