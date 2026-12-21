@@ -43,7 +43,7 @@ describe('styling setup', () => {
     )
     expect(html).toContain('data-slot="button"')
     expect(html).toContain('border bg-background')
-    expect(html).toContain('h-8')
+    expect(html).toContain('h-7')
     expect(html).toContain('>Save</button>')
   })
 })

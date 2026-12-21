@@ -62,3 +62,27 @@
   --radius-xl: 14px;
   --radius-2xl: 18px;
 }
+
+/*
+ * Stock shadcn files also read a few colours as plain variables (`var(--secondary)` in
+ * color-mix and the like), so the same mapping is exposed under those names. `--accent`,
+ * `--radius` and `--shadow` stay out: tokens.css owns them with other meanings.
+ */
+:root {
+  --background: var(--bg);
+  --foreground: var(--text);
+  --card: var(--bg);
+  --card-foreground: var(--text);
+  --popover: var(--bg);
+  --popover-foreground: var(--text);
+  --primary: var(--board);
+  --primary-foreground: var(--chalk);
+  --secondary: var(--surface);
+  --secondary-foreground: var(--text);
+  --muted: var(--surface);
+  --muted-foreground: var(--text-muted);
+  --destructive: var(--danger);
+  --border: var(--line);
+  --input: var(--line-strong);
+  --ring: var(--brand);
+}
