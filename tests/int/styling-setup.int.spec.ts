@@ -27,6 +27,11 @@ describe('styling setup', () => {
     expect(unlayered).toEqual([])
   })
 
+  it('keeps form placeholders at the browser grey, not the reset\'s faded text colour', () => {
+    const base = fs.readFileSync(path.join(frontend, 'styles/base.css'), 'utf8')
+    expect(base).toMatch(/::placeholder\s*\{\s*color: #757575;/)
+  })
+
   it('has no shadcn file that clashes with another by letter case (macOS, Windows)', () => {
     const files = fs.readdirSync(path.resolve(__dirname, '../../src/components/ui'))
     const lower = files.map((f) => f.toLowerCase())

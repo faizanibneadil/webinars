@@ -20,7 +20,8 @@ Live classes for one teacher's students: Payload CMS 4 + Next.js 16 on Cloudflar
 - **No build history in code.** Comments explain *why* the code is the way it is. Never write
   task numbers, QA issue codes ("M1", "L4") or workstream names ("W3"); history stays in git.
 - **Styling is Tailwind CSS + shadcn/ui.** Style with Tailwind classes; take building blocks from
-  `src/components/ui` (add more with `pnpm dlx shadcn@latest add <name>`), icons from
+  `src/components/ui` (add more with `pnpm dlx shadcn@latest add <name>`, then point the `cn`
+  import back to `@/lib/utils` and drop the `cn` and `next-themes` packages it adds), icons from
   `lucide-react`. Brand colours are Tailwind colours (`bg-board`, `text-chalk`, `bg-marigold`,
   `text-muted-foreground`...) mapped in `src/app/(frontend)/styles/theme.css`; fonts are
   `font-display` (Bricolage Grotesque) and `font-sans` (Inter).

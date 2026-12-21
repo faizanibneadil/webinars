@@ -22,6 +22,12 @@ body {
   font-variant-numeric: tabular-nums;
 }
 
+/* Tailwind's reset fades placeholders to half the text colour (about 3.3:1 on white); keep the
+   browser's grey, which meets the 4.5:1 contrast target. */
+::placeholder {
+  color: #757575;
+}
+
 img,
 svg {
   display: block;
