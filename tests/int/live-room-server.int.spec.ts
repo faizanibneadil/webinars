@@ -17,7 +17,7 @@ import { enforceD1Limits } from '../helpers/d1Limits'
 // live-status endpoint, slim attendance webhooks and preset tuning. RealtimeKit is mocked.
 
 let payload: Payload
-const prefix = `w3_${Date.now()}_`
+const prefix = `live_${Date.now()}_`
 const users: number[] = []
 const webinars: number[] = []
 
@@ -56,7 +56,7 @@ const mockFetch = async (input: any, init: any = {}) => {
     )
   }
   const ok = (data: any) => Response.json({ success: true, data })
-  if (method === 'POST' && path === '/meetings') return ok({ id: `w3-meeting-${++meetingCounter}` })
+  if (method === 'POST' && path === '/meetings') return ok({ id: `test-meeting-${++meetingCounter}` })
   if (method === 'PATCH' && /^\/meetings\/[^/]+$/.test(path)) return ok({ id: path.split('/')[2] })
   if (method === 'GET' && path.endsWith('/participants')) return ok([])
   if (method === 'POST' && path.endsWith('/participants')) {
@@ -185,14 +185,14 @@ const countingProxy = (target: any) =>
 /** Counts every D1 statement: Payload's adapter and the raw binding (config.custom.d1) */
 const installCounter = () => {
   const session = (payload.db as any).drizzle?.session
-  if (session?.client && !session.__w3Counted) {
+  if (session?.client && !session.__countedD1) {
     session.client = countingProxy(session.client)
-    session.__w3Counted = true
+    session.__countedD1 = true
   }
-  const custom = payload.config.custom as { d1?: any; __w3Counted?: boolean }
-  if (custom.d1 && !custom.__w3Counted) {
+  const custom = payload.config.custom as { d1?: any; __countedD1?: boolean }
+  if (custom.d1 && !custom.__countedD1) {
     custom.d1 = countingProxy(custom.d1)
-    custom.__w3Counted = true
+    custom.__countedD1 = true
   }
 }
 const measure = async <T>(fn: () => Promise<T>) => {
@@ -331,7 +331,7 @@ describe('live room server', () => {
     await payload.update({
       collection: 'webinars',
       id: w.id,
-      data: { meetingId: 'w3-other-meeting' } as any,
+      data: { meetingId: 'other-test-meeting' } as any,
       overrideAccess: true,
       context: { skipRealtimeMeetingHook: true },
     })
@@ -339,7 +339,7 @@ describe('live room server', () => {
     const moved = await join(student, w.id)
     expect(moved.status).toBe(200)
     expect(addCalls()).toHaveLength(1)
-    expect(addCalls()[0].path).toBe('/meetings/w3-other-meeting/participants')
+    expect(addCalls()[0].path).toBe('/meetings/other-test-meeting/participants')
   })
 
   it('role change (student made co-host) switches to the presenter preset', async () => {

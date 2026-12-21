@@ -1,9 +1,9 @@
 import type { FieldAccess } from 'payload'
 
-import { getAccessScope } from '@/utilities/getAccessScope'
-import { relId } from '@/utilities/relId'
+import { checkIsAdmin } from '@/access/utilities'
 
-import { checkIsAdmin } from './utilities'
+import { getAccessScope } from './getAccessScope'
+import { relId } from './relId'
 
 /**
  * Read access for fields only staff should see (selected students, meeting id).

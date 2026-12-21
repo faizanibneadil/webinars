@@ -7,7 +7,7 @@ import { isAdminOrOwner } from '@/access/isAdminOrOwner'
 import { canReadMedia } from './access/canReadMedia'
 import { canUpdateMedia } from './access/canUpdateMedia'
 import { enforceMedia } from './hooks/enforceMedia'
-import { mediaCacheHeaders } from './mediaCacheHeaders'
+import { mediaCacheHeaders } from './utilities/mediaCacheHeaders'
 
 export const Media: CollectionConfig = {
   slug: 'media',

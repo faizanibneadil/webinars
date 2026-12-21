@@ -3,7 +3,7 @@ import config from '@/payload.config'
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
-import { mediaCacheHeaders } from '@/collections/Media/mediaCacheHeaders'
+import { mediaCacheHeaders } from '@/collections/Media/utilities/mediaCacheHeaders'
 import { formatSeconds } from '@/lib/duration'
 import { findClasses, matchesSearch, searchWhere } from '@/lib/studentData'
 

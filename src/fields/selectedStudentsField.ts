@@ -1,6 +1,6 @@
 import type { Field } from 'payload'
 
-import { isStaffOfDoc } from '@/access/isStaffOfDoc'
+import { isStaffOfDoc } from '@/utilities/isStaffOfDoc'
 
 /** Hand-picked students. Only staff (and admins) can read who was picked. */
 export const selectedStudentsField = (kind: 'course' | 'webinar'): Field => ({

@@ -1,7 +1,7 @@
 import type { CollectionConfig } from 'payload'
 
 import { isAdminOrApprovedTeacher } from '@/access/isAdminOrApprovedTeacher'
-import { isStaffOfDoc } from '@/access/isStaffOfDoc'
+import { isStaffOfDoc } from '@/utilities/isStaffOfDoc'
 import { accessModeField } from '@/fields/accessModeField'
 import { selectedStudentsField } from '@/fields/selectedStudentsField'
 import { removeReplacedThumbnail } from '@/hooks/removeReplacedThumbnail'
