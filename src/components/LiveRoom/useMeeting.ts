@@ -627,10 +627,20 @@ export function useRecording(meeting: Meeting): string {
 /** 'connected' | 'reconnecting' | 'disconnected' | 'failed' ... */
 export function useConnection(meeting: Meeting): string {
   return useSlice(meeting, 'connection', () => ({
-    sources: [{ pick: (m) => m.meta, events: ['socketConnectionUpdate', 'mediaConnectionUpdate'] }],
-    read: (m) => String(m.meta?.socketState?.state ?? 'connected'),
+    sources: [
+      { pick: (m) => m.meta, events: ['socketConnectionUpdate', 'mediaConnectionUpdate'] },
+      { pick: (m) => m.self, events: ['roomLeft', 'roomJoined'] },
+    ],
+    read: (m) => {
+      const socket = String(m.meta?.socketState?.state ?? 'connected')
+      return socket === 'connected' && isOutOfRoom(m) ? 'reconnecting' : socket
+    },
   }))
 }
+
+/** Dropped out of the room and not back in yet, even if the socket is connected again. */
+export const isOutOfRoom = (m: Meeting) =>
+  (m.self as unknown as { roomState?: string }).roomState === 'disconnected'
 
 /**
  * Your own upload quality, 0-10 (RealtimeKit producer score), or null before the first report.

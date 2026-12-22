@@ -3,7 +3,7 @@
 import { useEffect, useRef } from 'react'
 
 import type { ToastFn } from './Room/Toasts'
-import { admissionKey } from './useAdmittedSet'
+import { admissionKey, waitingOnce } from './useAdmittedSet'
 import { type Meeting, type WaitingPerson, presenterPeerIds } from './useMeeting'
 
 /** A non-lead presenter re-admits a known student only if the lead has not after this long. */
@@ -75,9 +75,10 @@ export function useReadmitKnown({
       window.clearTimeout(t)
       fallbacks.current.delete(id)
     }
-    if (fresh.length === 1)
-      toast(`${fresh[0].name} is waiting to join. Open People to let them in.`)
-    else if (fresh.length > 1)
-      toast(`${fresh.length} students are waiting to join. Open People to let them in.`)
+    const arrived = waitingOnce(fresh)
+    if (arrived.length === 1)
+      toast(`${arrived[0].name} is waiting to join. Open People to let them in.`)
+    else if (arrived.length > 1)
+      toast(`${arrived.length} students are waiting to join. Open People to let them in.`)
   }, [admitted, meeting, presenter, toast, waiting])
 }

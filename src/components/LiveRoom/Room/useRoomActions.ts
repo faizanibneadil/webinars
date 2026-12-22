@@ -6,7 +6,7 @@ import { useServerActions } from '@/providers/ServerActions'
 import { unwrap } from '@/utilities/unwrap'
 
 import type { ClassBoard } from '../ClassBoard/useClassBoard'
-import type { Person } from '../people'
+import { type Person, connectionsOf } from '../people'
 import type { EndReason } from '../phases'
 import { errorText } from '../roomUtils'
 import { tryBroadcast } from '../tryBroadcast'
@@ -104,7 +104,14 @@ export function useRoomActions({
     run(`allow-${userId}`, () => meeting.stage.denyAccess([userId]))
   const removeFromStage = (p: Person) =>
     run(`stage-${p.userId}`, () => meeting.stage.kick([p.userId]))
-  const muteMic = (p: Person) => run(`mute-${p.peerId}`, async () => p.remote?.disableAudio())
+  const muteMic = (p: Person) =>
+    run(`mute-${p.peerId}`, () =>
+      Promise.all(
+        connectionsOf(meeting, p)
+          .filter((c) => c.audioEnabled)
+          .map((c) => c.disableAudio()),
+      ),
+    )
   /** Teacher: remove a student from the class. The server keeps them out until let back in. */
   const removeFromClass = (p: Person) =>
     run(`remove-${p.peerId}`, async () => {
@@ -115,7 +122,7 @@ export function useRoomActions({
       // Not let back in automatically if they come back to the waiting room
       admission.forget({ appUserId: p.appUserId, userId: p.userId })
       // The server already took them out; kick here too so it shows at once
-      await p.remote?.kick().catch((): undefined => undefined)
+      await Promise.allSettled(connectionsOf(meeting, p).map((c) => c.kick()))
       toast(`${p.name} was removed from the class. Let them back in from the class page.`)
     })
 

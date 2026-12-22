@@ -22,6 +22,7 @@ import { useAdmissionWatch } from './useAdmissionWatch'
 import { useAutoRejoin } from './useAutoRejoin'
 import { useLeaveWithPage } from './useLeaveWithPage'
 import type { Meeting } from './useMeeting'
+import { useStuckReconnect } from './useStuckReconnect'
 import { useWaitAgain } from './useWaitAgain'
 import { useWaitingPoll } from './useWaitingPoll'
 
@@ -67,6 +68,8 @@ export function useLiveRoomPhase({
     meetingRef.current = null
     leaveQuietly(m)
   }, [])
+
+  const goneRef = useLeaveWithPage({ dropMeeting, preparedRef })
 
   const toPhase = useCallback((err: unknown) => phaseForError(err, presenter), [presenter])
 
@@ -133,17 +136,13 @@ export function useLiveRoomPhase({
       const early = opts.rejoin ? null : preparedRef.current
       preparedRef.current = null
       const fresh = () => prepare(presenter ? d : { audio: false, video: false }, busy).meeting
-      let meeting: Meeting
-      if (!early) meeting = await fresh()
-      else {
-        // The client the lobby prepared. One made for other devices is still fine:
-        // enterMeeting switches mic and camera after joining.
-        try {
-          meeting = await early.meeting
-        } catch {
-          // Its token may be stale (class restarted, token expired): get a new one once
-          meeting = await fresh()
-        }
+      // The client the lobby prepared. One made for other devices is still fine: enterMeeting
+      // switches mic and camera after joining. Its token may be stale (class restarted, token
+      // expired): get a new one once.
+      const meeting = await (early ? early.meeting.catch(fresh) : fresh())
+      if (goneRef.current) {
+        leaveQuietly(meeting)
+        throw new Error('The page was closed.')
       }
       meetingRef.current = meeting
       let entered: Awaited<ReturnType<typeof enterMeeting>>
@@ -159,7 +158,7 @@ export function useLiveRoomPhase({
         return { kind: 'admission', meeting, rejoin: Boolean(opts.rejoin) }
       return { kind: 'room', meeting, notice: opts.rejoin ? 'Reconnected.' : null }
     },
-    [dropMeeting, liveActions, mock, prepare, presenter, room.id, status],
+    [dropMeeting, goneRef, liveActions, mock, prepare, presenter, room.id, status],
   )
 
   const rejoinJoin = useCallback(() => joinFlow({ rejoin: true, live: true }), [joinFlow])
@@ -201,8 +200,6 @@ export function useLiveRoomPhase({
     phaseForError: toPhase,
   })
 
-  useLeaveWithPage({ dropMeeting, preparedRef })
-
   useAdmissionWatch({
     meeting: phase.kind === 'admission' ? phase.meeting : null,
     rejoin: phase.kind === 'admission' && phase.rejoin,
@@ -222,6 +219,10 @@ export function useLiveRoomPhase({
       setPhase({ kind: 'out', reason })
     },
     [dropMeeting, rejoin],
+  )
+  useStuckReconnect(
+    phase.kind === 'room' || phase.kind === 'admission' ? phase.meeting : null,
+    () => onExit('disconnected'),
   )
 
   return { phase, status, devices, setDevices, connect, onExit }

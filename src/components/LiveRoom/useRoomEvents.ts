@@ -2,6 +2,7 @@
 
 import { type MutableRefObject, useCallback } from 'react'
 
+import { stepOnStage } from './joinFlow'
 import type { EndReason } from './phases'
 import { deviceErrorText } from './roomUtils'
 import type { ToastFn } from './Room/Toasts'
@@ -48,9 +49,8 @@ export function useRoomEvents({
       (payload?: { reconnected?: boolean }) => {
         if (!payload?.reconnected) return
         toast('Reconnected.')
-        // Teachers always stand on the stage; a new connection may start off it
-        if (presenter && meeting.stage.status !== 'ON_STAGE')
-          void meeting.stage.join().catch((): undefined => undefined)
+        // A new connection may start off the stage
+        if (presenter) void stepOnStage(meeting)
       },
       [meeting, presenter, toast],
     ),

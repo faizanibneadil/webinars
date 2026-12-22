@@ -140,10 +140,7 @@ export async function enterMeeting(
 ): Promise<'joined' | 'waitlisted'> {
   await meeting.join()
   if (!presenter) return isWaitlisted(meeting) ? 'waitlisted' : 'joined'
-  const tasks: Promise<unknown>[] = []
-  // Presenters always stand on the stage
-  if (meeting.stage.status !== 'ON_STAGE') tasks.push(meeting.stage.join())
-  await Promise.all(tasks.map((t) => t.catch((): undefined => undefined)))
+  await stepOnStage(meeting)
   // The lobby may have changed the choice after the client was initialised
   const self = meeting.self
   const media: Promise<unknown>[] = []
@@ -153,6 +150,16 @@ export async function enterMeeting(
     media.push(devices.video ? self.enableVideo() : self.disableVideo())
   await Promise.all(media.map((t) => t.catch((): undefined => undefined)))
   return 'joined'
+}
+
+/** Presenters always stand on the stage. The SDK lets them join it only after asking for access. */
+export async function stepOnStage({ stage }: Meeting): Promise<void> {
+  try {
+    if (stage.status === 'OFF_STAGE') await stage.requestAccess()
+    if (stage.status === 'ACCEPTED_TO_JOIN_STAGE') await stage.join()
+  } catch {
+    /* still in the room, only without mic and camera; joining again retries */
+  }
 }
 
 /** True while you wait for a teacher to let you in. */
