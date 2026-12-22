@@ -14,6 +14,11 @@ export const enforceMedia: CollectionBeforeChangeHook = async ({
   originalDoc,
   req,
 }) => {
+  // A new file would take the old one's place, and nobody could bring that one back
+  if (operation === 'update' && req.file) {
+    fail(req, 'media', 'file', 'A saved file cannot be replaced. Upload the new one separately.')
+  }
+
   const isAdmin = checkIsAdmin(req.user)
   const size = Number(req.file?.size ?? data.filesize ?? 0)
   if (req.user && !isAdmin && req.file && size > MAX_UPLOAD_BYTES) {

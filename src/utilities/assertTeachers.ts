@@ -1,7 +1,7 @@
 import type { PayloadRequest } from 'payload'
 import { ValidationError } from 'payload'
 
-/** Throws unless every id is an admin or an approved teacher (in the trash counts, as in assertStudents) */
+/** Throws unless every id is an admin or an approved teacher */
 export const assertTeachers = async (
   req: PayloadRequest,
   collection: 'courses' | 'webinars',
@@ -23,7 +23,6 @@ export const assertTeachers = async (
         },
       ],
     },
-    trash: true,
     overrideAccess: true,
     req,
   })
