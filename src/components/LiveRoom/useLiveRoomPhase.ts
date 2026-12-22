@@ -20,11 +20,13 @@ import { type EndReason, type Phase, phaseForError } from './phases'
 import type { RoomClass, RoomRole } from './types'
 import { useAdmissionWatch } from './useAdmissionWatch'
 import { useAutoRejoin } from './useAutoRejoin'
+import { useLeaveWithPage } from './useLeaveWithPage'
 import type { Meeting } from './useMeeting'
+import { useWaitAgain } from './useWaitAgain'
 import { useWaitingPoll } from './useWaitingPoll'
 
 /** Prepared before the click: a join token and an initialised (not joined) client. */
-type Prepared = { meeting: Promise<Meeting>; devices: Devices }
+export type Prepared = { meeting: Promise<Meeting>; devices: Devices }
 
 /**
  * Everything between opening the page and being in the room: lobby, starting the class,
@@ -55,6 +57,16 @@ export function useLiveRoomPhase({
   useEffect(() => {
     devicesRef.current = devices
   }, [devices])
+
+  /**
+   * Leave the current meeting for good. A client that is only forgotten keeps its connection
+   * and reconnects by itself, so the same person would be in the class twice.
+   */
+  const dropMeeting = useCallback(() => {
+    const m = meetingRef.current
+    meetingRef.current = null
+    leaveQuietly(m)
+  }, [])
 
   const toPhase = useCallback((err: unknown) => phaseForError(err, presenter), [presenter])
 
@@ -133,15 +145,21 @@ export function useLiveRoomPhase({
           meeting = await fresh()
         }
       }
-      const entered = await enterMeeting(meeting, presenter, d)
       meetingRef.current = meeting
+      let entered: Awaited<ReturnType<typeof enterMeeting>>
+      try {
+        entered = await enterMeeting(meeting, presenter, d)
+      } catch (err) {
+        dropMeeting()
+        throw err
+      }
       // Students wait until a teacher lets them in (a teacher's client lets a student back in
       // on its own when they were already admitted this session)
       if (entered === 'waitlisted')
         return { kind: 'admission', meeting, rejoin: Boolean(opts.rejoin) }
       return { kind: 'room', meeting, notice: opts.rejoin ? 'Reconnected.' : null }
     },
-    [liveActions, mock, prepare, presenter, room.id, status],
+    [dropMeeting, liveActions, mock, prepare, presenter, room.id, status],
   )
 
   const rejoinJoin = useCallback(() => joinFlow({ rejoin: true, live: true }), [joinFlow])
@@ -183,46 +201,27 @@ export function useLiveRoomPhase({
     phaseForError: toPhase,
   })
 
-  // Leave the meeting when the tab closes (pagehide runs where unmount does not) or the page
-  // goes away; drop a prepared client that was never used
-  useEffect(() => {
-    const onHide = () => {
-      leaveQuietly(meetingRef.current)
-      meetingRef.current = null
-    }
-    // Back/forward cache: a restored page holds a room we already left, so load it fresh
-    const onShow = (e: PageTransitionEvent) => {
-      if (e.persisted) window.location.reload()
-    }
-    window.addEventListener('pagehide', onHide)
-    window.addEventListener('pageshow', onShow)
-    return () => {
-      window.removeEventListener('pagehide', onHide)
-      window.removeEventListener('pageshow', onShow)
-      onHide()
-      void preparedRef.current?.meeting.then(leaveQuietly, (): undefined => undefined)
-      preparedRef.current = null
-    }
-  }, [])
+  useLeaveWithPage({ dropMeeting, preparedRef })
 
   useAdmissionWatch({
     meeting: phase.kind === 'admission' ? phase.meeting : null,
     rejoin: phase.kind === 'admission' && phase.rejoin,
     mock,
     setPhase,
-    onGone: () => {
-      meetingRef.current = null
-    },
+    onGone: dropMeeting,
     onDisconnect: rejoin,
   })
+  useWaitAgain({ meeting: phase.kind === 'room' ? phase.meeting : null, setPhase })
 
   const onExit = useCallback(
     (reason: EndReason) => {
-      meetingRef.current = null
+      // Already out: closing the old connection below reports "left" once more
+      if (!meetingRef.current) return
+      dropMeeting()
       if (reason === 'disconnected') return rejoin()
       setPhase({ kind: 'out', reason })
     },
-    [rejoin],
+    [dropMeeting, rejoin],
   )
 
   return { phase, status, devices, setDevices, connect, onExit }

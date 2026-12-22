@@ -24,7 +24,7 @@ export function useAdmissionWatch({
   rejoin: boolean
   mock: boolean
   setPhase: (p: Phase) => void
-  /** The meeting is over for this tab (it must not be left again on page hide) */
+  /** The meeting is over for this tab: close its connection */
   onGone: () => void
   onDisconnect: () => void
 }) {
@@ -49,12 +49,19 @@ export function useAdmissionWatch({
         notice: rejoin ? 'Reconnected.' : 'Your teacher let you in.',
       })
     const onJoined = () => toRoom()
+    const stop = () => {
+      self.off('roomJoined', onJoined)
+      self.off('roomLeft', onLeft)
+    }
     const onLeft = ({ state }: { state: string }) => {
+      // The SDK reconnects by itself and waits again
+      if (state === 'disconnected') return
+      stop()
       goneRef.current()
       if (state === 'rejected') return setPhase({ kind: 'denied' })
       if (state === 'ended') return setPhase({ kind: 'out', reason: 'ended' })
       if (state === 'kicked') return setPhase({ kind: 'out', reason: 'removed' })
-      if (state === 'disconnected' || state === 'failed') return disconnectRef.current()
+      if (state === 'failed') return disconnectRef.current()
       setPhase({ kind: 'out', reason: 'left' })
     }
     self.on('roomJoined', onJoined)
@@ -62,9 +69,6 @@ export function useAdmissionWatch({
     // Let in between join() and now
     if (m.self.roomJoined && !isWaitlisted(m)) toRoom()
     if (mock) (window as unknown as { __mockAdmission?: unknown }).__mockAdmission = m
-    return () => {
-      self.off('roomJoined', onJoined)
-      self.off('roomLeft', onLeft)
-    }
+    return stop
   }, [meeting, rejoin, mock, setPhase])
 }

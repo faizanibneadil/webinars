@@ -856,7 +856,7 @@ export class MockMeeting {
           reconnected: false,
           reconnectionAttempt: 5,
         })
-        void room.leave('disconnected')
+        void room.leave('failed')
       },
       endClass: () => {
         room.participants.emit('broadcastedMessage', {

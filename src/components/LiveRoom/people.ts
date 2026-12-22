@@ -95,6 +95,36 @@ export const sortByName = (a: Person, b: Person) =>
   a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }) ||
   a.userId.localeCompare(b.userId)
 
+type Peer = {
+  userId?: string
+  customParticipantId?: string
+  stageStatus?: unknown
+  flags?: Flags
+}
+
+const whoIs = (p: Peer) => String(p.customParticipantId || p.userId)
+
+/** On stage first, then a raised hand: the connection a teacher can act on. */
+const stageRank = (p: Peer) => {
+  const stage = String(p.stageStatus ?? 'OFF_STAGE')
+  return stage === 'ON_STAGE' ? 2 : stage === 'OFF_STAGE' ? 0 : 1
+}
+
+/**
+ * The others in the class, each once. The SDK lists connections, not people: a second device,
+ * or an old connection the server has not dropped yet, is one more entry for the same person.
+ * Keeps the entry on stage or with a raised hand, else the newest.
+ */
+export function onePerPerson<T extends Peer>(self: Peer, peers: T[]): T[] {
+  const people = new Map<string, T>()
+  for (const p of peers) {
+    if (isHidden(p) || whoIs(p) === whoIs(self)) continue
+    const kept = people.get(whoIs(p))
+    if (!kept || stageRank(p) >= stageRank(kept)) people.set(whoIs(p), p)
+  }
+  return [...people.values()]
+}
+
 /** Peer ids of the teachers among these participants. */
 export const presenterIds = (list: { id?: string; presetName?: string }[]) =>
   list.filter((p) => isPresenterPreset(p.presetName) && p.id).map((p) => p.id!)

@@ -20,7 +20,7 @@ import {
   useSyncExternalStore,
 } from 'react'
 
-import { type Person, personOf, presenterIds, sortByName } from './people'
+import { type Person, onePerPerson, personOf, presenterIds, sortByName } from './people'
 import { isPresenterPreset } from './types'
 
 export type Meeting = RealtimeKitClient
@@ -366,8 +366,6 @@ export function useSpeakerId(meeting: Meeting): string | null {
 /* ---------------- head count ---------------- */
 
 type Count = { total: number; students: number }
-const isHiddenRemote = (p: { flags?: Record<string, unknown> }) =>
-  Boolean(p.flags?.recorder || p.flags?.hiddenParticipant || p.flags?.hidden_participant)
 
 /** People in the class (you included) and how many are students. Debounced. */
 export function useParticipantCount(meeting: Meeting): Count {
@@ -381,8 +379,7 @@ export function useParticipantCount(meeting: Meeting): Count {
     read: (m) => {
       let total = 1
       let students = isPresenterPreset(m.self.presetName) ? 0 : 1
-      for (const p of remotesOf(m)) {
-        if (isHiddenRemote(p as never)) continue
+      for (const p of onePerPerson(m.self, remotesOf(m))) {
         total++
         if (!isPresenterPreset(p.presetName)) students++
       }
@@ -397,7 +394,7 @@ export function useParticipantCount(meeting: Meeting): Count {
 
 const readRoster = (m: Meeting): Person[] => {
   const out: Person[] = [readSelf(m)]
-  for (const p of remotesOf(m)) {
+  for (const p of onePerPerson(m.self, remotesOf(m))) {
     const person = personOf(m, p as never, false)
     if (person) out.push(person)
   }

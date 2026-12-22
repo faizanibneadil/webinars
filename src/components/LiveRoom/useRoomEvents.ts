@@ -31,8 +31,10 @@ export function useRoomEvents({
         if (state === 'stageLeft') return
         if (endedRef.current || state === 'ended') return onExit('ended')
         if (state === 'kicked') return onExit('removed')
-        // LiveRoom tries to rejoin on its own before it shows "Connection lost"
-        if (state === 'disconnected' || state === 'failed') return onExit('disconnected')
+        // The SDK reconnects by itself (roomJoined follows, or 'failed' when it gives up).
+        // Joining again here would put the same person in the class twice.
+        if (state === 'disconnected') return
+        if (state === 'failed') return onExit('disconnected')
         onExit('left')
       },
       [endedRef, onExit],
@@ -44,9 +46,13 @@ export function useRoomEvents({
     'roomJoined',
     useCallback(
       (payload?: { reconnected?: boolean }) => {
-        if (payload?.reconnected) toast('Reconnected.')
+        if (!payload?.reconnected) return
+        toast('Reconnected.')
+        // Teachers always stand on the stage; a new connection may start off it
+        if (presenter && meeting.stage.status !== 'ON_STAGE')
+          void meeting.stage.join().catch((): undefined => undefined)
       },
-      [toast],
+      [meeting, presenter, toast],
     ),
   )
 
