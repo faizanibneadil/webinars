@@ -2,8 +2,7 @@
 
 import { useEffect, useRef } from 'react'
 
-import { openedByStudent } from '../Stage/openedByStudent'
-import type { BoardState, Meeting } from '../useMeeting'
+import type { Meeting } from '../useMeeting'
 
 /**
  * The stage shows one main thing. When another teacher opens the whiteboard while you share
@@ -13,10 +12,10 @@ import type { BoardState, Meeting } from '../useMeeting'
 export function useShareYieldsToBoard(
   meeting: Meeting,
   presenter: boolean,
-  board: BoardState,
+  boardOpen: boolean,
   sharing: boolean,
 ) {
-  const open = presenter && board.active && !openedByStudent(meeting, board.enabledBy)
+  const open = presenter && boardOpen
   const wasOpen = useRef(open)
   useEffect(() => {
     const opened = open && !wasOpen.current

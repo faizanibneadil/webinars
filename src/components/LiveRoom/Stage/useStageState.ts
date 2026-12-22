@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react'
 
+import { tryBroadcast } from '../tryBroadcast'
 import { MSG_STAGE_STATE, MSG_STAGE_SYNC, PRESENTERS, isPresenterPreset } from '../types'
 import { type Meeting, presenterPeerIds, useMeetingEvent } from '../useMeeting'
 import { readSavedBubbles, saveBubbles } from './bubbleMemory'
@@ -40,9 +41,7 @@ export function useStageState({
 
   const send = useCallback(
     (s: StageState, part: StagePart, to?: { participantIds: string[] }): void =>
-      void meeting.participants
-        .broadcastMessage(MSG_STAGE_STATE, stageMessage(s, part), to)
-        .catch((): undefined => undefined),
+      void tryBroadcast(meeting, MSG_STAGE_STATE, stageMessage(s, part), to),
     [meeting],
   )
 
@@ -88,10 +87,7 @@ export function useStageState({
   // Ask the teachers where things are: on joining (or a reload), and after the SDK
   // reconnects by itself, since a move during the gap never reached us
   const ask = useCallback(
-    (): void =>
-      void meeting.participants
-        .broadcastMessage(MSG_STAGE_SYNC, { at: Date.now() }, PRESENTERS)
-        .catch((): undefined => undefined),
+    (): void => void tryBroadcast(meeting, MSG_STAGE_SYNC, { at: Date.now() }, PRESENTERS),
     [meeting],
   )
   useEffect(ask, [ask])

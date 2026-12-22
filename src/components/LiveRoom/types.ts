@@ -29,6 +29,14 @@ export const MSG_STAGE_STATE = 'class-stage-state'
 /** Someone who just joined asks the presenters for MSG_STAGE_STATE. */
 export const MSG_STAGE_SYNC = 'class-stage-sync'
 
+/**
+ * From a presenter: whiteboard items that changed, or all of them for a newcomer,
+ * { items } as a JSON list (the SDK takes no nested objects; see Whiteboard/boardItems).
+ */
+export const MSG_BOARD = 'class-board'
+/** Someone who just joined asks the presenters for MSG_BOARD. */
+export const MSG_BOARD_SYNC = 'class-board-sync'
+
 /** A presenter who just joined asks the other presenters whom they admitted this session. */
 export const MSG_ADMIT_SYNC = 'class-admit-sync'
 /**
@@ -43,5 +51,3 @@ export const PRESENTERS = { presetNames: ['webinar_presenter', 'webinar_presente
 export const isPresenterPreset = (preset?: string | null) =>
   typeof preset === 'string' && preset.startsWith('webinar_presenter')
 
-export const WHITEBOARD_PLUGIN_ID = 'whiteboard'
-export const WHITEBOARD_URL = 'https://whiteboard-v2.plugins.realtime.cloudflare.com/'

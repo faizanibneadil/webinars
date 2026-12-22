@@ -2,18 +2,16 @@
 
 import React, { useCallback, useEffect, useRef, useState } from 'react'
 
+import { useClassBoard } from '../ClassBoard/useClassBoard'
 import { tuneSenders } from '../media'
 import type { EndReason } from '../phases'
 import { RoomAudio } from '../RoomAudio'
 import { Stage } from '../Stage'
-import { openedByStudent } from '../Stage/openedByStudent'
 import type { RoomClass, RoomRole } from '../types'
 import { useAdmission } from '../useAdmission'
 import {
   type Meeting,
   MeetingProvider,
-  presenterPeerIds,
-  useBoard,
   useChatOpen,
   useMediaQuery,
   useMeetingEvent,
@@ -85,7 +83,7 @@ function RoomInner({ meeting, room, role, mock, onExit, notice }: RoomProps) {
 
   useChatOpen(meeting, shownPanel === 'chat')
   const me = useSelf(meeting)
-  const board = useBoard(meeting, room.whiteboard)
+  const board = useClassBoard({ meeting, roomId: room.id, presenter, enabled: room.whiteboard })
 
   useRoomEvents({ meeting, presenter, onExit, toast, endedRef, setNeedsSound })
   const { leavingRef } = useStudentStage({ meeting, presenter, toast, endedRef, myStage: me.stage })
@@ -105,15 +103,7 @@ function RoomInner({ meeting, room, role, mock, onExit, notice }: RoomProps) {
     admission,
   })
 
-  useShareYieldsToBoard(meeting, presenter, board, me.screen)
-
-  // Only teachers open the board. If a student opened it anyway (browser console), the lead
-  // teacher closes it again for everyone; students never show it (Stage).
-  useEffect(() => {
-    if (!presenter || !board.active || !openedByStudent(meeting, board.enabledBy)) return
-    const lead = [meeting.self.id, ...presenterPeerIds(meeting)].sort()[0] === meeting.self.id
-    if (lead) void board.plugin?.deactivate().catch((): undefined => undefined)
-  }, [board, meeting, presenter])
+  useShareYieldsToBoard(meeting, presenter, board.open, me.screen)
 
   // Priorities for what you send (mic first, a shared screen sharp): after each media change,
   // and once more shortly after (the SDK may still be creating the sender)
@@ -146,7 +136,7 @@ function RoomInner({ meeting, room, role, mock, onExit, notice }: RoomProps) {
       />
       <Stage
         presenter={presenter}
-        whiteboard={room.whiteboard}
+        board={board}
         hostId={room.hostId}
         bubbles={stageState.bubbles}
         topBubble={stageState.top}
@@ -163,8 +153,8 @@ function RoomInner({ meeting, room, role, mock, onExit, notice }: RoomProps) {
     screen: me.screen,
     canMic,
     canCam,
-    hasBoard: Boolean(board.plugin),
-    boardActive: board.active,
+    hasBoard: room.whiteboard,
+    boardActive: board.open,
     myStage: me.stage,
     busy: actions.busy,
     onToggleMic: actions.toggleMic,

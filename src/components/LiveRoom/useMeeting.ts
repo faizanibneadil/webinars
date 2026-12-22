@@ -21,7 +21,7 @@ import {
 } from 'react'
 
 import { type Person, personOf, presenterIds, sortByName } from './people'
-import { isPresenterPreset, WHITEBOARD_PLUGIN_ID } from './types'
+import { isPresenterPreset } from './types'
 
 export type Meeting = RealtimeKitClient
 
@@ -671,49 +671,6 @@ export function useNetworkScore(meeting: Meeting): number | null {
       return live.length ? Math.min(...live) : null
     },
   }))
-}
-
-/* ---------------- whiteboard ---------------- */
-
-export type BoardState = {
-  plugin: {
-    active: boolean
-    activate: () => Promise<unknown>
-    deactivate: () => Promise<unknown>
-  } | null
-  active: boolean
-  element: HTMLElement | null
-  /** Peer id of whoever opened the board ('' when unknown) */
-  enabledBy: string
-}
-const NO_BOARD: BoardState = { plugin: null, active: false, element: null, enabledBy: '' }
-
-export function useBoard(meeting: Meeting, enabled = true): BoardState {
-  return useSlice(
-    meeting,
-    'board',
-    () => ({
-      sources: [
-        { pick: (m) => m.plugins?.all, events: ['stateUpdate', 'pluginAdded', 'pluginDeleted'] },
-        { pick: (m) => m.plugins?.active, events: ['pluginAdded', 'pluginDeleted'] },
-      ],
-      read: (m) => {
-        const p = m.plugins?.all
-          ?.toArray()
-          .find((x) => x.id === WHITEBOARD_PLUGIN_ID || x.id.endsWith(`:${WHITEBOARD_PLUGIN_ID}`))
-        if (!p) return NO_BOARD
-        return {
-          plugin: p as unknown as BoardState['plugin'],
-          active: Boolean(p.active),
-          element: ((p as { component?: unknown }).component as HTMLElement | undefined) ?? null,
-          enabledBy: String((p as { enabledBy?: unknown }).enabledBy ?? ''),
-        }
-      },
-      equal: sameShallow,
-    }),
-    enabled,
-    NO_BOARD,
-  )
 }
 
 /* ---------------- active speaker ---------------- */
