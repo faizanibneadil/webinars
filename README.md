@@ -187,6 +187,10 @@ app verifies it with RealtimeKit's public key.
 - `meeting.started` webhook: when the webinar's *Auto recording* toggle is on, recording starts,
   at most once per meeting session, so a retried/replayed event never restarts a recording the
   teacher stopped.
+- A recording films only the stage. RealtimeKit's cloud recorder opens our page
+  `/record/<id>/<key>` (`src/components/Recorder/`; the key is derived from `PAYLOAD_SECRET`), which
+  draws the stage exactly as students see it and plays everyone's sound. No chat, names, controls
+  or student video. In local development RealtimeKit cannot reach that page and films its own layout.
 - `meeting.participantJoined/Left`: when *Track attendance* is on, attendance rows are written for
   students only (host, co-hosts, course staff and admins are not counted). `meeting.ended` closes rows still open.
 - `recording.statusUpdate` (UPLOADED): the webhook only queues a copy job (`recording-imports`) and

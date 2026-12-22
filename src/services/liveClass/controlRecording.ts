@@ -4,9 +4,10 @@ import { type ActionResult, fail, ok } from '@/lib/actionResult'
 import type { RecordingState } from './types'
 import { withRealtimeErrors } from './realtimeErrors'
 import { requireStaff } from './requireStaff'
+import { startClassRecording } from './startClassRecording'
 import { isRealtimeConfigured } from '@/lib/realtimekit/api/rtk'
 import { ensureMeeting } from '@/lib/realtimekit/ensureMeeting'
-import { getActiveRecording, startRecording, stopRecording } from '@/lib/realtimekit/api/recordings'
+import { getActiveRecording, stopRecording } from '@/lib/realtimekit/api/recordings'
 
 /** Staff: start or stop recording a live class. */
 export const controlRecording = (
@@ -28,7 +29,7 @@ export const controlRecording = (
     const active = await getActiveRecording(meetingId)
     if (action === 'start') {
       if (active) return ok({ recording: { id: active.id, status: active.status } })
-      const rec = await startRecording(meetingId, `webinar-${webinar.id}`)
+      const rec = await startClassRecording(webinar.id, meetingId)
       return ok({ recording: { id: rec.id, status: rec.status } })
     }
     if (!active) return ok({ recording: null })

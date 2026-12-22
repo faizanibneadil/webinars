@@ -15,6 +15,7 @@ import { MSG_CLASS_ENDED } from '../types'
 import type { Admission } from '../useAdmission'
 import type { Meeting } from '../useMeeting'
 import type { ToastFn } from './Toasts'
+import { warnIfNotRecording } from './warnIfNotRecording'
 
 /**
  * Everything a button in the room does. Each action marks itself busy (by key) while it
@@ -84,7 +85,8 @@ export function useRoomActions({
         return
       }
       await unwrap(liveActions.setRecording(room.id, action))
-      toast(action === 'start' ? 'Recording is starting.' : 'Recording stopped.')
+      toast(action === 'start' ? 'Recording is starting.' : 'Recording is stopping.')
+      if (action === 'start') warnIfNotRecording(meeting, toast)
     })
 
   const raiseHand = () => run('hand', () => meeting.stage.requestAccess())

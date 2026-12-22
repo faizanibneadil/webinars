@@ -14,11 +14,13 @@ export type RtkRecording = {
   stopped_time?: string | null
 }
 
-export const startRecording = (meetingId: string, fileNamePrefix?: string) =>
+/** `url`: the page to film; without it RealtimeKit films its own layout with everyone in it. */
+export const startRecording = (meetingId: string, fileNamePrefix?: string, url?: string) =>
   rtk<RtkRecording>('/recordings', {
     body: {
       meeting_id: meetingId,
       ...(fileNamePrefix ? { file_name_prefix: fileNamePrefix } : {}),
+      ...(url ? { url } : {}),
     },
   })
 

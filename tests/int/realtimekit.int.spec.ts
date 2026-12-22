@@ -8,6 +8,8 @@ import { enforceD1Limits } from '../helpers/d1Limits'
 import { listMeetingRecordings } from '@/lib/realtimekit/api/recordings'
 import { resetWebhookKeyCache } from '@/lib/realtimekit/webhook/verifyWebhookSignature'
 import { recordingFilename } from '@/lib/realtimekit/recordings/importJobs'
+import { recorderKey, recorderUrl } from '@/lib/realtimekit/recordings/recorderPage'
+import { loadRecorderClass } from '@/services/liveClass/loadRecorderClass'
 import { queueRecordingImport } from '@/lib/realtimekit/recordings/queueRecordingImport'
 import { runImportJob } from '@/lib/realtimekit/recordings/runImportJob'
 import { webinarEndpoints } from '@/endpoints/realtimekit/webinarEndpoints'
@@ -208,6 +210,7 @@ describe('RealtimeKit integration', () => {
     payload = await getPayload({ config: await config })
     enforceD1Limits(payload)
     process.env.REALTIMEKIT_ACCOUNT_ID = 'acc'
+    process.env.PUBLIC_SERVER_URL = 'https://classes.test'
     process.env.REALTIMEKIT_APP_ID = 'app'
     process.env.REALTIMEKIT_API_TOKEN = 'tok'
     process.env.REALTIMEKIT_WEBHOOK_PUBLIC_KEY = publicKey
@@ -378,8 +381,27 @@ describe('RealtimeKit integration', () => {
     expect(calls).toContainEqual({
       method: 'POST',
       path: '/recordings',
-      body: { meeting_id: webinar.meetingId, file_name_prefix: `webinar-${webinar.id}` },
+      body: {
+        meeting_id: webinar.meetingId,
+        file_name_prefix: `webinar-${webinar.id}`,
+        // Our page with only the stage, not RealtimeKit's layout with everyone in it
+        url: `https://classes.test/record/${webinar.id}/${await recorderKey(webinar.id)}`,
+      },
     })
+  })
+
+  it('recorder page: opens a class only with its own key, and gets just the stage data', async () => {
+    const req = { payload, user: null, context: {} } as unknown as PayloadRequest
+    const key = await recorderKey(webinar.id)
+    expect(await loadRecorderClass(req, String(webinar.id), key)).toEqual({
+      id: webinar.id,
+      whiteboard: true,
+      hostId: teacher.id,
+      stageImage: null,
+    })
+    expect(await loadRecorderClass(req, String(webinar.id), 'wrong')).toBeNull()
+    expect(await loadRecorderClass(req, String(webinar.id + 1), key)).toBeNull()
+    expect(await loadRecorderClass(req, 'x', key)).toBeNull()
   })
 
   it('webhook: attendance join/leave for students only, idempotent', async () => {
@@ -440,6 +462,8 @@ describe('RealtimeKit integration', () => {
       body: { action: 'start' },
     })
     expect(again.body.recording.id).toBe('rec-live')
+    const start = calls.filter((c) => c.method === 'POST' && c.path === '/recordings').at(-1)
+    expect(start?.body.url).toBe(await recorderUrl(webinar.id))
   })
 
   it('webhook: UPLOADED recording -> private media entry in R2, once', async () => {

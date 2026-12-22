@@ -4,7 +4,8 @@ import type { Webinar } from '@/payload-types'
 import type { WebhookEvent } from './types'
 import { isRealtimeConfigured } from '@/lib/realtimekit/api/rtk'
 import { claimOnce, releaseClaim } from './deliveries'
-import { getActiveRecording, startRecording } from '@/lib/realtimekit/api/recordings'
+import { getActiveRecording } from '@/lib/realtimekit/api/recordings'
+import { startClassRecording } from '@/services/liveClass/startClassRecording'
 import { d1Of } from '@/db/d1Of'
 import { handleParticipantEvent, isParticipantEvent } from './attendance'
 import { runInBackground } from '@/utilities/runInBackground'
@@ -32,7 +33,7 @@ const onMeetingStarted = async (
   if (!(await claimOnce(req, key, e.event))) return 'auto recording already handled'
   try {
     if (await getActiveRecording(webinar.meetingId)) return 'already recording'
-    await startRecording(webinar.meetingId, `webinar-${webinar.id}`)
+    await startClassRecording(webinar.id, webinar.meetingId)
   } catch (err) {
     await releaseClaim(req, key) // let RealtimeKit's retry try again
     throw err
@@ -69,6 +70,13 @@ const onRecordingStatus = async (req: PayloadRequest, webinar: Webinar, e: Webho
   const r = e.recording
   const id = r?.id || r?.recordingId
   if (!r || !id) return 'no recording'
+  if (r.status === 'ERRORED') {
+    req.payload.logger.error({
+      recordingId: id,
+      webinarId: webinar.id,
+      msg: 'Class recording failed',
+    })
+  }
   const result = await queueRecordingImport(req.payload, webinar, {
     id,
     status: r.status as any,
