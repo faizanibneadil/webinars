@@ -1,7 +1,7 @@
 /**
  * Where the camera bubble sits: x and y from 0 to 100 across the room the bubble can move in
- * (the stage less the bubble's size and a small margin), so 0/0 is the top-left corner and
- * 100/100 the bottom-right one on every screen size.
+ * (the stage, or the whiteboard's sheet, less the bubble's size and a small margin), so 0/0
+ * is the top-left corner and 100/100 the bottom-right one on every screen size.
  */
 export type BubblePosition = { x: number; y: number }
 

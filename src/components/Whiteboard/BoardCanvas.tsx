@@ -14,6 +14,7 @@ export function BoardCanvas({
   board,
   view,
   hiddenId,
+  sheetRef,
   children,
   overlay,
   ...svgProps
@@ -22,6 +23,7 @@ export function BoardCanvas({
   view: BoardView
   /** A shape not to draw (the text being typed) */
   hiddenId?: string
+  sheetRef?: React.Ref<HTMLDivElement>
   /** Extra SVG on top of the shapes */
   children?: React.ReactNode
   /** HTML on top of the sheet */
@@ -30,6 +32,7 @@ export function BoardCanvas({
   return (
     <div className="grid size-full place-items-center overflow-hidden [container-type:size]">
       <div
+        ref={sheetRef}
         data-testid="board-sheet"
         className="@container relative aspect-video w-[min(100cqw,calc(100cqh*16/9))] overflow-hidden rounded-lg bg-white"
       >

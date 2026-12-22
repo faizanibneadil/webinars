@@ -8,6 +8,13 @@ export type Board = {
 
 export const EMPTY_BOARD: Board = { items: new Map(), last: 0 }
 
+/** Makes any board empty, closed and unmoved as of version v; newer changes stay. */
+export const freshBoard = (v: number): BoardItem[] => [
+  { id: 'clear', kind: 'clear', v },
+  { id: 'open', kind: 'open', on: false, v },
+  { id: 'view', kind: 'view', ...DEFAULT_VIEW, v },
+]
+
 const isShape = (i: BoardItem): i is Shape =>
   i.kind !== 'gone' && i.kind !== 'view' && i.kind !== 'open' && i.kind !== 'clear'
 

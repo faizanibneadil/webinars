@@ -9,6 +9,7 @@ import type { ClassBoard } from '../ClassBoard/useClassBoard'
 import type { Person } from '../people'
 import type { EndReason } from '../phases'
 import { errorText } from '../roomUtils'
+import { tryBroadcast } from '../tryBroadcast'
 import type { RoomClass } from '../types'
 import { MSG_CLASS_ENDED } from '../types'
 import type { Admission } from '../useAdmission'
@@ -126,9 +127,7 @@ export function useRoomActions({
     run('end', async () => {
       if (!mock) await unwrap(liveActions.end(room.id))
       endedRef.current = true
-      await meeting.participants
-        .broadcastMessage(MSG_CLASS_ENDED, { at: Date.now() })
-        .catch((): undefined => undefined)
+      await tryBroadcast(meeting, MSG_CLASS_ENDED, { at: Date.now() })
       // No kickAll here: the server's /end closes the meeting, which removes everyone
       await meeting.leave().catch((): undefined => undefined)
       onExit('ended')

@@ -1,3 +1,4 @@
+import { shapeById } from './board'
 import type { BoardHistory } from './boardHistory'
 import {
   type BoardColor,
@@ -9,7 +10,8 @@ import {
   newShapeId,
 } from './boardItems'
 import type { BoardStore } from './boardStore'
-import { boxAt, moveShape, rectBetween } from './geometry'
+import { heldBy, textsIn } from './boxText'
+import { moveShape, rectBetween } from './geometry'
 
 /** What a press-and-drag does with each tool. `move` gets every new board point. */
 export type Gesture = { move: (p: Point) => void }
@@ -59,29 +61,28 @@ export function drawBox(kind: BoxKind, { history, color, at }: GestureStart): Ge
   }
 }
 
-/** An end let go on a box or a text holds on to it, and follows it from then on. */
+/** An end on a box or a text holds on to it, and follows it from then on. */
 export function drawArrow({ store, history, color, at, unit }: GestureStart): Gesture {
   const id = newShapeId()
   const near = 8 * unit
-  const from = boxAt(store.get(), at, near)?.id ?? ''
   let started = false
   return {
     move: (p) => {
       if (!started && Math.hypot(p.x - at.x, p.y - at.y) < MIN_SIZE) return
       started = true
-      const over = boxAt(store.get(), p, near)?.id ?? ''
-      const to = over === from ? '' : over
-      history.put({ id, kind: 'arrow', color, x1: at.x, y1: at.y, x2: p.x, y2: p.y, from, to })
+      const held = heldBy(store.get(), at, p, near)
+      history.put({ id, kind: 'arrow', color, x1: at.x, y1: at.y, x2: p.x, y2: p.y, ...held })
     },
   }
 }
 
+/** Moves a shape, and the text written in it. */
 export function dragShape(id: string, { store, history, at }: GestureStart): Gesture {
-  const was = store.get().items.get(id)
+  const board = store.get()
+  const was = shapeById(board, id)
+  const moving = was ? [was, ...textsIn(board, id)] : []
   return {
-    move: (p) => {
-      if (was && 'color' in was) history.put(moveShape(was, p.x - at.x, p.y - at.y))
-    },
+    move: (p) => history.put(...moving.map((s) => moveShape(s, p.x - at.x, p.y - at.y))),
   }
 }
 

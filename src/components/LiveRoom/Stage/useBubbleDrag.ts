@@ -5,8 +5,8 @@ import { useRef, useState } from 'react'
 
 import { type BubblePosition, bubbleAt } from './bubblePosition'
 
-/** Space kept between the bubble and the stage edge (matches CameraBubble's --gap). */
-const GAP = 8
+/** Least distance from the bubble's centre to the edge, in bubble widths (CameraBubble's --m) */
+const MARGIN = 0.55
 /** One arrow key press moves the bubble this far (in % of its room to move). */
 const STEP = 5
 
@@ -34,12 +34,12 @@ export function useBubbleDrag(onDrop: (p: BubblePosition) => void) {
   const onPointerDown = (e: React.PointerEvent<HTMLElement>) => {
     if (e.button !== 0) return
     const el = e.currentTarget
-    const stage = el.offsetParent
-    if (!stage) return
+    const room = el.offsetParent
+    if (!room) return
     const b = el.getBoundingClientRect()
     grab.current = {
-      box: stage.getBoundingClientRect(),
-      m: b.width / 2 + GAP,
+      box: room.getBoundingClientRect(),
+      m: b.width * MARGIN,
       dx: e.clientX - (b.left + b.width / 2),
       dy: e.clientY - (b.top + b.height / 2),
     }

@@ -2,10 +2,11 @@
 
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 
-import { isBoardOpen } from '@/components/Whiteboard/board'
+import { freshBoard, isBoardOpen } from '@/components/Whiteboard/board'
 import { type BoardStore, createBoardStore } from '@/components/Whiteboard/boardStore'
 import { readItems } from '@/components/Whiteboard/readItem'
 
+import { tryBroadcast } from '../tryBroadcast'
 import { isPresenterPreset, MSG_BOARD, MSG_BOARD_SYNC, PRESENTERS } from '../types'
 import { type Meeting, presenterPeerIds, useMeetingEvent } from '../useMeeting'
 import { readSavedBoard, saveBoard } from './boardMemory'
@@ -37,13 +38,10 @@ export function useClassBoard({
   const [store] = useState(createBoardStore)
   const outbox = useRef<ReturnType<typeof createBoardOutbox> | null>(null)
 
-  const ask = useCallback(async () => {
-    try {
-      await meeting.participants.broadcastMessage(MSG_BOARD_SYNC, { at: Date.now() }, PRESENTERS)
-    } catch {
-      /* not connected: the SDK's reconnect asks again */
-    }
-  }, [meeting])
+  const ask = useCallback(
+    () => tryBroadcast(meeting, MSG_BOARD_SYNC, { at: Date.now() }, PRESENTERS),
+    [meeting],
+  )
 
   // Teachers: share every change, and keep the board through a page reload
   useEffect(() => {
@@ -63,13 +61,15 @@ export function useClassBoard({
     store.receive(saved)
     if (saved.length) box.change(store.get().items.keys())
     // The only teacher, on a new computer: students may still show a board nobody here has.
-    // Wipe it, but only once another teacher had the time to show up and answer
+    // Start everyone over from the moment this teacher came in (what they did since is newer
+    // and stays), but only once another teacher had the time to show up and answer
+    const entered = Date.now()
     const wipe = setTimeout(() => {
-      if (store.get().items.size || presenterPeerIds(meeting).length) return
-      store.edit([
-        { id: 'clear', kind: 'clear' },
-        { id: 'open', kind: 'open', on: false },
-      ])
+      const hasOlder = [...store.get().items.values()].some((i) => i.v < entered)
+      if (hasOlder || presenterPeerIds(meeting).length) return
+      const start = freshBoard(entered)
+      store.receive(start)
+      box.change(start.map((i) => i.id))
     }, WIPE_AFTER_MS)
 
     let timer: ReturnType<typeof setTimeout> | null = null
