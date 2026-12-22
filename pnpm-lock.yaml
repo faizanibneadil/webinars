@@ -14,6 +14,9 @@ importers:
       '@cloudflare/realtimekit':
         specifier: 2.2.0
         version: 2.2.0
+      '@cloudflare/realtimekit-recording-sdk':
+        specifier: 0.0.4
+        version: 0.0.4(@cloudflare/realtimekit@2.2.0)(@protobuf-ts/runtime@2.11.1)
       '@opennextjs/cloudflare':
         specifier: ^1.21.0
         version: 1.21.0(next@16.5.0(@babel/core@7.29.19)(@playwright/test@1.63.0)(@types/node@24.12.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(sass@1.77.4))(wrangler@4.173.1(@types/node@24.12.3)(vitest@5.0.1(@types/node@24.12.3)(happy-dom@21.0.4)(jsdom@28.0.0)(vite@7.3.8(@types/node@24.12.3)(jiti@2.7.0)(lightningcss@1.33.0)(sass@1.77.4)(terser@5.46.0)(tsx@4.23.15)(yaml@2.9.1))))
@@ -522,6 +525,16 @@ packages:
   '@cloudflare/kv-asset-handler@0.5.1':
     resolution: {integrity: sha512-48OysfSW3MkQY1XjkhkpPkgrEkOvgfoyHzA2eyX5wpzFpijC02uWigv3hkNdJdT3C7ybW/U17yYHXeR68pLeww==}
     engines: {node: '>=22.0.0'}
+
+  '@cloudflare/realtimekit-recording-sdk@0.0.4':
+    resolution: {integrity: sha512-7zl5HQtjwrj0pGqS/GoQoHCO9prbAAlg6PvCB6n9uXHSgWayDzVpOlG6j+lh61iPPl8J2BvZRUX3D+miFhgWiw==}
+    peerDependencies:
+      '@cloudflare/realtimekit': '*'
+
+  '@cloudflare/realtimekit-sockrates@0.2.0':
+    resolution: {integrity: sha512-UzKA00uBDOZnKfHAcSasWrJ63ZNbrehVu/erxJCFvI40QEdQajl+O1jA2f+h2RkFbAzEdcXYl9MYyNDa2od+tw==}
+    peerDependencies:
+      '@protobuf-ts/runtime': ^2.7.0
 
   '@cloudflare/realtimekit@2.2.0':
     resolution: {integrity: sha512-bd1Cv2iSV0uplJEbmR/ftr+oc5Dzvf4rhBYyh9nPwDrAoZkLcgqM4h06mROGMFsN7NFzvZSMER1bOgaTzDYSog==}
@@ -6697,6 +6710,18 @@ snapshots:
   '@borewit/text-codec@0.2.3': {}
 
   '@cloudflare/kv-asset-handler@0.5.1': {}
+
+  '@cloudflare/realtimekit-recording-sdk@0.0.4(@cloudflare/realtimekit@2.2.0)(@protobuf-ts/runtime@2.11.1)':
+    dependencies:
+      '@cloudflare/realtimekit': 2.2.0
+      '@cloudflare/realtimekit-sockrates': 0.2.0(@protobuf-ts/runtime@2.11.1)
+    transitivePeerDependencies:
+      - '@protobuf-ts/runtime'
+
+  '@cloudflare/realtimekit-sockrates@0.2.0(@protobuf-ts/runtime@2.11.1)':
+    dependencies:
+      '@protobuf-ts/runtime': 2.11.1
+      events: 3.3.0
 
   '@cloudflare/realtimekit@2.2.0':
     dependencies:

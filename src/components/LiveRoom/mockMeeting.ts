@@ -51,6 +51,13 @@ class Emitter {
     this.handlers.get(event)?.delete(fn)
     return this
   }
+  /** The recording SDK uses these two */
+  addListener(event: string, fn: Handler) {
+    return this.on(event, fn)
+  }
+  removeAllListeners() {
+    this.handlers.clear()
+  }
   emit(event: string, ...args: any[]) {
     this.handlers.get(event)?.forEach((fn) => fn(...args))
     return true
@@ -440,6 +447,8 @@ export class MockMeeting {
     start: () => Promise<void>
     stop: () => Promise<void>
   }
+  /** Where the recording SDK writes its log */
+  __internals__ = { logger: { info() {}, warn() {}, error() {}, debug() {}, log() {} } }
   meta: Emitter & {
     socketState: { state: string }
     meetingStartedTimestamp: Date
