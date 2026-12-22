@@ -12,7 +12,6 @@ import { ApiError, unwrap } from '@/utilities/unwrap'
 
 import { SCREENSHARE_CONSTRAINTS } from './media'
 import type { RoomClass, RoomRole } from './types'
-import { WHITEBOARD_PLUGIN_ID, WHITEBOARD_URL } from './types'
 import type { Meeting } from './useMeeting'
 
 export type JoinResponse = {
@@ -26,39 +25,6 @@ export type LiveStatus = {
   status: RoomClass['status']
   startTime: string | null
   canJoin: boolean
-}
-
-const BOARD_ICON =
-  'data:image/svg+xml,' +
-  encodeURIComponent(
-    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#0e2a22" stroke-width="1.8"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20l4-4 4 4"/></svg>',
-  )
-
-/**
- * The Cloudflare-hosted whiteboard plugin: one iframe per meeting, token in the URL fragment.
- * The plugin lets everyone who has it open edit (presets do not control editing), so for
- * students (`readOnly`) the frame is made inert: no pointer, touch, wheel or keyboard input
- * reaches it and it cannot take focus. The Stage also covers it with a shield.
- */
-const createWhiteboardFrame = (authToken: string, readOnly: boolean): HTMLIFrameElement => {
-  const iframe = document.createElement('iframe')
-  iframe.title = readOnly ? 'Whiteboard (view only)' : 'Whiteboard'
-  if (readOnly) lockBoardFrame(iframe)
-  iframe.style.width = '100%'
-  iframe.style.height = '100%'
-  iframe.style.border = 'none'
-  iframe.allow = 'clipboard-read; clipboard-write'
-  iframe.referrerPolicy = 'no-referrer'
-  iframe.src = `${WHITEBOARD_URL}#authToken=${encodeURIComponent(authToken)}`
-  return iframe
-}
-
-/** Make the board frame view only: no input reaches it and it never takes focus. */
-export const lockBoardFrame = (el: HTMLElement) => {
-  el.inert = true
-  el.tabIndex = -1
-  el.style.pointerEvents = 'none'
-  el.setAttribute('aria-readonly', 'true')
 }
 
 export const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms))
@@ -146,11 +112,7 @@ export type Devices = { audio: boolean; video: boolean }
  * Initialise the RealtimeKit client (not joined yet). Asks for the camera / mic that are on, so
  * the browser's permission prompt shows in the lobby. Students start with both off.
  */
-export async function initClient(
-  join: JoinResponse,
-  room: RoomClass,
-  devices: Devices,
-): Promise<Meeting> {
+export async function initClient(join: JoinResponse, devices: Devices): Promise<Meeting> {
   const { default: RealtimeKitClient } = await loadSdk()
   const canProduce = join.role === 'presenter'
   // Class sound is played by RoomAudio.tsx. Don't turn on modules.experimentalAudioPlayback or
@@ -162,17 +124,6 @@ export async function initClient(
       video: canProduce && devices.video,
       // The SDK ignores the preset's screenshare settings (5 fps cap otherwise)
       mediaConfiguration: { screenshare: SCREENSHARE_CONSTRAINTS },
-      plugins: room.whiteboard
-        ? [
-            {
-              id: WHITEBOARD_PLUGIN_ID,
-              name: 'Whiteboard',
-              icon: BOARD_ICON,
-              permissions: { canActivate: canProduce, canDeactivate: canProduce },
-              component: createWhiteboardFrame(join.authToken, !canProduce),
-            },
-          ]
-        : [],
     },
   })
 }

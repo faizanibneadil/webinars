@@ -26,10 +26,17 @@
 //   Waiting room (student view): you start in the waiting room; the simulated teacher lets
 //   you in after 3 s (0.6 s when you were already let in this tab session), unless
 //   window.__mockStayWaiting is true. admitMe(), denyMe() answer at once.
-//   Whiteboard: toggleWhiteboard() (opened by the teacher), studentOpensBoard()
+//   Whiteboard (student view): toggleWhiteboard() opened / closed by the teacher,
+//   boardItems(items) the teacher draws, moves the view... (Whiteboard/boardItems)
 
 import type { RoomRole } from './types'
-import { MSG_CLASS_ENDED, MSG_STAGE_STATE, MSG_STAGE_SYNC, WHITEBOARD_PLUGIN_ID } from './types'
+import {
+  MSG_BOARD,
+  MSG_BOARD_SYNC,
+  MSG_CLASS_ENDED,
+  MSG_STAGE_STATE,
+  MSG_STAGE_SYNC,
+} from './types'
 
 type Handler = (...args: any[]) => void
 
@@ -401,46 +408,6 @@ class MockSelf extends Emitter {
   }
 }
 
-class MockPlugin extends Emitter {
-  id: string
-  name = 'Whiteboard'
-  icon = ''
-  active = false
-  enabledBy = ''
-  component: HTMLElement | null
-  permissions: { canActivate: boolean; canDeactivate: boolean }
-  constructor(
-    private room: MockMeeting,
-    presenter: boolean,
-  ) {
-    super()
-    this.id = `mock-meeting:${WHITEBOARD_PLUGIN_ID}`
-    this.permissions = { canActivate: presenter, canDeactivate: presenter }
-    this.component = null
-    if (typeof document !== 'undefined') {
-      const el = document.createElement('div')
-      el.className =
-        'grid h-full place-items-center bg-[linear-gradient(var(--color-line)_1px,transparent_1px),linear-gradient(90deg,var(--color-line)_1px,transparent_1px)] bg-size-[32px_32px] p-8 text-center text-text-muted'
-      el.textContent =
-        'Whiteboard (simulated). The real board loads from Cloudflare in a live class.'
-      this.component = el
-    }
-  }
-  setActive(on: boolean, by = '') {
-    this.active = on
-    this.enabledBy = on ? by : ''
-    if (on) this.room.plugins.active.add(this as any, 'pluginAdded')
-    else this.room.plugins.active.delete(this.id, 'pluginDeleted')
-    this.room.plugins.all.emit('stateUpdate', this, { active: on, pluginId: this.id })
-  }
-  async activate() {
-    if (this.permissions.canActivate) this.setActive(true, this.room.self.id)
-  }
-  async deactivate() {
-    if (this.permissions.canDeactivate) this.setActive(false)
-  }
-}
-
 export class MockMeeting {
   self: MockSelf
   participants: Emitter & {
@@ -473,7 +440,6 @@ export class MockMeeting {
     start: () => Promise<void>
     stop: () => Promise<void>
   }
-  plugins: { all: MockMap<any>; active: MockMap<any> }
   meta: Emitter & {
     socketState: { state: string }
     meetingStartedTimestamp: Date
@@ -484,6 +450,8 @@ export class MockMeeting {
   hostId: number | null
   /** The simulated teacher's stage (student view), sent when you ask for it */
   stageState: StageMessage
+  /** The simulated teacher's whiteboard, by item id */
+  board = new Map<string, any>()
   private requests: { displayName: string; userId: string; peerId: string }[] = []
   private timers: number[] = []
   nextId = 10
@@ -564,6 +532,8 @@ export class MockMeeting {
         if (type === MSG_STAGE_SYNC && room.role !== 'presenter') {
           room.later(300, () => room.teacherStage({ ...room.stageState, part: '' }))
         }
+        if (type === MSG_BOARD_SYNC && room.role !== 'presenter' && room.board.size)
+          room.later(300, () => room.teacherBoard([...room.board.values()]))
       },
       kickAll: async () => {
         joined.toArray().forEach((p) => joined.delete(p.id))
@@ -635,10 +605,6 @@ export class MockMeeting {
     }
     this.recording = recording
 
-    this.plugins = { all: new MockMap(), active: new MockMap() }
-    const board = new MockPlugin(this, role === 'presenter')
-    this.plugins.all.add(board as any, 'pluginAdded')
-
     this.meta = Object.assign(new Emitter(), {
       socketState: { state: 'connected' },
       meetingStartedTimestamp: new Date(Date.now() - 4 * 60_000),
@@ -694,6 +660,17 @@ export class MockMeeting {
       this.participants.joined.toArray().find((p) => p.presetName === 'webinar_presenter')?.id ??
       'none'
     )
+  }
+
+  /** The simulated teacher's whiteboard items (a co-host's in the teacher view) */
+  teacherBoard(items: { id: string }[]) {
+    items.forEach((i) => this.board.set(i.id, i))
+    this.participants.emit('broadcastedMessage', {
+      type: MSG_BOARD,
+      payload: { items: JSON.stringify(items) },
+      peerId: this.teacherPeerId(),
+      timestamp: Date.now(),
+    })
   }
 
   /** The simulated teacher shares where the bubble is and which image an empty stage shows */
@@ -882,17 +859,12 @@ export class MockMeeting {
         void room.leave('kicked')
       },
       kickMe: (): void => void room.leave('kicked'),
-      toggleWhiteboard: () => {
-        const b = room.plugins.all.toArray()[0] as MockPlugin
-        const by = room.role === 'presenter' ? room.self.id : room.teacherPeerId()
-        b.setActive(!b.active, by)
-      },
-      /** A student opens the board from the browser console */
-      studentOpensBoard: () => {
-        const b = room.plugins.all.toArray()[0] as MockPlugin
-        const s = room.participants.joined.toArray().find((p) => p.presetName === 'webinar_viewer')
-        b.setActive(true, s?.id ?? 'x')
-      },
+      toggleWhiteboard: () =>
+        room.teacherBoard([
+          { id: 'open', v: Date.now(), kind: 'open', on: !room.board.get('open')?.on } as any,
+        ]),
+      boardItems: (items: { id: string }[]) =>
+        room.teacherBoard(items.map((i) => ({ v: Date.now(), ...i }))),
       waitlist: (name = 'Usman Tariq', appUserId?: string) => room.waitlist(name, appUserId),
       waitlistMany: (n: number) => {
         for (let i = 0; i < n; i++) room.waitlist(`Waiting ${String(room.nextId).padStart(3, '0')}`)

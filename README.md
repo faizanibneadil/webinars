@@ -211,10 +211,17 @@ Code: `src/app/(frontend)/live/[id]/page.tsx` (server access check) and `src/com
   newcomer asks with `class-stage-sync` and one teacher answers. With neither, the camera fills
   the stage; with the camera off too, the class's stage image (else its thumbnail) shows. A
   teacher picks the stage image under Devices; it is saved on the class (`stageImage`).
-- Presenters: screen share, mic/camera, whiteboard (Cloudflare-hosted plugin, only when
-  `features.whiteboard` is on), record start/stop (via `POST /api/webinars/:id/recording`),
+- Presenters: screen share, mic/camera, whiteboard (only when `features.whiteboard`
+  is on), record start/stop (via `POST /api/webinars/:id/recording`),
   people list, raised hands with "Let speak", mute, remove from stage, leave, end class
   (`POST /api/webinars/:id/end`, then everyone is removed).
+- Whiteboard: our own (`src/components/Whiteboard/`, shared by `LiveRoom/ClassBoard/`): pencil,
+  rectangle, circle, triangle, text, and arrows that stay attached to the shapes they join.
+  Teachers draw; students only watch. The sheet is 16:9 on every screen and pan and zoom are
+  shared, so everyone sees the same part. Changes go out as `class-board` broadcasts (at most
+  one per 300 ms, the SDK allows five a second); a newcomer asks with `class-board-sync`. The
+  board is never stored on the server: it lives in the open tabs, plus the teacher's
+  `sessionStorage` so a reload mid-class keeps it.
 - Students: watch the stage with the mic off, raise/lower hand, and speak once a teacher lets
   them (mic only: the student presets do not allow video, so a student never shows on stage).
 - Chat panel only when `features.chat` is on. Waiting screen (checks every 15 s), ended,
@@ -222,4 +229,4 @@ Code: `src/app/(frontend)/live/[id]/page.tsx` (server access check) and `src/com
 - **Try it without RealtimeKit:** `pnpm dev`, then open `/live/<id>?mock=1` (development only;
   production ignores `?mock`). `window.__mockRoom` has helpers: `raiseHand()`, `chat(name, text)`,
   `reconnect()`, `drop()`, `endClass()`, `toggleWhiteboard()`, `shareScreen()`, `grant()`, `deny()`,
-  `moveBubble(x, y)`, `stageImage(url)`.
+  `moveBubble(x, y)`, `stageImage(url)`, `boardItems(items)`.

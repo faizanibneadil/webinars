@@ -5,13 +5,14 @@ import { type MutableRefObject, useState } from 'react'
 import { useServerActions } from '@/providers/ServerActions'
 import { unwrap } from '@/utilities/unwrap'
 
+import type { ClassBoard } from '../ClassBoard/useClassBoard'
 import type { Person } from '../people'
 import type { EndReason } from '../phases'
 import { errorText } from '../roomUtils'
 import type { RoomClass } from '../types'
 import { MSG_CLASS_ENDED } from '../types'
 import type { Admission } from '../useAdmission'
-import { type BoardState, type Meeting } from '../useMeeting'
+import type { Meeting } from '../useMeeting'
 import type { ToastFn } from './Toasts'
 
 /**
@@ -34,7 +35,7 @@ export function useRoomActions({
   room: RoomClass
   mock: boolean
   me: { audio: boolean; video: boolean; screen: boolean }
-  board: BoardState
+  board: ClassBoard
   toast: ToastFn
   onExit: (reason: EndReason) => void
   endedRef: MutableRefObject<boolean>
@@ -64,16 +65,13 @@ export function useRoomActions({
   const toggleScreen = () =>
     run('screen', async () => {
       if (me.screen) return meeting.self.disableScreenShare()
-      if (board.plugin?.active) await board.plugin.deactivate()
       await meeting.self.enableScreenShare()
+      board.setOpen(false)
     })
   const toggleBoard = () =>
     run('board', async () => {
-      const plugin = board.plugin
-      if (!plugin) return
-      if (plugin.active) return plugin.deactivate()
-      if (me.screen) await meeting.self.disableScreenShare()
-      await plugin.activate()
+      if (!board.open && me.screen) await meeting.self.disableScreenShare()
+      board.setOpen(!board.open)
     })
   const toggleRecording = () =>
     run('rec', async () => {

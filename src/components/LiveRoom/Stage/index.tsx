@@ -1,12 +1,13 @@
 'use client'
 
-import React, { memo, useMemo, useState } from 'react'
+import React, { memo, useMemo } from 'react'
 
-import { useBoard, useMeetingObject, useStagePeople } from '../useMeeting'
-import { BoardHost } from './BoardHost'
+import { Whiteboard } from '@/components/Whiteboard'
+
+import type { ClassBoard } from '../ClassBoard/useClassBoard'
+import { useMeetingObject, useStagePeople } from '../useMeeting'
 import type { BubblePosition, Bubbles, BubbleSlot } from './bubblePosition'
 import { CameraBubble } from './CameraBubble'
-import { openedByStudent } from './openedByStudent'
 import { ScreenVideo } from './ScreenVideo'
 import { StageImage } from './StageImage'
 import { useStageCameras } from './useStageCameras'
@@ -24,7 +25,7 @@ type StageMode = 'board' | 'screen' | 'camera' | 'image'
  */
 export const Stage = memo(function Stage({
   presenter,
-  whiteboard,
+  board,
   hostId,
   bubbles,
   topBubble,
@@ -32,7 +33,7 @@ export const Stage = memo(function Stage({
   onMoveBubble,
 }: {
   presenter: boolean
-  whiteboard: boolean
+  board: ClassBoard
   hostId: number | null
   bubbles: Bubbles
   topBubble: BubbleSlot
@@ -41,16 +42,9 @@ export const Stage = memo(function Stage({
 }) {
   const meeting = useMeetingObject()
   const people = useStagePeople(meeting)
-  const board = useBoard(meeting, whiteboard)
-  const boardOpen = board.active && !openedByStudent(meeting, board.enabledBy)
-
-  // The board iframe is created once and kept after its first opening
-  const [boardEl, setBoardEl] = useState<HTMLElement | null>(null)
-  if (boardOpen && board.element && board.element !== boardEl) setBoardEl(board.element)
-
   const sharer = useMemo(() => people.find((p) => p.presenter && p.screen) ?? null, [people])
   const cameras = useStageCameras(people, hostId)
-  const mode: StageMode = boardOpen
+  const mode: StageMode = board.open
     ? 'board'
     : sharer
       ? 'screen'
@@ -66,7 +60,7 @@ export const Stage = memo(function Stage({
       data-mode={mode}
       className="relative min-h-0 min-w-0 flex-1 overflow-hidden rounded-[14px] bg-board-2 @container-size"
     >
-      {boardEl ? <BoardHost element={boardEl} hidden={!boardOpen} readOnly={!presenter} /> : null}
+      {mode === 'board' ? <Whiteboard store={board.store} editable={presenter} /> : null}
       <div className="absolute inset-0 bg-black" hidden={mode !== 'screen'}>
         <ScreenVideo sharer={mode === 'screen' ? sharer : null} />
       </div>

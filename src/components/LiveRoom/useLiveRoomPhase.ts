@@ -67,7 +67,7 @@ export function useLiveRoomPhase({
           )
         : // The SDK chunk and the token load at the same time
           Promise.all([postJoin(liveActions, room.id, onBusy), loadSdk()]).then(([join]) =>
-            initClient(join, room, d),
+            initClient(join, d),
           )
       // Not awaited here: errors surface when the click uses it
       meeting.catch((): undefined => undefined)

@@ -1,7 +1,7 @@
 // RealtimeKit presets used by the webinars app.
 //
 //   webinar_presenter          host, co-hosts, course staff, admins: on stage, can accept
-//                              stage requests, can start plugins (whiteboard)
+//                              stage requests, can start plugins (unused: the whiteboard is our own)
 //   webinar_presenter_noboard  same, but plugins (whiteboard) off: class has whiteboard disabled
 //   webinar_viewer             students: mic/camera/screen off; can "raise hand" (request the
 //                              stage). Allowed up, a student may use the mic only: their
