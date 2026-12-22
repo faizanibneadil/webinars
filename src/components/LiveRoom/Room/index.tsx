@@ -148,7 +148,8 @@ function RoomInner({ meeting, room, role, mock, onExit, notice }: RoomProps) {
         presenter={presenter}
         whiteboard={room.whiteboard}
         hostId={room.hostId}
-        bubble={stageState.bubble}
+        bubbles={stageState.bubbles}
+        topBubble={stageState.top}
         image={stageState.image}
         onMoveBubble={stageState.moveBubble}
       />

@@ -1,4 +1,4 @@
-import { type BubblePosition, readBubble } from './bubblePosition'
+import { type Bubbles, flatBubbles, readBubbles } from './bubblePosition'
 
 type BubbleStore = Pick<Storage, 'getItem' | 'setItem'>
 
@@ -13,32 +13,28 @@ const browserStore = (): BubbleStore | null => {
 }
 
 /**
- * A teacher's last bubble spot for a class, kept in this browser tab. When the only teacher
+ * A teacher's last bubble spots for a class, kept in this browser tab. When the only teacher
  * reloads, nobody else can tell them where the bubble was, while students still see it there:
  * this puts it back in the same place for the teacher too.
  */
-export const readSavedBubble = (
+export const readSavedBubbles = (
   roomId: number,
   store: BubbleStore | null = browserStore(),
-): BubblePosition | null => {
+): Bubbles | null => {
   try {
-    const saved = JSON.parse(store?.getItem(key(roomId)) ?? 'null') as {
-      x?: unknown
-      y?: unknown
-    } | null
-    return saved ? readBubble(saved.x, saved.y) : null
+    return readBubbles(JSON.parse(store?.getItem(key(roomId)) ?? 'null'))
   } catch {
     return null
   }
 }
 
-export const saveBubble = (
+export const saveBubbles = (
   roomId: number,
-  p: BubblePosition,
+  p: Bubbles,
   store: BubbleStore | null = browserStore(),
 ): void => {
   try {
-    store?.setItem(key(roomId), JSON.stringify(p))
+    store?.setItem(key(roomId), JSON.stringify(flatBubbles(p)))
   } catch {
     /* storage full or blocked: the bubble still works, it just is not remembered */
   }

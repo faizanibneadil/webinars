@@ -7,9 +7,20 @@ import { renderToStaticMarkup } from 'react-dom/server'
 
 import { AllowControls } from '@/components/LiveRoom/People/AllowControls'
 import { StageControls } from '@/components/LiveRoom/People/StageControls'
-import { readSavedBubble, saveBubble } from '@/components/LiveRoom/Stage/bubbleMemory'
-import { bubbleAt, readBubble, samePlace } from '@/components/LiveRoom/Stage/bubblePosition'
-import { featuredPresenter } from '@/components/LiveRoom/Stage/featuredPresenter'
+import { readSavedBubbles, saveBubbles } from '@/components/LiveRoom/Stage/bubbleMemory'
+import {
+  bubbleAt,
+  flatBubbles,
+  readBubble,
+  readBubbles,
+  samePlace,
+} from '@/components/LiveRoom/Stage/bubblePosition'
+import { stageCameras } from '@/components/LiveRoom/Stage/stageCameras'
+import {
+  type StageState,
+  applyStageMessage,
+  stageMessage,
+} from '@/components/LiveRoom/Stage/stageMessage'
 import type { Person } from '@/components/LiveRoom/people'
 import { PRESETS_VERSION, presetDefinitions, presetFor } from '@/lib/realtimekit/presets'
 import { setStageImage } from '@/services/liveClass/setStageImage'
@@ -17,7 +28,7 @@ import { stageImageUrl } from '@/services/liveClass/stageImageUrl'
 import type { User } from '@/payload-types'
 
 // The live class stage: students only speak (presets), the image an empty stage shows (saved
-// on the class), which teacher's camera is on stage, and where the camera bubble sits.
+// on the class), which teachers' cameras are on stage, and where the camera bubbles sit.
 
 const prefix = `stage_${Date.now()}_`
 let payload: Payload
@@ -270,12 +281,85 @@ describe('camera on stage', () => {
   const coHost = person({ userId: 'c', appUserId: 8, name: 'Co-host' })
   const student = person({ userId: 's', appUserId: 9, presenter: false })
 
-  it('shows the teacher who shares, else the host, else a teacher with the camera on', () => {
-    const sharing = { ...coHost, screen: true }
-    expect(featuredPresenter([host, sharing, student], 7, sharing)).toBe(sharing)
-    expect(featuredPresenter([host, coHost, student], 7, null)).toBe(host)
-    expect(featuredPresenter([coHost, student], 7, null)).toBe(coHost)
-    expect(featuredPresenter([student], 7, null)).toBeNull()
+  const hostOn = { ...host, video: true }
+  const slots = (people: Person[]) =>
+    stageCameras(people, 7).map((c) => `${c.person.name}:${c.slot}`)
+
+  it('shows host and co-host together when both cameras are on, host in the host spot', () => {
+    expect(slots([coHost, hostOn, student])).toEqual(['Host:host', 'Co-host:coHost'])
+  })
+  it('shows only the camera that is on', () => {
+    expect(slots([hostOn, { ...coHost, video: false }])).toEqual(['Host:host'])
+    // Host camera off: the co-host stays in the co-host spot, so nothing jumps
+    expect(slots([host, coHost, student])).toEqual(['Co-host:coHost'])
+  })
+  it('shows no camera when both are off (the stage image instead), and never a student', () => {
+    expect(slots([host, { ...coHost, video: false }, student])).toEqual([])
+    expect(slots([{ ...student, video: true }])).toEqual([])
+  })
+  it('lets two co-hosts share both spots while the host is away, at most two cameras', () => {
+    const other = person({ userId: 'o', appUserId: 10, name: 'Other' })
+    expect(slots([coHost, other])).toEqual(['Co-host:host', 'Other:coHost'])
+    expect(slots([hostOn, coHost, other])).toEqual(['Host:host', 'Co-host:coHost'])
+  })
+  it('picks co-hosts by account, not by display name', () => {
+    const zed = person({ userId: 'z', appUserId: 3, name: 'Zed' })
+    expect(slots([hostOn, coHost, zed])).toEqual(['Host:host', 'Zed:coHost'])
+  })
+  it('keeps a camera that is already on the stage in its spot', () => {
+    const early = person({ userId: 'e', appUserId: 20, name: 'Early' })
+    const zed = person({ userId: 'z', appUserId: 3, name: 'Zed' })
+    const names = (cams: ReturnType<typeof stageCameras>) =>
+      cams.map((c) => `${c.person.name}:${c.slot}`)
+    // A third teacher turning the camera on does not push the shown co-host off
+    const withEarly = stageCameras([hostOn, early], 7)
+    expect(names(stageCameras([hostOn, early, zed], 7, withEarly))).toEqual([
+      'Host:host',
+      'Early:coHost',
+    ])
+    // Host away: the co-host on the right stays right when another co-host arrives
+    const alone = stageCameras([early], 7)
+    expect(names(alone)).toEqual(['Early:coHost'])
+    expect(names(stageCameras([early, zed], 7, alone))).toEqual(['Zed:host', 'Early:coHost'])
+    // And stays where it is when the other one leaves
+    const both = stageCameras([early, zed], 7, alone)
+    expect(names(stageCameras([zed], 7, both))).toEqual(['Zed:host'])
+  })
+})
+
+describe('stage messages between teachers', () => {
+  const start: StageState = {
+    bubbles: { host: { x: 0, y: 100 }, coHost: { x: 100, y: 100 } },
+    image: null,
+    top: 'coHost',
+  }
+
+  it('takes only the moved bubble, so two teachers moving at once both keep their move', () => {
+    // The host moved the host bubble here; the co-host's message, sent before it arrived,
+    // still carries the old host spot
+    const here = { ...start, bubbles: { ...start.bubbles, host: { x: 40, y: 40 } } }
+    const coHostMoved = { ...start, bubbles: { ...start.bubbles, coHost: { x: 60, y: 10 } } }
+    const next = applyStageMessage(here, stageMessage({ ...coHostMoved, top: 'coHost' }, 'coHost'))
+    expect(next?.bubbles).toEqual({ host: { x: 40, y: 40 }, coHost: { x: 60, y: 10 } })
+  })
+  it('draws the bubble moved last above the other', () => {
+    const moved = { ...start, bubbles: { ...start.bubbles, host: { x: 100, y: 100 } } }
+    expect(applyStageMessage(start, stageMessage({ ...moved, top: 'host' }, 'host'))?.top).toBe(
+      'host',
+    )
+  })
+  it('takes only the image from an image change, and everything from a full answer', () => {
+    const here = { ...start, bubbles: { ...start.bubbles, host: { x: 40, y: 40 } } }
+    const img = applyStageMessage(here, stageMessage({ ...start, image: '/api/media/file/a.png' }, 'image'))
+    expect(img).toEqual({ ...here, image: '/api/media/file/a.png' })
+    const full = { ...start, top: 'host' as const, image: '/api/media/file/b.png' }
+    expect(applyStageMessage(here, stageMessage(full, ''))).toEqual(full)
+  })
+  it('reads a message from a tab without parts as the whole stage, and refuses bad values', () => {
+    const { part: _part, top: _top, ...old } = stageMessage(start, '')
+    expect(applyStageMessage(start, old)).toEqual(start)
+    expect(applyStageMessage(start, { ...stageMessage(start, ''), image: 'https://x.test/a.png' })).toBeNull()
+    expect(applyStageMessage(start, { part: 'host', hostX: 'a', hostY: 1 })).toBeNull()
   })
 })
 
@@ -297,6 +381,15 @@ describe('camera bubble position', () => {
     expect(readBubble('20', 80)).toBeNull()
     expect(readBubble(Number.NaN, 1)).toBeNull()
   })
+  it('carries both spots as plain numbers and reads them back', () => {
+    const both = { host: { x: 0, y: 100 }, coHost: { x: 70, y: 20 } }
+    expect(flatBubbles(both)).toEqual({ hostX: 0, hostY: 100, coHostX: 70, coHostY: 20 })
+    expect(readBubbles({ ...flatBubbles(both), image: '' })).toEqual(both)
+    // A message from before (one bubble) or with a spot missing is not used
+    expect(readBubbles({ x: 10, y: 10 })).toBeNull()
+    expect(readBubbles({ hostX: 1, hostY: 1, coHostX: 2 })).toBeNull()
+    expect(readBubbles(null)).toBeNull()
+  })
   it('treats a click without a move, or an arrow key at the edge, as the same place', () => {
     expect(samePlace({ x: 100, y: 100 }, { x: 100, y: 100 })).toBe(true)
     expect(samePlace({ x: 40, y: 60 }, { x: 40.6, y: 59.5 })).toBe(true)
@@ -304,7 +397,7 @@ describe('camera bubble position', () => {
   })
 })
 
-describe('remembered bubble spot (teacher reload)', () => {
+describe('remembered bubble spots (teacher reload)', () => {
   const memoryStore = () => {
     const data = new Map<string, string>()
     return {
@@ -313,28 +406,34 @@ describe('remembered bubble spot (teacher reload)', () => {
     }
   }
 
-  it('gives back the last spot per class, and nothing for a class never moved', () => {
+  it('gives back the last spots per class, and nothing for a class never moved', () => {
     const store = memoryStore()
-    saveBubble(7, { x: 0, y: 0 }, store)
-    saveBubble(8, { x: 30, y: 70 }, store)
-    expect(readSavedBubble(7, store)).toEqual({ x: 0, y: 0 })
-    expect(readSavedBubble(8, store)).toEqual({ x: 30, y: 70 })
-    expect(readSavedBubble(9, store)).toBeNull()
+    const a = { host: { x: 0, y: 0 }, coHost: { x: 100, y: 100 } }
+    const b = { host: { x: 30, y: 70 }, coHost: { x: 60, y: 10 } }
+    saveBubbles(7, a, store)
+    saveBubbles(8, b, store)
+    expect(readSavedBubbles(7, store)).toEqual(a)
+    expect(readSavedBubbles(8, store)).toEqual(b)
+    expect(readSavedBubbles(9, store)).toBeNull()
   })
 
   it('ignores broken or missing storage', () => {
     const store = memoryStore()
     store.setItem('stage-bubble:7', 'not json')
-    expect(readSavedBubble(7, store)).toBeNull()
-    store.setItem('stage-bubble:7', '{"x":"a","y":1}')
-    expect(readSavedBubble(7, store)).toBeNull()
-    expect(readSavedBubble(7, null)).toBeNull()
+    expect(readSavedBubbles(7, store)).toBeNull()
+    store.setItem('stage-bubble:7', '{"hostX":"a","hostY":1,"coHostX":1,"coHostY":1}')
+    expect(readSavedBubbles(7, store)).toBeNull()
+    // Saved by the one-bubble stage before: starts from the default spots
+    store.setItem('stage-bubble:7', '{"x":10,"y":10}')
+    expect(readSavedBubbles(7, store)).toBeNull()
+    expect(readSavedBubbles(7, null)).toBeNull()
     const full = {
       getItem: (): null => null,
       setItem: (): void => {
         throw new Error('full')
       },
     }
-    expect(() => saveBubble(7, { x: 1, y: 1 }, full)).not.toThrow()
+    const spots = { host: { x: 1, y: 1 }, coHost: { x: 2, y: 2 } }
+    expect(() => saveBubbles(7, spots, full)).not.toThrow()
   })
 })

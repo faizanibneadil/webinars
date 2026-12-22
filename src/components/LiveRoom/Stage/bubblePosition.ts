@@ -5,8 +5,12 @@
  */
 export type BubblePosition = { x: number; y: number }
 
-/** Bottom-right, like a picture-in-picture window */
-export const DEFAULT_BUBBLE: BubblePosition = { x: 100, y: 100 }
+/** Each teacher camera on the stage has its own spot: the host's and a co-host's. */
+export type BubbleSlot = 'host' | 'coHost'
+export type Bubbles = Record<BubbleSlot, BubblePosition>
+
+/** Along the bottom: the host on the left, the co-host on the right */
+export const DEFAULT_BUBBLES: Bubbles = { host: { x: 0, y: 100 }, coHost: { x: 100, y: 100 } }
 
 const clamp = (n: number) => Math.min(100, Math.max(0, n))
 
@@ -15,6 +19,27 @@ export const readBubble = (x: unknown, y: unknown): BubblePosition | null =>
   typeof x === 'number' && typeof y === 'number' && Number.isFinite(x) && Number.isFinite(y)
     ? { x: clamp(x), y: clamp(y) }
     : null
+
+/**
+ * Both spots as plain numbers, the way a class message (which takes no nested objects) and
+ * the teacher's saved copy carry them.
+ */
+export type FlatBubbles = { hostX: number; hostY: number; coHostX: number; coHostY: number }
+
+export const flatBubbles = ({ host, coHost }: Bubbles): FlatBubbles => ({
+  hostX: host.x,
+  hostY: host.y,
+  coHostX: coHost.x,
+  coHostY: coHost.y,
+})
+
+/** Both spots from a message or saved value, or null when it does not hold both. */
+export const readBubbles = (v: unknown): Bubbles | null => {
+  const o = (typeof v === 'object' && v !== null ? v : {}) as Record<string, unknown>
+  const host = readBubble(o.hostX, o.hostY)
+  const coHost = readBubble(o.coHostX, o.coHostY)
+  return host && coHost ? { host, coHost } : null
+}
 
 /** The bubble's position when its centre is at (cx, cy) on a stage box, margin m. */
 export const bubbleAt = (
