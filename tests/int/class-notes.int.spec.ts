@@ -160,6 +160,35 @@ describe('class notes on the server', () => {
     await payload.delete({ collection: 'users', id: leaver.user.id, overrideAccess: true })
     expect((await notesOf(id)).totalDocs).toBe(0)
   })
+
+  it('refuses to delete a student with attendance, and keeps their notes', async () => {
+    const id = await makeClass()
+    const attendee = await makeUser('attendee')
+    actAs(attendee.token)
+    await saveNote(id, 'keep me')
+    await payload.create({
+      collection: 'attendance',
+      data: { student: attendee.user.id, webinar: id, joinedAt: new Date().toISOString() },
+      overrideAccess: true,
+    })
+    const remove = () =>
+      payload.delete({
+        collection: 'users',
+        id: attendee.user.id,
+        overrideAccess: false,
+        user: admin.user,
+      })
+    await expect(remove()).rejects.toThrow('Delete their attendance records first')
+    expect((await notesOf(id)).docs).toMatchObject([{ text: 'keep me' }])
+
+    await payload.delete({
+      collection: 'attendance',
+      where: { student: { equals: attendee.user.id } },
+      overrideAccess: true,
+    })
+    await remove()
+    expect((await notesOf(id)).totalDocs).toBe(0)
+  })
 })
 
 describe('note autosave', () => {

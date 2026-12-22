@@ -11,6 +11,7 @@ import { NAME_MAX_LENGTH, SESSION_SECONDS } from '@/lib/authRules'
 import { deleteOwnNotes } from './hooks/deleteOwnNotes'
 import { enforceRoles } from './hooks/enforceRoles'
 import { keepLastAdmin } from './hooks/keepLastAdmin'
+import { keepUsersWithAttendance } from './hooks/keepUsersWithAttendance'
 import { loginErrors } from './hooks/loginErrors'
 import { settleFirstAdmin } from './hooks/settleFirstAdmin'
 
@@ -114,7 +115,7 @@ export const Users: CollectionConfig = {
     beforeChange: [enforceRoles],
     afterChange: [settleFirstAdmin],
     afterError: [loginErrors],
-    beforeDelete: [keepLastAdmin, deleteOwnNotes],
+    beforeDelete: [keepLastAdmin, keepUsersWithAttendance, deleteOwnNotes],
   },
   versions: false,
 }

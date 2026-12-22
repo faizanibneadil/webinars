@@ -109,7 +109,7 @@ export default async function StudentClassPage({ params }: { params: Promise<{ i
 
             {note?.text?.trim() ? (
               <Panel title="My notes">
-                <p className="prose wrap-anywhere">{note.text}</p>
+                <p className="max-w-[65ch] wrap-anywhere whitespace-pre-wrap">{note.text}</p>
               </Panel>
             ) : null}
 
