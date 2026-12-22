@@ -19,7 +19,13 @@ import { type EditedText, textOnBoard, useBoardPointer } from './useBoardPointer
 import { useBoardWheel } from './useBoardWheel'
 
 /** The board as a teacher has it: the tools and the sheet to draw on. */
-export function BoardEditor({ store }: { store: BoardStore }) {
+export function BoardEditor({
+  store,
+  sheetRef,
+}: {
+  store: BoardStore
+  sheetRef?: React.Ref<HTMLDivElement>
+}) {
   const board = useBoard(store)
   const view = viewOf(board)
   const [history] = useState(() => createBoardHistory(store))
@@ -86,6 +92,7 @@ export function BoardEditor({ store }: { store: BoardStore }) {
       <div className="min-h-0 flex-1">
         <BoardCanvas
           ref={svgRef}
+          sheetRef={sheetRef}
           board={board}
           view={view}
           hiddenId={editing?.id}

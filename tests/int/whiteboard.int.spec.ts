@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { readSavedBoard, saveBoard } from '@/components/LiveRoom/ClassBoard/boardMemory'
 import {
   createBoardOutbox,
+  MAX_TARGETS,
   MESSAGE_CHARS,
   SEND_EVERY_MS,
 } from '@/components/LiveRoom/ClassBoard/boardOutbox'
@@ -13,6 +14,7 @@ import { arrowEnds } from '@/components/Whiteboard/arrowEnds'
 import {
   type Board,
   EMPTY_BOARD,
+  freshBoard,
   isBoardOpen,
   mergeItems,
   shapesOf,
@@ -24,6 +26,7 @@ import type {
   BoardItem,
   BoxShape,
   PencilShape,
+  TextShape,
 } from '@/components/Whiteboard/boardItems'
 import { createBoardStore } from '@/components/Whiteboard/boardStore'
 import { pointAt, zoomAt } from '@/components/Whiteboard/boardView'
@@ -57,6 +60,17 @@ const arrow = (id: string, over: Partial<ArrowShape> = {}, v = 1): ArrowShape =>
   from: '',
   to: '',
   ...over,
+})
+const text = (id: string, x: number, y: number, v = 1): TextShape => ({
+  id,
+  v,
+  kind: 'text',
+  color: 'ink',
+  x,
+  y,
+  w: 40,
+  h: 20,
+  text: 'word',
 })
 const boardOf = (...items: BoardItem[]) => mergeItems(EMPTY_BOARD, items)
 const ids = (b: Board) => shapesOf(b).map((s) => s.id)
@@ -135,6 +149,36 @@ describe('arrows', () => {
     expect(drawn).toMatchObject({ from: 'a', to: 'b', color: 'red' })
   })
 
+  it('hold the box, not the text written in it, and the text moves with its box', () => {
+    const store = createBoardStore()
+    store.receive([a, b, text('ta', 30, 40), text('tb', 330, 40), text('far', 700, 40)])
+    const history = createBoardHistory(store)
+    const start = { store, history, color: 'ink' as const, unit: 1 }
+    history.begin()
+    drawArrow({ ...start, at: { x: 50, y: 50 } }).move({ x: 350, y: 50 })
+    const drawn = shapesOf(store.get()).find((s) => s.kind === 'arrow')
+    expect(drawn).toMatchObject({ from: 'a', to: 'b' })
+    history.begin()
+    dragShape('b', { ...start, at: { x: 390, y: 90 } }).move({ x: 390, y: 290 })
+    const y = (id: string) => (store.get().items.get(id) as BoxShape).y
+    expect([y('b'), y('tb'), y('ta'), y('far')]).toEqual([200, 240, 40, 40])
+    history.undo()
+    expect([y('b'), y('tb')]).toEqual([0, 40])
+  })
+
+  it('link two texts in the same box to each other', () => {
+    const store = createBoardStore()
+    store.receive([box('a', 0, 0, 1, { w: 500 }), text('t1', 30, 40), text('t2', 330, 40)])
+    const history = createBoardHistory(store)
+    history.begin()
+    drawArrow({ store, history, color: 'ink', at: { x: 50, y: 50 }, unit: 1 }).move({
+      x: 350,
+      y: 50,
+    })
+    const drawn = shapesOf(store.get()).find((s) => s.kind === 'arrow')
+    expect(drawn).toMatchObject({ from: 't1', to: 't2' })
+  })
+
   it('stay where they are when a held shape is deleted; undo brings both back', () => {
     const store = createBoardStore()
     store.receive([a, b, held])
@@ -167,6 +211,28 @@ describe('drawing', () => {
     expect(ids(store.get())).toEqual(['a', 'b'])
     history.undo()
     expect(shapesOf(store.get())[0]).toMatchObject({ x: 0, y: 0 })
+  })
+
+  it('clears other screens also when this one is already empty', () => {
+    const store = createBoardStore()
+    const sent: string[] = []
+    store.onEdit((edited) => void sent.push(...edited))
+    createBoardHistory(store).clear()
+    expect(sent).toEqual(['clear'])
+  })
+
+  it('starts a leftover board over, but keeps what was done since', () => {
+    const left = boardOf(
+      box('old', 0, 0, 10),
+      { id: 'view', kind: 'view', x: 900, y: 0, w: 400, v: 11 },
+      { id: 'open', kind: 'open', on: true, v: 12 },
+    )
+    const over = mergeItems(left, freshBoard(20))
+    expect([ids(over), isBoardOpen(over), viewOf(over).x]).toEqual([[], false, 0])
+    // The teacher had opened the board and drawn before the clean-up came
+    const drew = mergeItems(left, [box('new', 0, 0, 22), { id: 'open', kind: 'open', on: true, v: 21 }])
+    const kept = mergeItems(drew, freshBoard(20))
+    expect([ids(kept), isBoardOpen(kept)]).toEqual([['new'], true])
   })
 
   it('picks a line first, then the smallest box around the point', () => {
@@ -251,12 +317,10 @@ describe('sending the board', () => {
   it('answers a wave of newcomers together, in small enough messages, while drawing goes on', async () => {
     const got = createBoardStore()
     const sizes: number[] = []
-    const targets = new Set<string>()
-    let toAll = 0
+    let targets = 0
     const { store, outbox } = setup(async (items, to) => {
       sizes.push(items.length)
-      if (!to) return void toAll++
-      to.forEach((t) => targets.add(t))
+      targets = Math.max(targets, to?.length ?? 0)
       got.receive(readItems(items))
     })
     store.receive(Array.from({ length: 500 }, (_, i) => box(`s${1000 + i}`, i, i)))
@@ -266,11 +330,49 @@ describe('sending the board', () => {
       await vi.advanceTimersByTimeAsync(100)
     }
     await vi.advanceTimersByTimeAsync(3000)
-    expect(targets.size).toBe(300)
+    // So many that it goes to the whole class
+    expect(targets).toBeLessThanOrEqual(MAX_TARGETS)
     expect(ids(got.get()).length).toBeGreaterThanOrEqual(500)
-    expect(toAll).toBeGreaterThan(3)
     expect(sizes.length).toBeLessThan(25)
     expect(Math.max(...sizes)).toBeLessThanOrEqual(MESSAGE_CHARS)
+  })
+
+  it('takes no longer for students who keep arriving than for one, and opens at once', async () => {
+    const shapes = 1000
+    const asked = new Map<string, number>()
+    const opened = new Map<string, number>()
+    const complete = new Map<string, number>()
+    const boards = new Map<string, ReturnType<typeof createBoardStore>>()
+    let fail = false
+    const { store, outbox } = setup(async (items, to) => {
+      if (fail) throw new Error('not connected')
+      for (const p of to ?? []) {
+        boards.get(p)!.receive(readItems(items))
+        const waited = Date.now() - asked.get(p)!
+        const board = boards.get(p)!.get()
+        if (isBoardOpen(board) && !opened.has(p)) opened.set(p, waited)
+        if (shapesOf(board).length === shapes && !complete.has(p)) complete.set(p, waited)
+      }
+    })
+    store.receive(Array.from({ length: shapes }, (_, i) => box(`s${1000 + i}`, i, i)))
+    store.receive([{ id: 'open', kind: 'open', on: true, v: 1 }])
+    const ask = (p: string) => {
+      asked.set(p, Date.now())
+      boards.set(p, createBoardStore())
+      outbox.answer(p)
+    }
+    ask('alone')
+    await vi.advanceTimersByTimeAsync(20_000)
+    for (let i = 0; i < 40; i++) {
+      ask(`p${i}`)
+      await vi.advanceTimersByTimeAsync(500)
+      fail = i === 20 // one lost connection on the way
+    }
+    await vi.advanceTimersByTimeAsync(20_000)
+    expect(complete.size).toBe(41)
+    const slowest = Math.max(...complete.values())
+    expect(slowest).toBeLessThanOrEqual(complete.get('alone')! + 5 * SEND_EVERY_MS)
+    expect(Math.max(...opened.values())).toBeLessThanOrEqual(5 * SEND_EVERY_MS)
   })
 })
 

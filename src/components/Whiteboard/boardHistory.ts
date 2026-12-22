@@ -42,10 +42,9 @@ export function createBoardHistory(store: BoardStore) {
       store.edit([{ id, kind: 'gone' }])
     },
     clear: () => {
-      const shapes = shapesOf(store.get())
-      if (!shapes.length) return
+      // Also when the board is empty here: another screen may still show something
       begin()
-      shapes.forEach((s) => remember(s.id))
+      shapesOf(store.get()).forEach((s) => remember(s.id))
       store.edit([{ id: 'clear', kind: 'clear' }])
     },
     undo: () => {

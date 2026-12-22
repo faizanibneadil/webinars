@@ -13,6 +13,7 @@ import { useCallback, useEffect, useState } from 'react'
 
 import { errorText } from './roomUtils'
 import type { ToastFn } from './Room/Toasts'
+import { tryBroadcast } from './tryBroadcast'
 import { MSG_ADMIT_STATE, MSG_ADMIT_SYNC, PRESENTERS, isPresenterPreset } from './types'
 import {
   type Meeting,
@@ -57,17 +58,16 @@ export function useAdmission({
     (change: { add?: string[]; remove?: string[] }, target?: string[]) => {
       const others = target ?? presenterPeerIds(meeting)
       if (!others.length) return
-      void meeting.participants
-        .broadcastMessage(
-          MSG_ADMIT_STATE,
-          // Payload values must be flat, so the lists travel as JSON text
-          {
-            add: JSON.stringify(change.add ?? []),
-            remove: JSON.stringify(change.remove ?? []),
-          },
-          { participantIds: others },
-        )
-        .catch((): undefined => undefined)
+      void tryBroadcast(
+        meeting,
+        MSG_ADMIT_STATE,
+        // Payload values must be flat, so the lists travel as JSON text
+        {
+          add: JSON.stringify(change.add ?? []),
+          remove: JSON.stringify(change.remove ?? []),
+        },
+        { participantIds: others },
+      )
     },
     [meeting],
   )
@@ -118,9 +118,7 @@ export function useAdmission({
   // A teacher who joins (or reloads) asks the others whom they admitted
   useEffect(() => {
     if (!presenter) return
-    void meeting.participants
-      .broadcastMessage(MSG_ADMIT_SYNC, { at: Date.now() }, PRESENTERS)
-      .catch((): undefined => undefined)
+    void tryBroadcast(meeting, MSG_ADMIT_SYNC, { at: Date.now() }, PRESENTERS)
   }, [meeting, presenter])
 
   /* ---------- actions ---------- */
