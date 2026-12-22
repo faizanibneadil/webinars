@@ -7,7 +7,7 @@ import { deviceErrorText } from './roomUtils'
 import type { ToastFn } from './Room/Toasts'
 import { type Meeting, useMeetingEvent } from './useMeeting'
 
-/** Room-level SDK events: leaving, reconnects, device errors, autoplay and hands. */
+/** Room-level SDK events: leaving, reconnects, device errors, autoplay, hands and recording. */
 export function useRoomEvents({
   meeting,
   presenter,
@@ -78,5 +78,17 @@ export function useRoomEvents({
     useCallback(() => {
       if (presenter) toast('A student raised their hand.')
     }, [presenter, toast]),
+  )
+
+  // Also when nobody pressed Stop, so a teacher knows to press Record again
+  useMeetingEvent(
+    presenter ? meeting.recording : null,
+    'recordingUpdate',
+    useCallback(
+      (state: string) => {
+        if (state === 'IDLE') toast('Recording has stopped.')
+      },
+      [toast],
+    ),
   )
 }

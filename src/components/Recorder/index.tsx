@@ -24,8 +24,8 @@ export function Recorder({ room, mock }: { room: RecorderClass; mock: boolean })
   }, [room, mock])
 
   return (
-    // The stage has round corners in the room; a video has none
-    <div className="fixed inset-0 flex bg-board-2 *:rounded-none">
+    // The stage and the whiteboard's sheet have round corners in the room; a video has none
+    <div className="fixed inset-0 flex bg-board-2 *:rounded-none **:data-[slot=board-sheet]:rounded-none">
       {meeting ? (
         <MeetingProvider value={meeting}>
           <RecordedStage meeting={meeting} room={room} />

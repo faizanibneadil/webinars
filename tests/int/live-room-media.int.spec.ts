@@ -1,6 +1,9 @@
-import { describe, expect, it } from 'vitest'
+import { EventEmitter } from 'node:events'
+
+import { describe, expect, it, vi } from 'vitest'
 
 import { SCREENSHARE_CONSTRAINTS, isAutoplayBlock, tuneSenders } from '@/components/LiveRoom/media'
+import { warnIfNotRecording } from '@/components/LiveRoom/Room/warnIfNotRecording'
 import type { Meeting } from '@/components/LiveRoom/useMeeting'
 
 type Enc = Record<string, unknown>
@@ -91,5 +94,21 @@ describe('live room media', () => {
     expect(isAutoplayBlock({ name: 'NotAllowedError' })).toBe(true)
     expect(isAutoplayBlock({ name: 'AbortError' })).toBe(false)
     expect(isAutoplayBlock(null)).toBe(false)
+  })
+
+  it('Record: warns the teacher when filming never begins, and only then', () => {
+    vi.useFakeTimers()
+    const recording = Object.assign(new EventEmitter(), { recordingState: 'IDLE' })
+    const toast = vi.fn()
+    warnIfNotRecording({ recording } as unknown as Meeting, toast)
+    recording.emit('recordingUpdate', 'RECORDING')
+    vi.advanceTimersByTime(5 * 60_000)
+    expect(toast).not.toHaveBeenCalled()
+
+    warnIfNotRecording({ recording } as unknown as Meeting, toast)
+    vi.advanceTimersByTime(5 * 60_000)
+    expect(toast).toHaveBeenCalledOnce()
+    expect(recording.listenerCount('recordingUpdate')).toBe(0)
+    vi.useRealTimers()
   })
 })
