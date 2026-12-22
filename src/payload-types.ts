@@ -162,6 +162,7 @@ export interface Config {
     webinars: Webinar;
     enrollments: Enrollment;
     attendance: Attendance;
+    'class-notes': ClassNote;
     'webhook-deliveries': WebhookDelivery;
     'recording-imports': RecordingImport;
     'realtime-participants': RealtimeParticipant;
@@ -179,6 +180,7 @@ export interface Config {
     webinars: WebinarsSelect<false> | WebinarsSelect<true>;
     enrollments: EnrollmentsSelect<false> | EnrollmentsSelect<true>;
     attendance: AttendanceSelect<false> | AttendanceSelect<true>;
+    'class-notes': ClassNotesSelect<false> | ClassNotesSelect<true>;
     'webhook-deliveries': WebhookDeliveriesSelect<false> | WebhookDeliveriesSelect<true>;
     'recording-imports': RecordingImportsSelect<false> | RecordingImportsSelect<true>;
     'realtime-participants': RealtimeParticipantsSelect<false> | RealtimeParticipantsSelect<true>;
@@ -475,6 +477,26 @@ export interface Attendance {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "class-notes".
+ */
+export interface ClassNote {
+  id: number;
+  student: number | User;
+  webinar: number | Webinar;
+  text?: string | null;
+  createdBy?: {
+    relationTo: 'users';
+    value: number | User;
+  } | null;
+  updatedBy?: {
+    relationTo: 'users';
+    value: number | User;
+  } | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "webhook-deliveries".
  */
 export interface WebhookDelivery {
@@ -597,6 +619,10 @@ export interface PayloadLockedDocument {
     | ({
         relationTo: 'attendance';
         value: number | Attendance;
+      } | null)
+    | ({
+        relationTo: 'class-notes';
+        value: number | ClassNote;
       } | null)
     | ({
         relationTo: 'webhook-deliveries';
@@ -822,6 +848,19 @@ export interface AttendanceSelect<T extends boolean = true> {
   joinedAt?: T;
   leftAt?: T;
   peerId?: T;
+  createdBy?: T;
+  updatedBy?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "class-notes_select".
+ */
+export interface ClassNotesSelect<T extends boolean = true> {
+  student?: T;
+  webinar?: T;
+  text?: T;
   createdBy?: T;
   updatedBy?: T;
   updatedAt?: T;

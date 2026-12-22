@@ -8,6 +8,7 @@ import { checkIsAdmin } from '@/access/utilities'
 import { removeTeacherEndpoint } from '@/endpoints/removeTeacher'
 import { NAME_MAX_LENGTH, SESSION_SECONDS } from '@/lib/authRules'
 
+import { deleteOwnNotes } from './hooks/deleteOwnNotes'
 import { enforceRoles } from './hooks/enforceRoles'
 import { keepLastAdmin } from './hooks/keepLastAdmin'
 import { loginErrors } from './hooks/loginErrors'
@@ -113,7 +114,7 @@ export const Users: CollectionConfig = {
     beforeChange: [enforceRoles],
     afterChange: [settleFirstAdmin],
     afterError: [loginErrors],
-    beforeDelete: [keepLastAdmin],
+    beforeDelete: [keepLastAdmin, deleteOwnNotes],
   },
   versions: false,
 }

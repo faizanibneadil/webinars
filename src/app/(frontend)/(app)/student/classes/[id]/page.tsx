@@ -11,12 +11,14 @@ import { EmptyState } from '@/components/ui/EmptyState'
 import { IconRecording } from '@/components/ui/icons'
 import { PageHeader } from '@/components/ui/PageHeader'
 import { Panel } from '@/components/ui/Panel'
+import { getRequest } from '@/lib/request'
 import { getMyEnrollments } from '@/utilities/getMyEnrollments'
 import { canJoinClass } from '@/utilities/canJoinClass'
 import { enrollState } from '@/utilities/enrollState'
 import { findClasses } from '@/utilities/findClasses'
 import { findRecordings } from '@/utilities/findRecordings'
 import { missedOpenClass } from '@/utilities/missedOpenClass'
+import { findMyNote } from '@/utilities/findMyNote'
 import { findMyAttendance } from '@/utilities/findMyAttendance'
 import { formatMinutes } from '@/utilities/formatMinutes'
 import { isSoon } from '@/utilities/isSoon'
@@ -49,11 +51,12 @@ export default async function StudentClassPage({ params }: { params: Promise<{ i
   const state = enrollState('webinar', w, mine)
   const hostId = parseRelId(w.host)
   const coHostIds = (w.coHosts ?? []).map(parseRelId)
-  const [recordings, attendance, people, missed] = await Promise.all([
+  const [recordings, attendance, people, missed, note] = await Promise.all([
     canJoin ? findRecordings(payload, user, { webinarId: w.id }) : Promise.resolve([]),
     w.features?.attendance ? findMyAttendance(payload, user) : Promise.resolve([]),
     getPeople([hostId, ...coHostIds]),
     canJoin ? missedOpenClass(user, w) : Promise.resolve(false),
+    getRequest(user).then((req) => findMyNote(req, w.id)),
   ])
   const myTime = attendance.find((a) => a.webinar.id === w.id)
 
@@ -103,6 +106,12 @@ export default async function StudentClassPage({ params }: { params: Promise<{ i
                 <p className="panel-note-inline">The teacher has not added a description.</p>
               )}
             </Panel>
+
+            {note?.text?.trim() ? (
+              <Panel title="My notes">
+                <p className="prose wrap-anywhere">{note.text}</p>
+              </Panel>
+            ) : null}
 
             {canJoin ? (
               <Panel title="Recordings" flush>

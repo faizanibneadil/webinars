@@ -14,6 +14,7 @@ import {
   syncClassRecordings,
 } from './live'
 import { setRecordingVisibility, uploadImage } from './media'
+import { loadNote, saveNote } from './notes'
 import { removeTeacher, requestTeacherAccess, setTeacherStatus } from './users'
 import { deleteWebinar, saveWebinar, setWebinarStatus } from './webinars'
 
@@ -44,6 +45,7 @@ export const serverActions = {
     setRecording,
     syncRecordings: syncClassRecordings,
   },
+  notes: { load: loadNote, save: saveNote },
   directory: { searchPeople },
 }
 

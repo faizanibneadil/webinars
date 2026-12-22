@@ -2,6 +2,7 @@
 
 import React from 'react'
 
+import { useNoteStore } from './Notes/useNoteStore'
 import { Room } from './Room'
 import { Lobby } from './RoomScreen/Lobby'
 import { OutScreen } from './RoomScreen/OutScreen'
@@ -35,6 +36,9 @@ export function LiveRoom({
     mock,
   })
 
+  // Here and not in the room, so the notes outlive a reconnect
+  const notes = useNoteStore(room.id)
+
   if (phase.kind === 'room') {
     return (
       <Room
@@ -42,6 +46,7 @@ export function LiveRoom({
         room={room}
         role={role}
         mock={mock}
+        notes={notes}
         onExit={onExit}
         notice={phase.notice}
       />

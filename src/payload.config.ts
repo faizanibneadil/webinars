@@ -14,6 +14,7 @@ import { Courses } from './collections/Courses'
 import { Webinars } from './collections/Webinars'
 import { Enrollments } from './collections/Enrollments'
 import { Attendance } from './collections/Attendance'
+import { ClassNotes } from './collections/ClassNotes'
 import { RecordingImports } from './collections/RecordingImports'
 import { WebhookDeliveries } from './collections/WebhookDeliveries'
 import { RealtimeParticipants } from './collections/RealtimeParticipants'
@@ -84,6 +85,7 @@ export default buildConfig({
     Webinars,
     Enrollments,
     Attendance,
+    ClassNotes,
     WebhookDeliveries,
     RecordingImports,
     RealtimeParticipants,
