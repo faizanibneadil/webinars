@@ -1,6 +1,7 @@
 import type { CollectionBeforeChangeHook } from 'payload'
 
 import { checkIsAdmin } from '@/access/utilities'
+import { addedIds } from '@/utilities/addedIds'
 import { assertStudents } from '@/utilities/assertStudents'
 import { assertTeachers } from '@/utilities/assertTeachers'
 import { canManageCourse } from '@/utilities/canManageCourse'
@@ -32,12 +33,13 @@ export const enforceWebinar: CollectionBeforeChangeHook = async ({
   if (data.coHosts !== undefined) {
     const coHosts = toIds(data.coHosts).filter((id) => id !== host)
     data.coHosts = coHosts
-    await assertTeachers(req, 'webinars', 'coHosts', coHosts)
+    await assertTeachers(req, 'webinars', 'coHosts', addedIds(coHosts, originalDoc?.coHosts))
   }
 
   if (data.selectedStudents !== undefined) {
     data.selectedStudents = [...new Set(toIds(data.selectedStudents))]
-    await assertStudents(req, 'webinars', data.selectedStudents)
+    const added = addedIds(data.selectedStudents, originalDoc?.selectedStudents)
+    await assertStudents(req, 'webinars', added)
   }
 
   // Whole minutes only

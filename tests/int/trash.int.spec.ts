@@ -18,6 +18,10 @@ const { deleteWebinar, saveWebinar } = await import('@/actions/webinars')
 const { findWebinarByMeeting } = await import('@/lib/realtimekit/webhook/findWebinarByMeeting')
 const { activeEnrollmentWhere } = await import('@/utilities/activeEnrollmentWhere')
 const { getPeople } = await import('@/utilities/getPeople')
+const { getMyWebinars } = await import('@/utilities/getMyWebinars')
+const { getMyCourses } = await import('@/utilities/getMyCourses')
+const { webinarToForm } = await import('@/collections/Webinars/utilities/webinarToForm')
+const { courseToForm } = await import('@/collections/Courses/utilities/courseToForm')
 
 const prefix = `trash_${Date.now()}_`
 type Slug = 'webinars' | 'courses' | 'enrollments' | 'media' | 'attendance' | 'users'
@@ -71,6 +75,13 @@ const inTrash = async (collection: Slug, id: number) => {
 }
 const isVisible = async (collection: Slug, id: number, p: Person) =>
   (await payload.count({ collection, where: { id: { equals: id } }, ...as(p) })).totalDocs === 1
+const trash = (collection: Slug, id: number, p: Person) =>
+  payload.update({
+    collection,
+    id,
+    data: { deletedAt: new Date().toISOString() } as never,
+    ...as(p),
+  })
 const restore = (collection: Slug, id: number, p: Person) =>
   payload.update({ collection, id, trash: true, data: { deletedAt: null } as never, ...as(p) })
 const destroy = (collection: Slug, id: number, p: Person) =>
@@ -189,7 +200,107 @@ describe('accounts in the trash', () => {
   })
 })
 
+describe('edit forms and people who are gone', () => {
+  it('the edit forms keep trashed students, co-hosts and thumbnail, also for an admin', async () => {
+    const coHost = await makeUser('cohost', { role: 'teacher', teacherStatus: 'approved' })
+    const gone = await makeUser('picked')
+    const image = await payload.db.create({
+      collection: 'media',
+      data: { alt: 'thumb', filename: `${prefix}t.png`, mimeType: 'image/png', isPublic: true },
+    })
+    const imageId = Number(image.id)
+    made.push({ collection: 'media', id: imageId })
+    const picks = {
+      accessMode: 'selected',
+      thumbnail: imageId,
+      selectedStudents: [gone.user.id, student.user.id],
+      coHosts: [coHost.user.id],
+    }
+    const classId = await makeClass(picks)
+    const courseId = await create('courses', {
+      title: `${prefix}picks`,
+      teacher: teacher.user.id,
+      ...picks,
+    })
+    for (const { user } of [gone, coHost]) await trash('users', user.id, admin)
+    await trash('media', imageId, admin)
+
+    for (const p of [admin, teacher]) {
+      actAs(p.token)
+      const [webinar] = await getMyWebinars(p.user, { extra: { id: { equals: classId } } })
+      const course = (await getMyCourses(p.user)).find((c) => c.id === courseId)
+      for (const form of [await webinarToForm(webinar!), await courseToForm(course!)]) {
+        expect(form.selectedStudents.map((s) => s.id)).toEqual(picks.selectedStudents)
+        expect(form.selectedStudents[0]?.name).toBe('picked')
+        expect(form.coHosts.map((c) => c.id)).toEqual(picks.coHosts)
+        expect(form.thumbnail?.id).toBe(imageId)
+      }
+    }
+    // But nobody can newly pick a trashed account
+    const other = await makeClass()
+    const add = { selectedStudents: [gone.user.id] }
+    await expect(
+      payload.update({ collection: 'webinars', id: other, data: add, ...as(admin) }),
+    ).rejects.toThrow('selectedStudents')
+  })
+
+  it('a class and a course can be deleted and restored after their people changed role', async () => {
+    const former = await makeUser('former', { role: 'teacher', teacherStatus: 'approved' })
+    const promoted = await makeUser('promoted')
+    const people = { coHosts: [former.user.id], selectedStudents: [promoted.user.id] }
+    const classId = await makeClass({ accessMode: 'selected', ...people })
+    const courseId = await create('courses', {
+      title: `${prefix}roles`,
+      accessMode: 'selected',
+      teacher: former.user.id,
+      selectedStudents: people.selectedStudents,
+    })
+    const setStatus = (p: Person, teacherStatus: 'approved' | 'removed') =>
+      payload.update({
+        collection: 'users',
+        id: p.user.id,
+        data: { teacherStatus },
+        ...as(admin),
+      })
+    await setStatus(former, 'removed')
+    await setStatus(promoted, 'approved')
+
+    await trash('webinars', classId, teacher)
+    await restore('webinars', classId, admin)
+    await trash('courses', courseId, admin)
+    await restore('courses', courseId, admin)
+    expect(await inTrash('webinars', classId)).toBe(false)
+    expect(await inTrash('courses', courseId)).toBe(false)
+  })
+})
+
 describe('classes, courses, requests and files in the trash', () => {
+  it('a saved file cannot be replaced by another one', async () => {
+    const file = (name: string) => ({
+      name,
+      data: Buffer.from('hello'),
+      mimetype: 'text/plain',
+      size: 5,
+    })
+    const doc = await payload.create({
+      collection: 'media',
+      data: { alt: 'file' },
+      file: file(`${prefix}a.txt`),
+      ...as(teacher),
+    })
+    made.push({ collection: 'media', id: doc.id })
+    const update = (extra: object) =>
+      payload.update({
+        collection: 'media',
+        id: doc.id,
+        data: { alt: 'renamed' },
+        ...extra,
+        ...as(teacher),
+      })
+    await expect(update({ file: file(`${prefix}b.txt`) })).rejects.toThrow()
+    expect(await update({})).toMatchObject({ alt: 'renamed', filename: doc.filename })
+  })
+
   it('a deleted class disappears for everyone, keeps its records, and comes back whole', async () => {
     const id = await makeClass({ meetingId: `${prefix}meeting` })
     const attendance = await create('attendance', {
