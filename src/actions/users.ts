@@ -2,6 +2,7 @@
 
 import { type ActionResult, fail, ok } from '@/lib/actionResult'
 import type { User } from '@/payload-types'
+import { moveToTrash } from '@/utilities/moveToTrash'
 import { type RemoveTeacherData, removeTeacherAccess } from '@/services/teachers'
 
 import { runAction, validId } from './context'
@@ -30,6 +31,14 @@ export async function requestTeacherAccess(): Promise<ActionResult<UserStatus>> 
       req,
     })
     return ok(statusOf(user))
+  })
+}
+
+/** A student deletes their own account: it goes to the trash and can no longer log in. */
+export async function deleteMyAccount(): Promise<ActionResult<null>> {
+  return runAction(async (req) => {
+    await moveToTrash(req, 'users', req.user.id)
+    return ok(null)
   })
 }
 

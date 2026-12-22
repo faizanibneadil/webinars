@@ -3,6 +3,8 @@ import type { CollectionConfig } from 'payload'
 import { isAdminField } from '@/access/isAdminField'
 import { isAdminOrApprovedTeacher } from '@/access/isAdminOrApprovedTeacher'
 import { isAdminOrOwner } from '@/access/isAdminOrOwner'
+import { trashOrAdminDelete } from '@/access/trashOrAdminDelete'
+import { trashForAdminsOnly } from '@/hooks/trashForAdminsOnly'
 
 import { canReadMedia } from './access/canReadMedia'
 import { canUpdateMedia } from './access/canUpdateMedia'
@@ -11,16 +13,18 @@ import { mediaCacheHeaders } from './utilities/mediaCacheHeaders'
 
 export const Media: CollectionConfig = {
   slug: 'media',
+  trash: true,
   access: {
     read: canReadMedia,
     create: isAdminOrApprovedTeacher,
     update: canUpdateMedia,
-    delete: isAdminOrOwner('owner'),
+    delete: trashOrAdminDelete(isAdminOrOwner('owner')),
   },
   admin: {
     defaultColumns: ['filename', 'alt', 'owner', 'webinar', 'showToStudents', 'createdAt'],
   },
   hooks: {
+    beforeOperation: [trashForAdminsOnly],
     beforeChange: [enforceMedia],
   },
   fields: [

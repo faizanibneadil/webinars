@@ -10,6 +10,7 @@ import { EmptyState } from '@/components/ui/EmptyState'
 import { IconInbox } from '@/components/ui/icons'
 import { PageHeader } from '@/components/ui/PageHeader'
 import { getRequest } from '@/lib/request'
+import { activeEnrollmentWhere } from '@/utilities/activeEnrollmentWhere'
 import { requireTeacher } from '@/utilities/requireTeacher'
 import { getPayloadClient } from '@/utilities/getPayloadClient'
 import { parseRelId } from '@/utilities/parseRelId'
@@ -42,7 +43,13 @@ export default async function RequestsPage({
   const res = await payload.find({
     collection: 'enrollments',
     // Leave out this user's own requests as a student
-    where: { and: [{ status: { equals: tab } }, { student: { not_equals: user.id } }] },
+    where: {
+      and: [
+        { status: { equals: tab } },
+        { student: { not_equals: user.id } },
+        activeEnrollmentWhere(user),
+      ],
+    },
     sort: tab === 'pending' ? 'createdAt' : '-updatedAt',
     limit: 200,
     depth: 1,

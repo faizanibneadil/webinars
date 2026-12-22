@@ -13,6 +13,7 @@ import { findMyUpcoming } from '@/utilities/findMyUpcoming'
 import { coursePreview } from '@/utilities/coursePreview'
 import { findRecordings } from '@/utilities/findRecordings'
 import { findMyAttendance } from '@/utilities/findMyAttendance'
+import { trashAs } from '../helpers/trash'
 
 // Data helpers behind the student pages (/student).
 
@@ -160,7 +161,7 @@ describe('student pages data', () => {
     expect(canJoinClass(enrollClass, mine)).toBe(false)
 
     // A pending request can be taken back by the student
-    await payload.delete({ collection: 'enrollments', id: req.id, user: s1, overrideAccess: false })
+    await trashAs(payload, s1, 'enrollments', req.id)
     mine = await getMyEnrollments(payload, s1)
     expect(enrollState('webinar', enrollClass, mine)).toBe('none')
 

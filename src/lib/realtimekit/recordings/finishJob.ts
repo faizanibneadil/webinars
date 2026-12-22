@@ -17,7 +17,13 @@ export const finishJob = async (
   let mediaId = raced?.id
   if (!mediaId) {
     const webinar = (await payload
-      .findByID({ collection: 'webinars', id: webinarId, depth: 0, overrideAccess: true })
+      .findByID({
+        collection: 'webinars',
+        id: webinarId,
+        depth: 0,
+        trash: true,
+        overrideAccess: true,
+      })
       .catch((): null => null)) as Webinar | null
     if (!webinar) {
       await updateJob(payload, job.id, {

@@ -2,6 +2,7 @@
 
 import { type ActionResult, fail, ok } from '@/lib/actionResult'
 import type { Course } from '@/payload-types'
+import { moveToTrash } from '@/utilities/moveToTrash'
 
 import { runAction, validId } from './context'
 
@@ -51,18 +52,12 @@ export async function saveCourse(
   })
 }
 
+/** Moves a course to the trash. */
 export async function deleteCourse(id: number): Promise<ActionResult<null>> {
   return runAction(async (req) => {
     const courseId = validId(id)
     if (!courseId) return fail(404, 'Not Found')
-    await req.payload.delete({
-      collection: 'courses',
-      id: courseId,
-      depth: 0,
-      overrideAccess: false,
-      user: req.user,
-      req,
-    })
+    await moveToTrash(req, 'courses', courseId)
     return ok(null)
   })
 }

@@ -1,0 +1,48 @@
+import { MigrateUpArgs, MigrateDownArgs, sql } from '@payloadcms/db-d1-sqlite'
+
+export async function up({ db, payload, req }: MigrateUpArgs): Promise<void> {
+  await db.run(sql`DROP INDEX \`student_webinar_idx\`;`)
+  await db.run(sql`DROP INDEX \`student_course_idx\`;`)
+  await db.run(sql`ALTER TABLE \`enrollments\` ADD \`deleted_at\` text;`)
+  await db.run(sql`CREATE INDEX \`enrollments_deleted_at_idx\` ON \`enrollments\` (\`deleted_at\`);`)
+  await db.run(sql`CREATE UNIQUE INDEX \`enrollments_one_per_webinar_idx\` ON \`enrollments\` (\`student_id\`,\`webinar_id\`) WHERE deleted_at IS NULL;`)
+  await db.run(sql`CREATE UNIQUE INDEX \`enrollments_one_per_course_idx\` ON \`enrollments\` (\`student_id\`,\`course_id\`) WHERE deleted_at IS NULL;`)
+  await db.run(sql`DROP INDEX \`student_webinar_1_idx\`;`)
+  await db.run(sql`CREATE UNIQUE INDEX \`student_webinar_idx\` ON \`class_notes\` (\`student_id\`,\`webinar_id\`);`)
+  await db.run(sql`ALTER TABLE \`users\` ADD \`deleted_at\` text;`)
+  await db.run(sql`CREATE INDEX \`users_deleted_at_idx\` ON \`users\` (\`deleted_at\`);`)
+  await db.run(sql`ALTER TABLE \`media\` ADD \`deleted_at\` text;`)
+  await db.run(sql`CREATE INDEX \`media_deleted_at_idx\` ON \`media\` (\`deleted_at\`);`)
+  await db.run(sql`ALTER TABLE \`_media_v\` ADD \`version_deleted_at\` text;`)
+  await db.run(sql`CREATE INDEX \`_media_v_version_version_deleted_at_idx\` ON \`_media_v\` (\`version_deleted_at\`);`)
+  await db.run(sql`ALTER TABLE \`courses\` ADD \`deleted_at\` text;`)
+  await db.run(sql`CREATE INDEX \`courses_deleted_at_idx\` ON \`courses\` (\`deleted_at\`);`)
+  await db.run(sql`ALTER TABLE \`webinars\` ADD \`deleted_at\` text;`)
+  await db.run(sql`CREATE INDEX \`webinars_deleted_at_idx\` ON \`webinars\` (\`deleted_at\`);`)
+  await db.run(sql`ALTER TABLE \`attendance\` ADD \`deleted_at\` text;`)
+  await db.run(sql`CREATE INDEX \`attendance_deleted_at_idx\` ON \`attendance\` (\`deleted_at\`);`)
+}
+
+export async function down({ db, payload, req }: MigrateDownArgs): Promise<void> {
+  // First: the enrollments index below takes the name student_webinar_idx back
+  await db.run(sql`DROP INDEX \`student_webinar_idx\`;`)
+  await db.run(sql`CREATE UNIQUE INDEX \`student_webinar_1_idx\` ON \`class_notes\` (\`student_id\`,\`webinar_id\`);`)
+  await db.run(sql`DROP INDEX \`users_deleted_at_idx\`;`)
+  await db.run(sql`ALTER TABLE \`users\` DROP COLUMN \`deleted_at\`;`)
+  await db.run(sql`DROP INDEX \`media_deleted_at_idx\`;`)
+  await db.run(sql`ALTER TABLE \`media\` DROP COLUMN \`deleted_at\`;`)
+  await db.run(sql`DROP INDEX \`_media_v_version_version_deleted_at_idx\`;`)
+  await db.run(sql`ALTER TABLE \`_media_v\` DROP COLUMN \`version_deleted_at\`;`)
+  await db.run(sql`DROP INDEX \`courses_deleted_at_idx\`;`)
+  await db.run(sql`ALTER TABLE \`courses\` DROP COLUMN \`deleted_at\`;`)
+  await db.run(sql`DROP INDEX \`webinars_deleted_at_idx\`;`)
+  await db.run(sql`ALTER TABLE \`webinars\` DROP COLUMN \`deleted_at\`;`)
+  await db.run(sql`DROP INDEX \`enrollments_deleted_at_idx\`;`)
+  await db.run(sql`DROP INDEX \`enrollments_one_per_webinar_idx\`;`)
+  await db.run(sql`DROP INDEX \`enrollments_one_per_course_idx\`;`)
+  await db.run(sql`CREATE UNIQUE INDEX \`student_webinar_idx\` ON \`enrollments\` (\`student_id\`,\`webinar_id\`);`)
+  await db.run(sql`CREATE UNIQUE INDEX \`student_course_idx\` ON \`enrollments\` (\`student_id\`,\`course_id\`);`)
+  await db.run(sql`ALTER TABLE \`enrollments\` DROP COLUMN \`deleted_at\`;`)
+  await db.run(sql`DROP INDEX \`attendance_deleted_at_idx\`;`)
+  await db.run(sql`ALTER TABLE \`attendance\` DROP COLUMN \`deleted_at\`;`)
+}

@@ -1,17 +1,21 @@
 import type { CollectionConfig } from 'payload'
 
 import { isAdminOrApprovedTeacher } from '@/access/isAdminOrApprovedTeacher'
+import { trashOrAdminDelete } from '@/access/trashOrAdminDelete'
 import { isStaffOfDoc } from '@/utilities/isStaffOfDoc'
 import { accessModeField } from '@/fields/accessModeField'
 import { selectedStudentsField } from '@/fields/selectedStudentsField'
 import { removeReplacedImages } from '@/hooks/removeReplacedImages'
 import { revalidateLanding } from '@/hooks/revalidateLanding'
+import { trashForAdminsOnly } from '@/hooks/trashForAdminsOnly'
 
 import { canDeleteWebinar } from './access/canDeleteWebinar'
 import { canReadWebinar } from './access/canReadWebinar'
 import { canUpdateWebinar } from './access/canUpdateWebinar'
+import { blockTrashWhileLive } from './hooks/blockTrashWhileLive'
 import { cleanUpBeforeDelete } from './hooks/cleanUpBeforeDelete'
 import { closeMeetingAfterDelete } from './hooks/closeMeetingAfterDelete'
+import { closeMeetingAfterTrash } from './hooks/closeMeetingAfterTrash'
 import { createMeetingWhenScheduled } from './hooks/createMeetingWhenScheduled'
 import { enforceWebinar } from './hooks/enforceWebinar'
 import { setDefaultAccessMode } from './hooks/setDefaultAccessMode'
@@ -22,6 +26,7 @@ import { webinarEndpoints } from '@/endpoints/realtimekit/webinarEndpoints'
 
 export const Webinars: CollectionConfig = {
   slug: 'webinars',
+  trash: true,
   admin: {
     useAsTitle: 'title',
     defaultColumns: ['title', 'startTime', 'status', 'host', 'course'],
@@ -30,7 +35,7 @@ export const Webinars: CollectionConfig = {
     read: canReadWebinar,
     create: isAdminOrApprovedTeacher,
     update: canUpdateWebinar,
-    delete: canDeleteWebinar,
+    delete: trashOrAdminDelete(canDeleteWebinar),
   },
   fields: [
     { name: 'title', type: 'text', required: true },
@@ -146,10 +151,16 @@ export const Webinars: CollectionConfig = {
     },
   ],
   hooks: {
+    beforeOperation: [trashForAdminsOnly],
     beforeValidate: [setDefaultAccessMode],
-    beforeChange: [enforceWebinar],
+    beforeChange: [blockTrashWhileLive, enforceWebinar],
     beforeDelete: [cleanUpBeforeDelete],
-    afterChange: [createMeetingWhenScheduled, removeReplacedImages, revalidateLanding],
+    afterChange: [
+      createMeetingWhenScheduled,
+      closeMeetingAfterTrash,
+      removeReplacedImages,
+      revalidateLanding,
+    ],
     afterDelete: [closeMeetingAfterDelete, revalidateLanding],
   },
   endpoints: webinarEndpoints,

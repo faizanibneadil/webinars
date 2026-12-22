@@ -2,6 +2,7 @@ import type { Access, Where } from 'payload'
 
 import { checkIsAdmin } from '@/access/utilities'
 import { getAccessScope } from '@/utilities/getAccessScope'
+import { notInTrashWhere } from '@/utilities/notInTrashWhere'
 import { recordingStudentWhereAt } from '@/utilities/recordingStudentWhereAt'
 import { webinarStaffWhereAt } from '@/utilities/webinarStaffWhereAt'
 
@@ -13,8 +14,12 @@ import { webinarStaffWhereAt } from '@/utilities/webinarStaffWhereAt'
 //     (recordingStudentWhere): classes open to everyone -> only students who joined the
 //     class; classes for specific students -> every student allowed into the class
 //   - anyone, for files marked "Public image" (thumbnails); never for webinar recordings
+//
+// Files in the trash are for admins only (Payload does not check that for file downloads).
+const publicWhere: Where = { and: [notInTrashWhere, { isPublic: { equals: true } }] }
+
 export const canReadMedia: Access = async ({ req, data, isReadingStaticFile }) => {
-  if (!req.user) return { isPublic: { equals: true } }
+  if (!req.user) return publicWhere
   if (checkIsAdmin(req.user)) return true
 
   // A file download (/api/media/file/<name>): public images are by far the most common
@@ -29,7 +34,7 @@ export const canReadMedia: Access = async ({ req, data, isReadingStaticFile }) =
       req,
     })
     if (!file) return false
-    if (file.isPublic) return { isPublic: { equals: true } }
+    if (file.isPublic) return publicWhere
   }
 
   // The webinar rules are applied through the `webinar` relationship (a join), so no list
@@ -40,5 +45,5 @@ export const canReadMedia: Access = async ({ req, data, isReadingStaticFile }) =
   if (staff) parts.push(staff)
   const student = recordingStudentWhereAt(scope, 'webinar')
   if (student) parts.push({ and: [{ showToStudents: { equals: true } }, student] })
-  return { or: parts }
+  return { and: [notInTrashWhere, { or: parts }] }
 }

@@ -2,6 +2,7 @@
 
 import { type ActionResult, fail, ok } from '@/lib/actionResult'
 import type { Enrollment } from '@/payload-types'
+import { moveToTrash } from '@/utilities/moveToTrash'
 
 import { runAction, validId } from './context'
 
@@ -35,14 +36,7 @@ export async function withdrawEnrollment(id: number): Promise<ActionResult<null>
   return runAction(async (req) => {
     const enrollmentId = validId(id)
     if (!enrollmentId) return fail(404, 'Not Found')
-    await req.payload.delete({
-      collection: 'enrollments',
-      id: enrollmentId,
-      depth: 0,
-      overrideAccess: false,
-      user: req.user,
-      req,
-    })
+    await moveToTrash(req, 'enrollments', enrollmentId)
     return ok(null)
   })
 }

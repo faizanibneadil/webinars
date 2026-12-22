@@ -6,8 +6,11 @@ import { canManageWebinar } from '@/utilities/canManageWebinar'
 import { courseVisibleWhere } from '@/utilities/courseVisibleWhere'
 import { fail } from '@/utilities/fail'
 import { getAccessScope } from '@/utilities/getAccessScope'
+import { isTrashAttempt } from '@/utilities/isTrashAttempt'
 import { relId } from '@/utilities/relId'
 import { webinarVisibleWhere } from '@/utilities/webinarVisibleWhere'
+
+import { assertNoActiveEnrollment } from '../utilities/assertNoActiveEnrollment'
 
 export const enforceEnrollment: CollectionBeforeChangeHook = async ({
   data,
@@ -23,6 +26,11 @@ export const enforceEnrollment: CollectionBeforeChangeHook = async ({
       data.student = relId(originalDoc.student)
       data.course = relId(originalDoc.course)
       data.webinar = relId(originalDoc.webinar)
+      // Students may trash their own request, but never answer it on the way
+      if (isTrashAttempt(data)) data.status = originalDoc.status
+    }
+    if (originalDoc?.deletedAt && data.deletedAt === null) {
+      await assertNoActiveEnrollment(req, { ...originalDoc, ...data })
     }
     return data
   }
@@ -78,19 +86,6 @@ export const enforceEnrollment: CollectionBeforeChangeHook = async ({
   const student = relId(data.student)
   if (!student) fail(req, 'enrollments', 'student', 'A student is required.')
 
-  const existing = await req.payload.count({
-    collection: 'enrollments',
-    where: {
-      and: [
-        { student: { equals: student } },
-        course ? { course: { equals: course } } : { webinar: { equals: webinar } },
-      ],
-    },
-    overrideAccess: true,
-    req,
-  })
-  if (existing.totalDocs) {
-    fail(req, 'enrollments', 'student', 'This student already has an enrollment here.')
-  }
+  await assertNoActiveEnrollment(req, { student, course, webinar })
   return data
 }

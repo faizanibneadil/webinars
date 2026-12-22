@@ -15,7 +15,7 @@ import {
 } from './live'
 import { setRecordingVisibility, uploadImage } from './media'
 import { loadNote, saveNote } from './notes'
-import { removeTeacher, requestTeacherAccess, setTeacherStatus } from './users'
+import { deleteMyAccount, removeTeacher, requestTeacherAccess, setTeacherStatus } from './users'
 import { deleteWebinar, saveWebinar, setWebinarStatus } from './webinars'
 
 /**
@@ -25,7 +25,7 @@ import { deleteWebinar, saveWebinar, setWebinarStatus } from './webinars'
  */
 export const serverActions = {
   auth: { login: loginAction, signup: signupAction, logout: logoutAction },
-  users: { requestTeacherAccess, setTeacherStatus, removeTeacher },
+  users: { requestTeacherAccess, setTeacherStatus, removeTeacher, deleteMyAccount },
   courses: { save: saveCourse, remove: deleteCourse },
   webinars: { save: saveWebinar, setStatus: setWebinarStatus, remove: deleteWebinar },
   enrollments: {

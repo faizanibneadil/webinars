@@ -3,6 +3,7 @@ import type { Where } from 'payload'
 import { anyOfWhere } from './anyOfWhere'
 import type { AccessScope } from './getAccessScope'
 import { notDraftWhere } from './notDraftWhere'
+import { notInTrashWhere } from './notInTrashWhere'
 
 /*
  * Class recordings (media docs with a `webinar`). Staff of the webinar always see them. A
@@ -14,7 +15,7 @@ import { notDraftWhere } from './notDraftWhere'
  *     even one who missed the class
  */
 
-/** Webinars whose recordings this user may watch as a student (drafts never) */
+/** Webinars whose recordings this user may watch as a student (drafts and trashed ones never) */
 export const recordingStudentWhere = (scope: AccessScope): Where | false => {
   const attended = scope.attendedWebinarIds
   const open = new Set(scope.openCourseIds)
@@ -43,5 +44,5 @@ export const recordingStudentWhere = (scope: AccessScope): Where | false => {
         }
       : null,
   )
-  return rules ? { and: [notDraftWhere, rules] } : false
+  return rules ? { and: [notDraftWhere, notInTrashWhere, rules] } : false
 }

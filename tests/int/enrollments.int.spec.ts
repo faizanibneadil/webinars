@@ -8,6 +8,7 @@ import { formatSeconds } from '@/utilities/formatSeconds'
 import { searchWhere } from '@/utilities/searchWhere'
 import { matchesSearch } from '@/utilities/matchesSearch'
 import { findClasses } from '@/utilities/findClasses'
+import { trashAs } from '../helpers/trash'
 
 // Enrollment delete rules, no duplicate enrollments, no requests for
 // finished classes, literal search, recording length text, cache headers on files.
@@ -137,12 +138,7 @@ describe('enrollments, search, recording files', () => {
 
   it('a student can take back a pending request, but not a rejected (or approved) one', async () => {
     const pending = await ask(s1, { webinar: enrollClass.id })
-    await payload.delete({
-      collection: 'enrollments',
-      id: pending.id,
-      user: s1,
-      overrideAccess: false,
-    })
+    await trashAs(payload, s1, 'enrollments', pending.id)
     expect(await enrollmentsOf(s1, { webinar: { equals: enrollClass.id } })).toHaveLength(0)
 
     const again = await ask(s1, { webinar: enrollClass.id })
@@ -154,12 +150,7 @@ describe('enrollments, search, recording files', () => {
       overrideAccess: false,
     })
     await expect(
-      payload.delete({
-        collection: 'enrollments',
-        id: again.id,
-        user: s1,
-        overrideAccess: false,
-      }),
+      trashAs(payload, s1, 'enrollments', again.id),
     ).rejects.toThrow()
     // Still rejected, and asking again is refused
     const [row] = await enrollmentsOf(s1, {
@@ -177,21 +168,11 @@ describe('enrollments, search, recording files', () => {
       overrideAccess: false,
     })
     await expect(
-      payload.delete({
-        collection: 'enrollments',
-        id: again.id,
-        user: s1,
-        overrideAccess: false,
-      }),
+      trashAs(payload, s1, 'enrollments', again.id),
     ).rejects.toThrow()
 
     // The teacher can still remove it
-    await payload.delete({
-      collection: 'enrollments',
-      id: again.id,
-      user: teacher,
-      overrideAccess: false,
-    })
+    await trashAs(payload, teacher, 'enrollments', again.id)
     expect(await enrollmentsOf(s1, { webinar: { equals: enrollClass.id } })).toHaveLength(0)
   })
 

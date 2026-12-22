@@ -1,4 +1,5 @@
-import { index } from '@payloadcms/db-d1-sqlite/drizzle/sqlite-core'
+import { sql } from '@payloadcms/db-d1-sqlite/drizzle'
+import { index, uniqueIndex } from '@payloadcms/db-d1-sqlite/drizzle/sqlite-core'
 import type { SQLiteSchemaHook } from '@payloadcms/db-d1-sqlite'
 
 /**
@@ -19,5 +20,28 @@ export const relsIndexes: SQLiteSchemaHook = ({ extendTable, schema }) => {
       }),
     })
   }
+  return schema
+}
+
+/**
+ * One enrollment per student per course/class, enforced by the database so parallel requests
+ * can't slip past the check in enforceEnrollment. Rows in the trash don't count: a student who
+ * took a request back can ask again. (SQLite treats NULLs as distinct, so course rows don't
+ * clash on the empty webinar column and vice versa.)
+ */
+export const enrollmentIndexes: SQLiteSchemaHook = ({ extendTable, schema }) => {
+  const table = schema.tables.enrollments
+  if (!table) return schema
+  extendTable({
+    table,
+    extraConfig: (t) => ({
+      enrollments_one_per_webinar_idx: uniqueIndex('enrollments_one_per_webinar_idx')
+        .on(t.student, t.webinar)
+        .where(sql`deleted_at IS NULL`),
+      enrollments_one_per_course_idx: uniqueIndex('enrollments_one_per_course_idx')
+        .on(t.student, t.course)
+        .where(sql`deleted_at IS NULL`),
+    }),
+  })
   return schema
 }

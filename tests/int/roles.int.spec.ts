@@ -3,6 +3,7 @@ import config from '@/payload.config'
 import { enforceD1Limits } from '../helpers/d1Limits'
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { trashAs } from '../helpers/trash'
 
 let payload: Payload
 const prefix = `roles_${Date.now()}_`
@@ -249,8 +250,8 @@ describe('user roles + teacher approval', () => {
         }),
       ).rejects.toThrow()
       await expect(
-        payload.delete({ collection: 'users', id: admin.id, user: admin, overrideAccess: false }),
-      ).rejects.toThrow()
+        trashAs(payload, admin, 'users', admin.id),
+      ).rejects.toThrow('At least one admin')
       const still = await payload.findByID({
         collection: 'users',
         id: admin.id,

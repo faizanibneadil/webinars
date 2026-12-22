@@ -1,5 +1,7 @@
 import type { CollectionConfig } from 'payload'
 
+import { trashOrAdminDelete } from '@/access/trashOrAdminDelete'
+import { trashForAdminsOnly } from '@/hooks/trashForAdminsOnly'
 import { clearAccessScope } from '@/utilities/clearAccessScope'
 
 import { canDeleteEnrollment } from './access/canDeleteEnrollment'
@@ -13,6 +15,7 @@ import { resetAccessScope } from './hooks/resetAccessScope'
 
 export const Enrollments: CollectionConfig = {
   slug: 'enrollments',
+  trash: true,
   admin: {
     defaultColumns: ['student', 'course', 'webinar', 'status', 'createdAt'],
   },
@@ -20,15 +23,9 @@ export const Enrollments: CollectionConfig = {
     read: canReadEnrollment,
     create: ({ req: { user } }) => Boolean(user),
     update: canUpdateEnrollment,
-    delete: canDeleteEnrollment,
+    delete: trashOrAdminDelete(canDeleteEnrollment),
   },
-  // One enrollment per student per course/class, enforced by the database so parallel
-  // requests can't slip past the check in enforceEnrollment. (SQLite treats NULLs as
-  // distinct, so course rows don't clash on the empty webinar column and vice versa.)
-  indexes: [
-    { fields: ['student', 'webinar'], unique: true },
-    { fields: ['student', 'course'], unique: true },
-  ],
+  // One enrollment per student per course/class: unique indexes in src/db/indexes.ts
   fields: [
     {
       name: 'student',
@@ -64,6 +61,7 @@ export const Enrollments: CollectionConfig = {
     },
   ],
   hooks: {
+    beforeOperation: [trashForAdminsOnly],
     beforeChange: [enforceEnrollment],
     afterChange: [resetAccessScope],
     afterDelete: [({ req }) => clearAccessScope(req)],

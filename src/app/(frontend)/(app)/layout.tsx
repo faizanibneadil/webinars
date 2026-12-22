@@ -52,6 +52,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     roleLabel: roleLabel(user),
     initials: initials(name),
     isAdmin: role === 'admin',
+    canDelete: user.role === 'student',
   }
 
   return (

@@ -1,14 +1,13 @@
 import type { Webinar } from '@/payload-types'
 import type { WebinarFormValues } from '@/collections/Webinars/components/WebinarForm'
-import { idsOf } from '@/utilities/idsOf'
 import { getPeople } from '@/utilities/getPeople'
+import { getSavedPicks } from '@/utilities/getSavedPicks'
 import { thumbOf } from '@/utilities/thumbOf'
 import { parseRelId } from '@/utilities/parseRelId'
 
 /** Turn a saved webinar into the form's starting values (names for picked people included). */
 export const webinarToForm = async (w: Webinar): Promise<WebinarFormValues> => {
-  const students = idsOf(w.selectedStudents)
-  const coHosts = idsOf(w.coHosts)
+  const { thumbnail, students, coHosts } = await getSavedPicks('webinars', w.id)
   const people = await getPeople([...students, ...coHosts])
   const pick = (ids: number[]) =>
     ids.map((id) => people.get(id) ?? { id, name: null, username: `user-${id}` })
@@ -17,7 +16,7 @@ export const webinarToForm = async (w: Webinar): Promise<WebinarFormValues> => {
     title: w.title,
     description: w.description ?? '',
     topic: w.topic ?? '',
-    thumbnail: thumbOf(w.thumbnail),
+    thumbnail: thumbOf(w.thumbnail) ?? (thumbnail ? { id: thumbnail } : null),
     startTime: w.startTime,
     duration: w.duration,
     course: parseRelId(w.course),

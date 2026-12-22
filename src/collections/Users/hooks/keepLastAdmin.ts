@@ -1,7 +1,6 @@
 import type { CollectionBeforeDeleteHook } from 'payload'
-import { APIError } from 'payload'
 
-import { hasOtherAdmin } from '../utilities/hasOtherAdmin'
+import { assertNotLastAdmin } from '../utilities/assertNotLastAdmin'
 
 /** A person (logged-in admin) can't delete the last admin. Server code without a user can. */
 export const keepLastAdmin: CollectionBeforeDeleteHook = async ({ id, req }) => {
@@ -10,10 +9,9 @@ export const keepLastAdmin: CollectionBeforeDeleteHook = async ({ id, req }) => 
     collection: 'users',
     id,
     depth: 0,
+    trash: true,
     overrideAccess: true,
     req,
   })
-  if (target?.role === 'admin' && !(await hasOtherAdmin(req, id))) {
-    throw new APIError('At least one admin is required. Make another admin first.', 400, null, true)
-  }
+  if (target?.role === 'admin') await assertNotLastAdmin(req, id)
 }

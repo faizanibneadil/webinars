@@ -7,6 +7,7 @@ import { ApiError } from '@/lib/actionResult'
 import { NOTE_MAX_LENGTH } from '@/lib/noteRules'
 
 import { actAs } from '../helpers/nextHeaders'
+import { destroyAs, trashAs } from '../helpers/trash'
 
 // Students' private class notes: who may read and write them, and the autosave.
 
@@ -161,7 +162,7 @@ describe('class notes on the server', () => {
     expect((await notesOf(id)).totalDocs).toBe(0)
   })
 
-  it('refuses to delete a student with attendance, and keeps their notes', async () => {
+  it('refuses to permanently delete a student with attendance, and keeps their notes', async () => {
     const id = await makeClass()
     const attendee = await makeUser('attendee')
     actAs(attendee.token)
@@ -171,14 +172,9 @@ describe('class notes on the server', () => {
       data: { student: attendee.user.id, webinar: id, joinedAt: new Date().toISOString() },
       overrideAccess: true,
     })
-    const remove = () =>
-      payload.delete({
-        collection: 'users',
-        id: attendee.user.id,
-        overrideAccess: false,
-        user: admin.user,
-      })
-    await expect(remove()).rejects.toThrow('Delete their attendance records first')
+    const remove = () => destroyAs(payload, admin.user, 'users', attendee.user.id)
+    await trashAs(payload, admin.user, 'users', attendee.user.id)
+    await expect(remove()).rejects.toThrow('permanently delete their attendance records first')
     expect((await notesOf(id)).docs).toMatchObject([{ text: 'keep me' }])
 
     await payload.delete({

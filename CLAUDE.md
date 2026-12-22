@@ -31,6 +31,9 @@ Live classes for one teacher's students: Payload CMS 4 + Next.js 16 on Cloudflar
   interaction.
 - **Tests with every change**, for the feature it touches. UI changes are checked on a phone
   and a laptop width.
+- **Deleting means the trash.** App code calls `moveToTrash`, never `payload.delete`, for people's
+  records; a collection's delete access goes through `trashOrAdminDelete`. Raw SQL has to leave out
+  rows with `deleted_at` itself.
 - **No over-engineering.** Build what the task asks for, nothing extra. Anything used in only
   one place stays next to that place; it moves to a shared folder when a second place needs it.
 
