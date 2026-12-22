@@ -100,15 +100,20 @@ describe('live room layout', () => {
     expect(big.map((f) => path.relative(src, f))).toEqual([])
   })
 
-  it('gives teachers Chat, People, Hands and Devices; students no Hands; no Chat when it is off', () => {
+  it('gives teachers Chat, People, Hands and Devices; students Notes and no Hands; no Chat when it is off', () => {
     expect(panelsFor({ presenter: true, chat: true })).toEqual([
       'chat',
       'people',
       'hands',
       'devices',
     ])
-    expect(panelsFor({ presenter: false, chat: true })).toEqual(['chat', 'people', 'devices'])
-    expect(panelsFor({ presenter: false, chat: false })).toEqual(['people', 'devices'])
+    expect(panelsFor({ presenter: false, chat: true })).toEqual([
+      'chat',
+      'people',
+      'notes',
+      'devices',
+    ])
+    expect(panelsFor({ presenter: false, chat: false })).toEqual(['people', 'notes', 'devices'])
   })
 
   it('gives a watching student only raise hand and leave, with no camera button', () => {

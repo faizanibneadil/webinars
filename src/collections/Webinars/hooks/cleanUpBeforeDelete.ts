@@ -1,13 +1,13 @@
 import type { CollectionBeforeDeleteHook } from 'payload'
 
 /**
- * Before a webinar is deleted: its enrollments and attendance go with it, and its
+ * Before a webinar is deleted: its enrollments, attendance and notes go with it, and its
  * recordings are kept but unlinked (still private: only the owner and admins see them).
  */
 export const cleanUpBeforeDelete: CollectionBeforeDeleteHook = async ({ id, req }) => {
   const { payload } = req
   // Unfinished recording copies are dropped too (R2 removes unfinished uploads after 7 days)
-  for (const collection of ['enrollments', 'attendance', 'recording-imports'] as const) {
+  for (const collection of ['enrollments', 'attendance', 'class-notes', 'recording-imports'] as const) {
     await payload.delete({
       collection,
       where: { webinar: { equals: id } },

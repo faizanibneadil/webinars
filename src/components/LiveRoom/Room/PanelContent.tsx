@@ -5,6 +5,8 @@ import React from 'react'
 import { ChatPanel } from '../Chat'
 import { DevicesPanel } from '../Devices'
 import { StageImagePicker, type StageImagePickerProps } from '../Devices/StageImagePicker'
+import { NotesPanel } from '../Notes'
+import type { NoteStore } from '../Notes/noteStore'
 import { PeoplePanel } from '../People'
 import { HandsPanel } from '../People/HandsPanel'
 import { WaitingList } from '../People/WaitingList'
@@ -24,6 +26,7 @@ export function PanelContent({
   admission,
   actions,
   stageImage,
+  notes,
 }: {
   id: PanelId
   meeting: Meeting
@@ -36,8 +39,10 @@ export function PanelContent({
   actions: ReturnType<typeof useRoomActions>
   /** Teachers: the image an empty stage shows */
   stageImage: StageImagePickerProps | null
+  notes: NoteStore
 }) {
   if (id === 'chat') return <ChatPanel selfUserId={selfUserId} />
+  if (id === 'notes') return <NotesPanel store={notes} />
   if (id === 'devices') {
     return (
       <DevicesPanel meeting={meeting} canMic={canMic} canCam={canCam}>

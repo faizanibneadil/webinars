@@ -224,6 +224,9 @@ Code: `src/app/(frontend)/live/[id]/page.tsx` (server access check) and `src/com
   `sessionStorage` so a reload mid-class keeps it.
 - Students: watch the stage with the mic off, raise/lower hand, and speak once a teacher lets
   them (mic only: the student presets do not allow video, so a student never shows on stage).
+- Notes panel (students only): one private note per student and class (`class-notes`), saved
+  while typing. Only its writer can read it, not teachers or admins; after the class it is on
+  the student's class page.
 - Chat panel only when `features.chat` is on. Waiting screen (checks every 15 s), ended,
   not set up (503), no access, device errors, reconnecting banner, connection lost.
 - **Try it without RealtimeKit:** `pnpm dev`, then open `/live/<id>?mock=1` (development only;

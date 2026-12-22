@@ -5,6 +5,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react'
 import { useClassBoard } from '../ClassBoard/useClassBoard'
 import { tuneSenders } from '../media'
 import type { EndReason } from '../phases'
+import type { NoteStore } from '../Notes/noteStore'
 import { RoomAudio } from '../RoomAudio'
 import { Stage } from '../Stage'
 import type { RoomClass, RoomRole } from '../types'
@@ -37,6 +38,7 @@ type RoomProps = {
   room: RoomClass
   role: RoomRole
   mock: boolean
+  notes: NoteStore
   onExit: (reason: EndReason) => void
   /** A note to show once the room opens (e.g. "Reconnected" after an automatic rejoin) */
   notice?: string | null
@@ -57,7 +59,7 @@ export function Room(props: RoomProps) {
   )
 }
 
-function RoomInner({ meeting, room, role, mock, onExit, notice }: RoomProps) {
+function RoomInner({ meeting, room, role, mock, notes, onExit, notice }: RoomProps) {
   const presenter = role === 'presenter'
   const laptop = useMediaQuery(LAPTOP)
   const panels = panelsFor({ presenter, chat: room.chat })
@@ -181,6 +183,7 @@ function RoomInner({ meeting, room, role, mock, onExit, notice }: RoomProps) {
         presenter ? { roomId: room.id, url: stageState.image, onChange: stageState.setImage } : null
       }
       actions={actions}
+      notes={notes}
     />
   ) : null
   const layout = { stage, controls, panels, presenter, waiting }
