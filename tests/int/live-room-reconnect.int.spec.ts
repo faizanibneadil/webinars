@@ -2,14 +2,17 @@
 import { act, renderHook, waitFor } from '@testing-library/react'
 import { EventEmitter } from 'node:events'
 import { createElement, type ReactNode } from 'react'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { onePerPerson } from '@/components/LiveRoom/people'
+import { stepOnStage } from '@/components/LiveRoom/joinFlow'
+import { connectionsOf, onePerPerson, personOf } from '@/components/LiveRoom/people'
 import type { RoomClass } from '@/components/LiveRoom/types'
+import { waitingOnce } from '@/components/LiveRoom/useAdmittedSet'
 import { useLiveRoomPhase } from '@/components/LiveRoom/useLiveRoomPhase'
 import {
   type Meeting,
   MeetingProvider,
+  useConnection,
   useParticipantCount,
   useRoster,
 } from '@/components/LiveRoom/useMeeting'
@@ -26,6 +29,7 @@ const makeClient = (joinFails = false) => {
   const client = {
     self,
     participants: new EventEmitter(),
+    meta: Object.assign(new EventEmitter(), { socketState: { state: 'connected' } }),
     stage: Object.assign(new EventEmitter(), { status: 'OFF_STAGE', join: vi.fn(async () => {}) }),
     recording: new EventEmitter(),
     join: vi.fn(async () => {
@@ -92,6 +96,100 @@ describe('live room reconnect: one person, one connection', () => {
   beforeEach(() => {
     clients.length = 0
     failNext.join = false
+  })
+  afterEach(() => void vi.useRealTimers())
+
+  const drop = (c: ReturnType<typeof makeClient>) =>
+    act(() => {
+      c.self.roomState = 'disconnected'
+      c.self.emit('roomLeft', { state: 'disconnected' })
+    })
+  const socket = (c: ReturnType<typeof makeClient>, state: string) =>
+    act(() => {
+      c.meta.socketState = { state }
+      c.meta.emit('socketConnectionUpdate', { state })
+    })
+  const after = (ms: number) => act(async () => void (await vi.advanceTimersByTimeAsync(ms)))
+
+  it.each(['room', 'admission'])(
+    'joins again when the internet is back but the SDK could not re-enter (%s)',
+    async (where) => {
+      const { result } = await enter()
+      const [old] = clients
+      if (where === 'admission') {
+        old.self.roomState = 'waitlisted'
+        act(() => void old.self.emit('waitlisted'))
+      }
+      expect(result.current.phase.kind).toBe(where)
+      vi.useFakeTimers()
+      drop(old)
+      socket(old, 'reconnecting')
+      await after(60_000)
+      // Still offline: the SDK keeps trying, nothing to do here
+      expect(result.current.phase.kind).toBe(where)
+      socket(old, 'connected')
+      await after(29_000)
+      expect(result.current.phase.kind).toBe(where)
+      await after(1_000)
+      expect(old.leave).toHaveBeenCalledTimes(1)
+      expect(result.current.phase.kind).toBe('rejoining')
+      await after(2_000)
+      expect(result.current.phase.kind).toBe('room')
+      expect(clients).toHaveLength(2)
+    },
+  )
+
+  it('does not join again when the SDK gets back in on its own', async () => {
+    const { result } = await enter()
+    const [c] = clients
+    vi.useFakeTimers()
+    drop(c)
+    await after(20_000)
+    act(() => {
+      c.self.roomState = 'joined'
+      c.self.emit('roomJoined', { reconnected: true })
+    })
+    await after(60_000)
+    expect(result.current.phase.kind).toBe('room')
+    expect(clients).toHaveLength(1)
+  })
+
+  it('says "reconnecting" until the room itself is back, not only the socket', () => {
+    const c = makeClient()
+    const { result } = renderHook(() => useConnection(c as unknown as Meeting))
+    drop(c)
+    expect(result.current).toBe('reconnecting')
+    act(() => {
+      c.self.roomState = 'joined'
+      c.self.emit('roomJoined', { reconnected: true })
+    })
+    expect(result.current).toBe('connected')
+  })
+
+  it('does not enter the class when the page was closed while joining', async () => {
+    const { result, unmount } = openClass()
+    await act(async () => {
+      result.current.connect()
+      unmount()
+    })
+    await waitFor(() => expect(clients.length).toBeGreaterThan(0))
+    await waitFor(() => clients.forEach((c) => expect(c.leave).toHaveBeenCalled()))
+    clients.forEach((c) => expect(c.join).not.toHaveBeenCalled())
+  })
+
+  it('a teacher off the stage asks for access first, as the SDK demands', async () => {
+    const stage = {
+      status: 'OFF_STAGE',
+      requestAccess: async (): Promise<void> => {
+        stage.status = 'ACCEPTED_TO_JOIN_STAGE'
+      },
+      join: async () => {
+        if (stage.status !== 'ACCEPTED_TO_JOIN_STAGE') throw new Error('ERR2006')
+        stage.status = 'ON_STAGE'
+      },
+    }
+    await stepOnStage({ stage } as unknown as Meeting)
+    expect(stage.status).toBe('ON_STAGE')
   })
 
   it('a dropped connection stays in the room: the SDK reconnects, no second client joins', async () => {
@@ -178,5 +276,30 @@ describe('People tab: every person once', () => {
       kept(peer('hand', '7', { stageStatus: 'REQUESTED_TO_JOIN_STAGE' }), peer('new', '7')),
     ).toEqual(['hand'])
     expect(kept(peer('rec', '9', { flags: { recorder: true } }))).toEqual([])
+  })
+
+  it('shows the device with its mic on, and finds every device of that student to mute or remove', () => {
+    const on = { stageStatus: 'ON_STAGE' }
+    const peers = [
+      peer('phone', '7', { ...on, audioEnabled: true }),
+      peer('laptop', '7', { ...on, audioEnabled: false }),
+      peer('sana', '8'),
+    ]
+    const meeting = { participants: { joined: { toArray: () => peers } } } as unknown as Meeting
+    const [shown] = onePerPerson(self, peers)
+    expect(shown.id).toBe('phone')
+    const ali = personOf(meeting, shown as never, false)!
+    expect(connectionsOf(meeting, ali).map((c) => c.id)).toEqual(['phone', 'laptop'])
+  })
+
+  it('lists a student waiting on two devices once', () => {
+    const waiting = (peerId: string, appUserId: string) => ({
+      peerId,
+      userId: `rtk-${appUserId}`,
+      appUserId,
+      name: 'Ali',
+    })
+    const list = [waiting('a', '7'), waiting('b', '7'), waiting('c', '8')]
+    expect(waitingOnce(list).map((p) => p.peerId)).toEqual(['b', 'c'])
   })
 })

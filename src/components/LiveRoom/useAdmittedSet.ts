@@ -2,11 +2,16 @@
 
 import { useCallback, useMemo, useRef } from 'react'
 
-import type { Meeting } from './useMeeting'
+import type { Meeting, WaitingPerson } from './useMeeting'
 
 /** Who a waiting student is, across rejoins: our app user id, else the RealtimeKit one. */
 export const admissionKey = (p: { appUserId?: string | number | null; userId: string }) =>
   p.appUserId ? `app:${p.appUserId}` : `rtk:${p.userId}`
+
+/** Each waiting student once: one with two devices waits twice, and Admit or Deny acts on both. */
+export const waitingOnce = (list: WaitingPerson[]): WaitingPerson[] => [
+  ...new Map(list.map((p) => [admissionKey(p), p])).values(),
+]
 
 const storageKey = (roomId: number, session: string) => `live-admitted:${roomId}:${session}`
 
