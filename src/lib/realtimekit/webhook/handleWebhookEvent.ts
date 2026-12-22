@@ -70,6 +70,13 @@ const onRecordingStatus = async (req: PayloadRequest, webinar: Webinar, e: Webho
   const r = e.recording
   const id = r?.id || r?.recordingId
   if (!r || !id) return 'no recording'
+  if (r.status === 'ERRORED') {
+    req.payload.logger.error({
+      recordingId: id,
+      webinarId: webinar.id,
+      msg: 'Class recording failed',
+    })
+  }
   const result = await queueRecordingImport(req.payload, webinar, {
     id,
     status: r.status as any,

@@ -2,6 +2,13 @@ import { loadSdk } from '@/components/LiveRoom/joinFlow'
 import type { Meeting } from '@/components/LiveRoom/useMeeting'
 import type { RecorderClass } from '@/services/liveClass/loadRecorderClass'
 
+/**
+ * How long filming goes on with no teacher and no speaking student in class. The recording SDK
+ * counts only them, not listening students, so its own 1 minute would end the recording when
+ * the teacher's internet drops for a little longer.
+ */
+const KEEP_FILMING_MS = 10 * 60_000
+
 /** The recorder's own way into the class: hidden from everyone, with no mic or camera. */
 const openMeeting = async (room: RecorderClass, mock: boolean): Promise<Meeting> => {
   if (mock) {
@@ -18,12 +25,12 @@ const openMeeting = async (room: RecorderClass, mock: boolean): Promise<Meeting>
 
 /**
  * Joins the class and tells the cloud recorder to start filming this page. The recording SDK
- * also ends the recording when the class ends or everyone has left for a minute.
+ * also ends the recording: at once when the class ends, or after KEEP_FILMING_MS.
  */
 export async function startFilming(room: RecorderClass, mock: boolean): Promise<Meeting> {
   // Loaded before anything slow: loading it tells the recorder this page is going to film
   const { RealtimeKitRecording } = await import('@cloudflare/realtimekit-recording-sdk')
-  const recording = new RealtimeKitRecording({})
+  const recording = new RealtimeKitRecording({ autoStop: true, waitTimeMs: KEEP_FILMING_MS })
   const meeting = await openMeeting(room, mock)
   const joined = new Promise((resolve) => meeting.self.on('roomJoined', resolve))
   await recording.init(meeting) // joins the class too

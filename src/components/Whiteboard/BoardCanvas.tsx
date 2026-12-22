@@ -33,6 +33,7 @@ export function BoardCanvas({
     <div className="grid size-full place-items-center overflow-hidden [container-type:size]">
       <div
         ref={sheetRef}
+        data-slot="board-sheet"
         data-testid="board-sheet"
         className="@container relative aspect-video w-[min(100cqw,calc(100cqh*16/9))] overflow-hidden rounded-lg bg-white"
       >
