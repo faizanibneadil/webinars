@@ -9,7 +9,7 @@
 // the teachers' clients without asking again. Denied or removed students are forgotten, so they
 // wait (or stay out) next time.
 
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 
 import { errorText } from './roomUtils'
 import type { ToastFn } from './Room/Toasts'
@@ -22,7 +22,7 @@ import {
   useMeetingEvent,
   useWaitlisted,
 } from './useMeeting'
-import { admissionKey, readList, useAdmittedSet } from './useAdmittedSet'
+import { admissionKey, readList, useAdmittedSet, waitingOnce } from './useAdmittedSet'
 import { useReadmitKnown } from './useReadmitKnown'
 
 export type Admission = {
@@ -51,6 +51,7 @@ export function useAdmission({
   toast: ToastFn
 }): Admission {
   const waiting = useWaitlisted(meeting, presenter)
+  const shown = useMemo(() => waitingOnce(waiting), [waiting])
   const [busy, setBusy] = useState<string | null>(null)
   const { admitted, remember, forgetKeys } = useAdmittedSet(meeting, roomId)
 
@@ -189,5 +190,5 @@ export function useAdmission({
 
   useReadmitKnown({ meeting, presenter, waiting, admitted, toast })
 
-  return { waiting, admit, admitAll, deny, forget, busy }
+  return { waiting: shown, admit, admitAll, deny, forget, busy }
 }

@@ -95,6 +95,44 @@ export const sortByName = (a: Person, b: Person) =>
   a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }) ||
   a.userId.localeCompare(b.userId)
 
+type Peer = {
+  userId?: string
+  customParticipantId?: string
+  stageStatus?: unknown
+  audioEnabled?: boolean
+  flags?: Flags
+}
+
+const whoIs = (p: Peer) => String(p.customParticipantId || p.userId)
+
+/** An open mic on stage first, then on stage, then a raised hand: what a teacher can act on. */
+const stageRank = (p: Peer) => {
+  const stage = String(p.stageStatus ?? 'OFF_STAGE')
+  if (stage === 'ON_STAGE') return p.audioEnabled ? 3 : 2
+  return stage === 'OFF_STAGE' ? 0 : 1
+}
+
+/**
+ * The others in the class, each once. The SDK lists connections, not people: a second device,
+ * or an old connection the server has not dropped yet, is one more entry for the same person.
+ * Keeps the entry on stage (mic on first) or with a raised hand, else the newest.
+ */
+export function onePerPerson<T extends Peer>(self: Peer, peers: T[]): T[] {
+  const people = new Map<string, T>()
+  for (const p of peers) {
+    if (isHidden(p) || whoIs(p) === whoIs(self)) continue
+    const kept = people.get(whoIs(p))
+    if (!kept || stageRank(p) >= stageRank(kept)) people.set(whoIs(p), p)
+  }
+  return [...people.values()]
+}
+
+/** Every connection of one person: the SDK mutes and kicks a connection, not a person. */
+export const connectionsOf = (meeting: Meeting, p: Person): RemoteParticipant[] =>
+  p.remote
+    ? meeting.participants.joined.toArray().filter((r) => whoIs(r) === whoIs(p.remote!))
+    : []
+
 /** Peer ids of the teachers among these participants. */
 export const presenterIds = (list: { id?: string; presetName?: string }[]) =>
   list.filter((p) => isPresenterPreset(p.presetName) && p.id).map((p) => p.id!)
