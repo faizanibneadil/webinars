@@ -2,6 +2,7 @@
 
 import React from 'react'
 
+import { UnsavedNotes } from './Notes/UnsavedNotes'
 import { useNoteStore } from './Notes/useNoteStore'
 import { Room } from './Room'
 import { Lobby } from './RoomScreen/Lobby'
@@ -80,6 +81,7 @@ export function LiveRoom({
           onRetry={connect}
         />
       )}
+      <UnsavedNotes store={notes} />
     </RoomScreen>
   )
 }

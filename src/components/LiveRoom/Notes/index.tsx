@@ -13,15 +13,8 @@ export function NotesPanel({ store }: { store: NoteStore }) {
 
   useEffect(() => {
     void store.load()
-    // Closing the panel, leaving the class or switching app: save without waiting
-    const saveWhenHidden = () => {
-      if (document.visibilityState === 'hidden') void store.flush()
-    }
-    document.addEventListener('visibilitychange', saveWhenHidden)
-    return () => {
-      document.removeEventListener('visibilitychange', saveWhenHidden)
-      void store.flush()
-    }
+    // Closing the panel or leaving the class: save without waiting
+    return () => void store.flush()
   }, [store])
 
   if (!loaded) {
@@ -60,9 +53,11 @@ export function NotesPanel({ store }: { store: NoteStore }) {
           ? `Not saved. ${error}`
           : !saved
             ? 'Saving...'
-            : text
-              ? 'Saved. Only you can see your notes.'
-              : 'Only you can see your notes.'}
+            : text.length >= NOTE_MAX_LENGTH
+              ? `Saved. Your notes are full (${NOTE_MAX_LENGTH.toLocaleString('en')} characters).`
+              : text
+                ? 'Saved. Only you can see your notes.'
+                : 'Only you can see your notes.'}
       </p>
     </div>
   )

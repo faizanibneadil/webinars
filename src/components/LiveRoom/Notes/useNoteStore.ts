@@ -25,9 +25,14 @@ export function useNoteStore(roomId: number): NoteStore {
       void store.flush()
       e.preventDefault()
     }
+    // Switching app or tab: save without waiting. Coming back: try again what could not be
+    // saved, for example after logging in again in another tab
+    const onVisibilityChange = (): void => void store.flush()
     window.addEventListener('beforeunload', onBeforeUnload)
+    document.addEventListener('visibilitychange', onVisibilityChange)
     return () => {
       window.removeEventListener('beforeunload', onBeforeUnload)
+      document.removeEventListener('visibilitychange', onVisibilityChange)
       store.stop()
     }
   }, [store])
