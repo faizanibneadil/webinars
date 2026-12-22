@@ -70,7 +70,8 @@ const parseIds = (json: string | null): Id[] =>
 
 /**
  * Everything the scope needs in ONE statement (one round trip to D1 instead of four
- * queries in a row). Plain reads of the tables Payload manages; it mirrors these rules:
+ * queries in a row). Plain reads of the tables Payload manages, so docs in the
+ * trash are left out here by hand; it mirrors these rules:
  *   - role / teacher status: read fresh, never from the (maybe stale) user object
  *   - approved enrollments of the user (course or webinar)
  *   - courses the user teaches or co-hosts
@@ -91,27 +92,27 @@ const loadScopeRow = async (req: PayloadRequest, userId: Id): Promise<ScopeRow |
       (SELECT role FROM users WHERE id = ${userId}) AS role,
       (SELECT teacher_status FROM users WHERE id = ${userId}) AS teacherStatus,
       (SELECT json_group_array(json_array(course_id, webinar_id)) FROM enrollments
-        WHERE student_id = ${userId} AND status = 'approved') AS enrollments,
+        WHERE student_id = ${userId} AND status = 'approved' AND deleted_at IS NULL) AS enrollments,
       (SELECT json_group_array(id) FROM courses
-        WHERE teacher_id = ${userId}
+        WHERE deleted_at IS NULL AND (teacher_id = ${userId}
            OR id IN (SELECT parent_id FROM courses_rels
-                     WHERE path = 'coHosts' AND users_id = ${userId})) AS staffCourses,
+                     WHERE path = 'coHosts' AND users_id = ${userId}))) AS staffCourses,
       (SELECT json_group_array(id) FROM courses
-        WHERE access_mode = 'all'
+        WHERE deleted_at IS NULL AND (access_mode = 'all'
            OR (access_mode = 'selected' AND id IN (SELECT parent_id FROM courses_rels
                      WHERE path = 'selectedStudents' AND users_id = ${userId}))
            OR (access_mode = 'enrollment' AND id IN (SELECT course_id FROM enrollments
                      WHERE student_id = ${userId} AND status = 'approved'
-                       AND course_id IS NOT NULL))) AS accessibleCourses,
+                       AND course_id IS NOT NULL AND deleted_at IS NULL)))) AS accessibleCourses,
       (SELECT json_group_array(parent_id) FROM webinars_rels
         WHERE path = 'selectedStudents' AND users_id = ${userId}) AS selectedWebinars,
       (SELECT json_group_array(parent_id) FROM courses_rels
         WHERE path = 'selectedStudents' AND users_id = ${userId}) AS selectedCourses,
       (SELECT json_group_array(parent_id) FROM webinars_rels
         WHERE path = 'coHosts' AND users_id = ${userId}) AS coHostWebinars,
-      (SELECT json_group_array(id) FROM courses WHERE access_mode = 'all') AS openCourses,
+      (SELECT json_group_array(id) FROM courses WHERE access_mode = 'all' AND deleted_at IS NULL) AS openCourses,
       (SELECT json_group_array(DISTINCT webinar_id) FROM attendance
-        WHERE student_id = ${userId}) AS attended
+        WHERE student_id = ${userId} AND deleted_at IS NULL) AS attended
   `)
   return rows[0]
 }

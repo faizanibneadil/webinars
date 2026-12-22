@@ -7,6 +7,7 @@ import { canAccessWebinar } from '@/utilities/canAccessWebinar'
 import { canManageCourse } from '@/utilities/canManageCourse'
 import { canManageWebinar } from '@/utilities/canManageWebinar'
 import { d1Stats, enforceD1Limits } from '../helpers/d1Limits'
+import { destroyAs, trashAs } from '../helpers/trash'
 
 // Access rules under pressure (D1 limits, demoted teachers,
 // course delete, staff-only fields, recordings never public).
@@ -237,10 +238,10 @@ describe('access rules', () => {
     })
 
     await expect(
-      payload.delete({ collection: 'courses', id: course.id, ...as(teacher) }),
+      trashAs(payload, teacher, 'courses', course.id),
     ).rejects.toThrow(/still has 1 class/)
     await expect(
-      payload.delete({ collection: 'courses', id: course.id, ...as(admin) }),
+      trashAs(payload, admin, 'courses', course.id),
     ).rejects.toThrow()
     const stillThere = await payload.findByID({
       collection: 'webinars',
@@ -249,8 +250,10 @@ describe('access rules', () => {
     })
     expect(stillThere.accessMode).toBe('course')
 
-    await payload.delete({ collection: 'webinars', id: cls.id, ...as(teacher) })
-    await payload.delete({ collection: 'courses', id: course.id, ...as(teacher) })
+    await trashAs(payload, teacher, 'webinars', cls.id)
+    await trashAs(payload, teacher, 'courses', course.id)
+    await destroyAs(payload, admin, 'webinars', cls.id)
+    await destroyAs(payload, admin, 'courses', course.id)
     const left = await payload.count({
       collection: 'enrollments',
       where: { id: { equals: enr.id } },
@@ -259,7 +262,7 @@ describe('access rules', () => {
     expect(left.totalDocs).toBe(0)
   })
 
-  it('deleting a webinar keeps its recordings (unlinked, private) and removes its data', async () => {
+  it('permanently deleting a webinar keeps its recordings (unlinked, private) and removes its data', async () => {
     const w = await webinar({ accessMode: 'enrollment' })
     const rec = track(
       'media',
@@ -280,7 +283,8 @@ describe('access rules', () => {
       data: { student: s1.id, webinar: w.id, joinedAt: new Date().toISOString() } as any,
       overrideAccess: true,
     })
-    await payload.delete({ collection: 'webinars', id: w.id, ...as(teacher) })
+    await trashAs(payload, teacher, 'webinars', w.id)
+    await destroyAs(payload, admin, 'webinars', w.id)
     const media = await payload.findByID({
       collection: 'media',
       id: rec.id,

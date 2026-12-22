@@ -12,7 +12,7 @@ export const createMeetingWhenScheduled: CollectionAfterChangeHook = async ({
   req,
   context,
 }) => {
-  if (context?.[SKIP_MEETING_HOOK] || doc.meetingId) return doc
+  if (context?.[SKIP_MEETING_HOOK] || doc.meetingId || doc.deletedAt) return doc
   if (doc.status !== 'scheduled' && doc.status !== 'live') return doc
   if (!isRealtimeConfigured()) return doc
   try {

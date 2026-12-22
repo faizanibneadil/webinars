@@ -14,6 +14,7 @@ import { Panel } from '@/components/ui/Panel'
 import { getRequest } from '@/lib/request'
 import { requireTeacher } from '@/utilities/requireTeacher'
 import { getPayloadClient } from '@/utilities/getPayloadClient'
+import { activeEnrollmentWhere } from '@/utilities/activeEnrollmentWhere'
 import { parseRelId } from '@/utilities/parseRelId'
 import { getMyCourses } from '@/utilities/getMyCourses'
 import { getMyWebinars } from '@/utilities/getMyWebinars'
@@ -49,7 +50,7 @@ export default async function CoursePage({ params }: { params: Promise<{ id: str
     course.accessMode === 'enrollment'
       ? payload.find({
           collection: 'enrollments',
-          where: { course: { equals: course.id } },
+          where: { and: [{ course: { equals: course.id } }, activeEnrollmentWhere(user)] },
           sort: '-createdAt',
           limit: 300,
           depth: 0,

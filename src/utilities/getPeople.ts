@@ -14,6 +14,8 @@ export const getPeople = async (
   const res = await payload.find({
     collection: 'users',
     where: { id: { in: unique } },
+    // Old attendance and class lists keep the names of people whose account was deleted
+    trash: true,
     pagination: false,
     depth: 0,
     overrideAccess: true,

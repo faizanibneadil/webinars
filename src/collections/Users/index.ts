@@ -1,13 +1,16 @@
 import type { CollectionConfig } from 'payload'
 
 import { anyone } from '@/access/anyone'
-import { isAdmin } from '@/access/isAdmin'
 import { isAdminField } from '@/access/isAdminField'
 import { isAdminOrSelf } from '@/access/isAdminOrSelf'
 import { checkIsAdmin } from '@/access/utilities'
+import { trashOrAdminDelete } from '@/access/trashOrAdminDelete'
 import { removeTeacherEndpoint } from '@/endpoints/removeTeacher'
+import { trashForAdminsOnly } from '@/hooks/trashForAdminsOnly'
 import { NAME_MAX_LENGTH, SESSION_SECONDS } from '@/lib/authRules'
 
+import { canTrashUser } from './access/canTrashUser'
+import { checkBeforeTrash } from './hooks/checkBeforeTrash'
 import { deleteOwnNotes } from './hooks/deleteOwnNotes'
 import { enforceRoles } from './hooks/enforceRoles'
 import { keepLastAdmin } from './hooks/keepLastAdmin'
@@ -19,6 +22,8 @@ const isProduction = process.env.NODE_ENV === 'production'
 
 export const Users: CollectionConfig = {
   slug: 'users',
+  // A trashed account cannot log in, and its username stays taken
+  trash: true,
   admin: {
     useAsTitle: 'username',
     defaultColumns: ['username', 'name', 'role', 'teacherStatus', 'createdAt'],
@@ -30,7 +35,7 @@ export const Users: CollectionConfig = {
     create: anyone,
     read: isAdminOrSelf,
     update: isAdminOrSelf,
-    delete: isAdmin,
+    delete: trashOrAdminDelete(canTrashUser),
   },
   auth: {
     // Log in with username + password only; email login is turned off
@@ -112,7 +117,8 @@ export const Users: CollectionConfig = {
   ],
   endpoints: [removeTeacherEndpoint],
   hooks: {
-    beforeChange: [enforceRoles],
+    beforeOperation: [trashForAdminsOnly],
+    beforeChange: [checkBeforeTrash, enforceRoles],
     afterChange: [settleFirstAdmin],
     afterError: [loginErrors],
     beforeDelete: [keepLastAdmin, keepUsersWithAttendance, deleteOwnNotes],

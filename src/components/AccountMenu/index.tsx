@@ -1,8 +1,11 @@
 'use client'
 
 import React, { useState } from 'react'
+import { Trash2 } from 'lucide-react'
 
 import { useServerActions } from '@/providers/ServerActions'
+
+import { DeleteAccountDialog } from './DeleteAccountDialog'
 
 import { IconLogOut, IconMore } from '@/components/ui/icons'
 import { Menu, MenuItem, MenuLabel, MenuSeparator } from '@/components/ui/Menu'
@@ -12,9 +15,11 @@ export type AccountInfo = {
   roleLabel: string
   initials: string
   isAdmin: boolean
+  /** Students may delete their own account (it moves to the trash) */
+  canDelete: boolean
 }
 
-/** Account block: avatar + name + role, with a menu (Log out). No Payload admin or teacher-request links here on purpose. */
+/** Account block: avatar + name + role, with a menu (Log out; students: Delete my account). No Payload admin or teacher-request links here on purpose. */
 export function AccountMenu({
   account,
   variant,
@@ -24,6 +29,7 @@ export function AccountMenu({
 }) {
   const { auth } = useServerActions()
   const [leaving, setLeaving] = useState(false)
+  const [deleting, setDeleting] = useState(false)
 
   async function logout() {
     setLeaving(true)
@@ -51,22 +57,34 @@ export function AccountMenu({
       <MenuItem onSelect={logout} disabled={leaving} icon={<IconLogOut />}>
         {leaving ? 'Logging out…' : 'Log out'}
       </MenuItem>
+      {account.canDelete ? (
+        <MenuItem danger onSelect={() => setDeleting(true)} icon={<Trash2 aria-hidden />}>
+          Delete my account
+        </MenuItem>
+      ) : null}
     </>
   )
 
+  const deleteDialog = account.canDelete ? (
+    <DeleteAccountDialog open={deleting} onOpenChange={setDeleting} onDeleted={logout} />
+  ) : null
+
   if (variant === 'topbar') {
     return (
-      <Menu
-        label="Account menu"
-        triggerClassName="avatar-btn"
-        trigger={
-          <span className="avatar" aria-hidden>
-            {account.initials}
-          </span>
-        }
-      >
-        {items}
-      </Menu>
+      <>
+        <Menu
+          label="Account menu"
+          triggerClassName="avatar-btn"
+          trigger={
+            <span className="avatar" aria-hidden>
+              {account.initials}
+            </span>
+          }
+        >
+          {items}
+        </Menu>
+        {deleteDialog}
+      </>
     )
   }
 
@@ -88,6 +106,7 @@ export function AccountMenu({
       >
         {items}
       </Menu>
+      {deleteDialog}
     </>
   )
 }

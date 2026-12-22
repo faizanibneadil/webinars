@@ -10,6 +10,8 @@ export const findImportedRecording = async (payload: Payload, recordingId: strin
   const res = await payload.find({
     collection: 'media',
     where: { recordingId: { equals: recordingId } },
+    // A recording in the trash must not be copied a second time
+    trash: true,
     limit: 1,
     depth: 0,
     overrideAccess: true,

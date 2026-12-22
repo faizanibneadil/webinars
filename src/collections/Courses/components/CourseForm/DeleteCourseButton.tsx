@@ -16,7 +16,7 @@ export function DeleteCourseButton({ id }: { id: number }) {
     <div className="danger-action">
       <ConfirmButton
         label="Delete course"
-        confirmLabel="Delete for good"
+        confirmLabel="Yes, delete"
         question="Delete this course?"
         onConfirm={async () => {
           setError(null)

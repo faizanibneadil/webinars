@@ -1,19 +1,23 @@
 import type { CollectionConfig } from 'payload'
 
 import { isAdminOrApprovedTeacher } from '@/access/isAdminOrApprovedTeacher'
+import { trashOrAdminDelete } from '@/access/trashOrAdminDelete'
 import { accessModeField } from '@/fields/accessModeField'
 import { selectedStudentsField } from '@/fields/selectedStudentsField'
 import { removeReplacedImages } from '@/hooks/removeReplacedImages'
 import { revalidateLanding } from '@/hooks/revalidateLanding'
+import { trashForAdminsOnly } from '@/hooks/trashForAdminsOnly'
 
 import { canDeleteCourse } from './access/canDeleteCourse'
 import { canReadCourse } from './access/canReadCourse'
 import { canUpdateCourse } from './access/canUpdateCourse'
 import { blockDeleteWithClasses } from './hooks/blockDeleteWithClasses'
+import { blockTrashWithClasses } from './hooks/blockTrashWithClasses'
 import { enforceCourse } from './hooks/enforceCourse'
 
 export const Courses: CollectionConfig = {
   slug: 'courses',
+  trash: true,
   admin: {
     useAsTitle: 'title',
     defaultColumns: ['title', 'teacher', 'accessMode', 'updatedAt'],
@@ -22,7 +26,7 @@ export const Courses: CollectionConfig = {
     read: canReadCourse,
     create: isAdminOrApprovedTeacher,
     update: canUpdateCourse,
-    delete: canDeleteCourse,
+    delete: trashOrAdminDelete(canDeleteCourse),
   },
   fields: [
     { name: 'title', type: 'text', required: true },
@@ -50,7 +54,8 @@ export const Courses: CollectionConfig = {
     selectedStudentsField('course'),
   ],
   hooks: {
-    beforeChange: [enforceCourse],
+    beforeOperation: [trashForAdminsOnly],
+    beforeChange: [blockTrashWithClasses, enforceCourse],
     beforeDelete: [blockDeleteWithClasses],
     afterChange: [removeReplacedImages, revalidateLanding],
     afterDelete: [revalidateLanding],

@@ -1,6 +1,6 @@
 import type { CollectionBeforeDeleteHook } from 'payload'
 
-/** A deleted account takes its private class notes with it (nobody else could read them). */
+/** A permanently deleted account takes its private class notes with it (nobody else could read them). */
 export const deleteOwnNotes: CollectionBeforeDeleteHook = async ({ id, req }) => {
   await req.payload.delete({
     collection: 'class-notes',

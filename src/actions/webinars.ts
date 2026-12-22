@@ -2,6 +2,7 @@
 
 import { type ActionResult, fail, ok } from '@/lib/actionResult'
 import type { Webinar } from '@/payload-types'
+import { moveToTrash } from '@/utilities/moveToTrash'
 
 import { runAction, validId } from './context'
 
@@ -89,11 +90,12 @@ export async function setWebinarStatus(
   })
 }
 
+/** Moves a class to the trash. */
 export async function deleteWebinar(id: number): Promise<ActionResult<null>> {
   return runAction(async (req) => {
     const webinarId = validId(id)
     if (!webinarId) return fail(404, 'Not Found')
-    await req.payload.delete({ collection: 'webinars', id: webinarId, ...common(req) })
+    await moveToTrash(req, 'webinars', webinarId)
     return ok(null)
   })
 }

@@ -1,6 +1,8 @@
 import type { CollectionConfig } from 'payload'
 
 import { isAdmin } from '@/access/isAdmin'
+import { trashOrAdminDelete } from '@/access/trashOrAdminDelete'
+import { trashForAdminsOnly } from '@/hooks/trashForAdminsOnly'
 
 import { canReadAttendance } from './access/canReadAttendance'
 
@@ -11,6 +13,7 @@ import { canReadAttendance } from './access/canReadAttendance'
 
 export const Attendance: CollectionConfig = {
   slug: 'attendance',
+  trash: true,
   admin: {
     defaultColumns: ['student', 'webinar', 'joinedAt', 'leftAt'],
   },
@@ -18,7 +21,7 @@ export const Attendance: CollectionConfig = {
     read: canReadAttendance,
     create: isAdmin,
     update: isAdmin,
-    delete: isAdmin,
+    delete: trashOrAdminDelete(isAdmin),
   },
   // Webhooks look up a student's open row in a class (leftAt not set yet)
   indexes: [{ fields: ['webinar', 'student', 'leftAt'] }],
@@ -48,5 +51,6 @@ export const Attendance: CollectionConfig = {
       admin: { readOnly: true, position: 'sidebar' },
     },
   ],
+  hooks: { beforeOperation: [trashForAdminsOnly] },
   versions: false,
 }

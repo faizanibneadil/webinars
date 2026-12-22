@@ -1,6 +1,7 @@
 import type { CollectionAfterChangeHook, PayloadRequest } from 'payload'
 
 import type { Media } from '@/payload-types'
+import { moveToTrash } from '@/utilities/moveToTrash'
 import { relId } from '@/utilities/relId'
 
 /** Image fields that point at plain public images (classes also have a stage image). */
@@ -18,6 +19,7 @@ const stillUsed = async (req: PayloadRequest, id: number) => {
     const { totalDocs } = await req.payload.count({
       collection,
       where: { [field]: { equals: id } },
+      trash: true,
       overrideAccess: true,
       req,
     })
@@ -27,8 +29,8 @@ const stillUsed = async (req: PayloadRequest, id: number) => {
 }
 
 /**
- * When a course/class thumbnail or a class's stage image is replaced, delete the old image if
- * nothing else uses it. Only plain public images are removed (never recordings).
+ * When a course/class thumbnail or a class's stage image is replaced, move the old image to the
+ * trash if nothing else uses it (a class or course in the trash still counts). Only plain public images are removed (never recordings).
  * Best effort: errors are logged.
  */
 export const removeReplacedImages: CollectionAfterChangeHook = async ({
@@ -47,7 +49,7 @@ export const removeReplacedImages: CollectionAfterChangeHook = async ({
         .catch((): null => null)
       if (!old || !old.isPublic || relId(old.webinar) || old.recordingId) continue
       if (await stillUsed(req, oldId)) continue
-      await req.payload.delete({ collection: 'media', id: oldId, overrideAccess: true, req })
+      await moveToTrash(req, 'media', oldId, { overrideAccess: true })
     } catch (err) {
       req.payload.logger.warn({ err: String(err), media: oldId, msg: 'Could not remove old image' })
     }

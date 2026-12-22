@@ -120,8 +120,8 @@ export function CourseForm({
               <div>
                 <h2 id="c-danger">Delete this course</h2>
                 <p className="hint">
-                  A course can only be deleted when it has no classes. Its enrollment requests are
-                  removed with it.
+                  A course can only be deleted when it has no classes. It moves to the trash; only
+                  an admin can bring it back.
                 </p>
               </div>
               <DeleteCourseButton id={v.id} />

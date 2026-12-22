@@ -215,7 +215,8 @@ export function ClassControls({
                   disabled={b}
                   onSelect={() =>
                     ask({
-                      question: 'Delete the class, its requests and attendance for good?',
+                      question:
+                        'Delete this class? It moves to the trash; only an admin can bring it back.',
                       label: 'Delete class',
                       run: remove,
                     })

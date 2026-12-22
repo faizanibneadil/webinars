@@ -16,6 +16,7 @@ import { getRequest } from '@/lib/request'
 import { displayStatus } from '@/utilities/displayStatus'
 import { requireTeacher } from '@/utilities/requireTeacher'
 import { getPayloadClient } from '@/utilities/getPayloadClient'
+import { activeEnrollmentWhere } from '@/utilities/activeEnrollmentWhere'
 import { parseRelId } from '@/utilities/parseRelId'
 import { getMyWebinars } from '@/utilities/getMyWebinars'
 import { getPeople } from '@/utilities/getPeople'
@@ -71,7 +72,7 @@ export default async function ClassPage({ params }: { params: Promise<{ id: stri
     w.accessMode === 'enrollment'
       ? payload.find({
           collection: 'enrollments',
-          where: { webinar: { equals: w.id } },
+          where: { and: [{ webinar: { equals: w.id } }, activeEnrollmentWhere(user)] },
           sort: '-createdAt',
           limit: 200,
           depth: 0,
