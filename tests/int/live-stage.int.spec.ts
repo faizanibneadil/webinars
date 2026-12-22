@@ -16,6 +16,11 @@ import {
   samePlace,
 } from '@/components/LiveRoom/Stage/bubblePosition'
 import { stageCameras } from '@/components/LiveRoom/Stage/stageCameras'
+import {
+  type StageState,
+  applyStageMessage,
+  stageMessage,
+} from '@/components/LiveRoom/Stage/stageMessage'
 import type { Person } from '@/components/LiveRoom/people'
 import { PRESETS_VERSION, presetDefinitions, presetFor } from '@/lib/realtimekit/presets'
 import { setStageImage } from '@/services/liveClass/setStageImage'
@@ -296,6 +301,65 @@ describe('camera on stage', () => {
     const other = person({ userId: 'o', appUserId: 10, name: 'Other' })
     expect(slots([coHost, other])).toEqual(['Co-host:host', 'Other:coHost'])
     expect(slots([hostOn, coHost, other])).toEqual(['Host:host', 'Co-host:coHost'])
+  })
+  it('picks co-hosts by account, not by display name', () => {
+    const zed = person({ userId: 'z', appUserId: 3, name: 'Zed' })
+    expect(slots([hostOn, coHost, zed])).toEqual(['Host:host', 'Zed:coHost'])
+  })
+  it('keeps a camera that is already on the stage in its spot', () => {
+    const early = person({ userId: 'e', appUserId: 20, name: 'Early' })
+    const zed = person({ userId: 'z', appUserId: 3, name: 'Zed' })
+    const names = (cams: ReturnType<typeof stageCameras>) =>
+      cams.map((c) => `${c.person.name}:${c.slot}`)
+    // A third teacher turning the camera on does not push the shown co-host off
+    const withEarly = stageCameras([hostOn, early], 7)
+    expect(names(stageCameras([hostOn, early, zed], 7, withEarly))).toEqual([
+      'Host:host',
+      'Early:coHost',
+    ])
+    // Host away: the co-host on the right stays right when another co-host arrives
+    const alone = stageCameras([early], 7)
+    expect(names(alone)).toEqual(['Early:coHost'])
+    expect(names(stageCameras([early, zed], 7, alone))).toEqual(['Zed:host', 'Early:coHost'])
+    // And stays where it is when the other one leaves
+    const both = stageCameras([early, zed], 7, alone)
+    expect(names(stageCameras([zed], 7, both))).toEqual(['Zed:host'])
+  })
+})
+
+describe('stage messages between teachers', () => {
+  const start: StageState = {
+    bubbles: { host: { x: 0, y: 100 }, coHost: { x: 100, y: 100 } },
+    image: null,
+    top: 'coHost',
+  }
+
+  it('takes only the moved bubble, so two teachers moving at once both keep their move', () => {
+    // The host moved the host bubble here; the co-host's message, sent before it arrived,
+    // still carries the old host spot
+    const here = { ...start, bubbles: { ...start.bubbles, host: { x: 40, y: 40 } } }
+    const coHostMoved = { ...start, bubbles: { ...start.bubbles, coHost: { x: 60, y: 10 } } }
+    const next = applyStageMessage(here, stageMessage({ ...coHostMoved, top: 'coHost' }, 'coHost'))
+    expect(next?.bubbles).toEqual({ host: { x: 40, y: 40 }, coHost: { x: 60, y: 10 } })
+  })
+  it('draws the bubble moved last above the other', () => {
+    const moved = { ...start, bubbles: { ...start.bubbles, host: { x: 100, y: 100 } } }
+    expect(applyStageMessage(start, stageMessage({ ...moved, top: 'host' }, 'host'))?.top).toBe(
+      'host',
+    )
+  })
+  it('takes only the image from an image change, and everything from a full answer', () => {
+    const here = { ...start, bubbles: { ...start.bubbles, host: { x: 40, y: 40 } } }
+    const img = applyStageMessage(here, stageMessage({ ...start, image: '/api/media/file/a.png' }, 'image'))
+    expect(img).toEqual({ ...here, image: '/api/media/file/a.png' })
+    const full = { ...start, top: 'host' as const, image: '/api/media/file/b.png' }
+    expect(applyStageMessage(here, stageMessage(full, ''))).toEqual(full)
+  })
+  it('reads a message from a tab without parts as the whole stage, and refuses bad values', () => {
+    const { part: _part, top: _top, ...old } = stageMessage(start, '')
+    expect(applyStageMessage(start, old)).toEqual(start)
+    expect(applyStageMessage(start, { ...stageMessage(start, ''), image: 'https://x.test/a.png' })).toBeNull()
+    expect(applyStageMessage(start, { part: 'host', hostX: 'a', hostY: 1 })).toBeNull()
   })
 })
 

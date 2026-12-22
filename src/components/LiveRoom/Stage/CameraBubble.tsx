@@ -29,6 +29,7 @@ export function CameraBubble({
   slot,
   fill,
   position,
+  onTop,
   movable,
   onMove,
 }: {
@@ -36,6 +37,7 @@ export function CameraBubble({
   slot: BubbleSlot
   fill: CameraFill | null
   position: BubblePosition
+  onTop: boolean
   movable: boolean
   onMove: (slot: BubbleSlot, p: BubblePosition) => void
 }) {
@@ -55,7 +57,8 @@ export function CameraBubble({
       data-fill={fill ?? undefined}
       style={place}
       className={cn(
-        'absolute z-[2] overflow-hidden bg-black',
+        'absolute overflow-hidden bg-black',
+        dragging ? 'z-[4]' : onTop ? 'z-[3]' : 'z-[2]',
         fill
           ? FILL_CLASS[fill]
           : 'size-(--bubble) -translate-1/2 rounded-full shadow-[0_8px_24px_rgb(0_0_0/0.45)] ring-2 ring-white/85 [--bubble:clamp(72px,22cqmin,180px)] [--m:calc(var(--bubble)/2_+_8px)]',
@@ -74,9 +77,11 @@ export function CameraBubble({
           }
         : {})}
     >
+      {/* A half is tall and narrow: a 16:9 camera kept whole there would be mostly black
+          bands, so it is cropped to fill (faces sit in the middle), like a video call tile */}
       <CameraVideo
         person={person}
-        className={fill ? 'object-contain' : 'pointer-events-none object-cover'}
+        className={fill === 'whole' ? 'object-contain' : 'pointer-events-none object-cover'}
       />
     </div>
   )

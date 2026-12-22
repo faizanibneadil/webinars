@@ -5,21 +5,8 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { MSG_STAGE_STATE, MSG_STAGE_SYNC, PRESENTERS, isPresenterPreset } from '../types'
 import { type Meeting, presenterPeerIds, useMeetingEvent } from '../useMeeting'
 import { readSavedBubbles, saveBubbles } from './bubbleMemory'
-import {
-  type BubblePosition,
-  type Bubbles,
-  type BubbleSlot,
-  DEFAULT_BUBBLES,
-  flatBubbles,
-  readBubbles,
-  samePlace,
-} from './bubblePosition'
-
-export type StageState = { bubbles: Bubbles; image: string | null }
-
-/** Only our own uploaded images (a presenter's message could carry any address). */
-const readImage = (v: unknown): string | null | undefined =>
-  v === '' ? null : typeof v === 'string' && v.startsWith('/api/media/') ? v : undefined
+import { type BubblePosition, type BubbleSlot, DEFAULT_BUBBLES, samePlace } from './bubblePosition'
+import { type StagePart, type StageState, applyStageMessage, stageMessage } from './stageMessage'
 
 /**
  * What every screen shows the same way on the stage: where the camera bubbles sit and which
@@ -40,7 +27,11 @@ export function useStageState({
   image: string | null
 }) {
   const [saved] = useState(() => (presenter ? readSavedBubbles(roomId) : null))
-  const [state, setState] = useState<StageState>({ bubbles: saved ?? DEFAULT_BUBBLES, image })
+  const [state, setState] = useState<StageState>({
+    bubbles: saved ?? DEFAULT_BUBBLES,
+    image,
+    top: 'coHost',
+  })
   const stateRef = useRef(state)
   useEffect(() => {
     stateRef.current = state
@@ -48,9 +39,9 @@ export function useStageState({
   }, [state, presenter, roomId])
 
   const send = useCallback(
-    (s: StageState, to?: { participantIds: string[] }): void =>
+    (s: StageState, part: StagePart, to?: { participantIds: string[] }): void =>
       void meeting.participants
-        .broadcastMessage(MSG_STAGE_STATE, { ...flatBubbles(s.bubbles), image: s.image ?? '' }, to)
+        .broadcastMessage(MSG_STAGE_STATE, stageMessage(s, part), to)
         .catch((): undefined => undefined),
     [meeting],
   )
@@ -81,14 +72,14 @@ export function useStageState({
           const lead = [meeting.self.id, ...presenterPeerIds(meeting)]
             .filter((id) => id !== peerId)
             .sort()[0]
-          if (lead === meeting.self.id) send(stateRef.current, { participantIds: [peerId] })
+          if (lead === meeting.self.id) send(stateRef.current, '', { participantIds: [peerId] })
           return
         }
         if (!fromTeacher) return
-        const bubbles = readBubbles(payload)
-        const img = readImage(payload.image)
-        if (!bubbles || img === undefined) return
-        setState({ bubbles, image: img })
+        const next = applyStageMessage(stateRef.current, payload)
+        if (!next) return
+        stateRef.current = next
+        setState(next)
       },
       [meeting, presenter, send],
     ),
@@ -107,7 +98,7 @@ export function useStageState({
   // A teacher back from a reload, with no other teacher here: students who joined meanwhile
   // got no answer, so share the remembered spot (another teacher would answer instead)
   useEffect(() => {
-    if (saved && presenterPeerIds(meeting).length === 0) send(stateRef.current)
+    if (saved && presenterPeerIds(meeting).length === 0) send(stateRef.current, '')
   }, [saved, meeting, send])
   useMeetingEvent(
     meeting.self,
@@ -121,22 +112,22 @@ export function useStageState({
   )
 
   const change = useCallback(
-    (patch: Partial<StageState>) => {
+    (patch: Partial<StageState>, part: StagePart) => {
       const next = { ...stateRef.current, ...patch }
       stateRef.current = next
       setState(next)
-      send(next)
+      send(next, part)
     },
     [send],
   )
   const moveBubble = useCallback(
     (slot: BubbleSlot, to: BubblePosition) => {
       const { bubbles } = stateRef.current
-      if (!samePlace(to, bubbles[slot])) change({ bubbles: { ...bubbles, [slot]: to } })
+      if (!samePlace(to, bubbles[slot])) change({ bubbles: { ...bubbles, [slot]: to }, top: slot }, slot)
     },
     [change],
   )
-  const setImage = useCallback((url: string | null) => change({ image: url }), [change])
+  const setImage = useCallback((url: string | null) => change({ image: url }, 'image'), [change])
 
   return { ...state, moveBubble, setImage }
 }

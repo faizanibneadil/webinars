@@ -562,7 +562,7 @@ export class MockMeeting {
         room.sent.push({ type, payload, target })
         if (room.sent.length > 200) room.sent.shift()
         if (type === MSG_STAGE_SYNC && room.role !== 'presenter') {
-          room.later(300, () => room.teacherStage(room.stageState))
+          room.later(300, () => room.teacherStage({ ...room.stageState, part: '' }))
         }
       },
       kickAll: async () => {
@@ -979,8 +979,14 @@ export class MockMeeting {
       },
       grant: () => room.grantSelf(),
       moveBubble: (x: number, y: number, slot: 'host' | 'coHost' = 'host') =>
-        room.teacherStage({ ...room.stageState, [`${slot}X`]: x, [`${slot}Y`]: y }),
-      stageImage: (image = '') => room.teacherStage({ ...room.stageState, image }),
+        room.teacherStage({
+          ...room.stageState,
+          [`${slot}X`]: x,
+          [`${slot}Y`]: y,
+          top: slot,
+          part: slot,
+        }),
+      stageImage: (image = '') => room.teacherStage({ ...room.stageState, image, part: 'image' }),
       /** A student (not a teacher) sends a fake class message ("class ended", stage state) */
       spoof: (type = MSG_CLASS_ENDED, payload: any = {}) => {
         const s = room.participants.joined.toArray().find((p) => p.presetName === 'webinar_viewer')
@@ -1020,6 +1026,9 @@ type StageMessage = {
   coHostX: number
   coHostY: number
   image: string
+  top?: 'host' | 'coHost'
+  /** Which part changed (see Stage/stageMessage); '' or missing: all of it */
+  part?: 'host' | 'coHost' | 'image' | ''
 }
 
 type MockOptions = {

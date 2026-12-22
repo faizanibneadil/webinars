@@ -9,7 +9,7 @@ import { CameraBubble } from './CameraBubble'
 import { openedByStudent } from './openedByStudent'
 import { ScreenVideo } from './ScreenVideo'
 import { StageImage } from './StageImage'
-import { stageCameras } from './stageCameras'
+import { useStageCameras } from './useStageCameras'
 
 /** What fills the stage, besides the camera bubbles. */
 type StageMode = 'board' | 'screen' | 'camera' | 'image'
@@ -27,6 +27,7 @@ export const Stage = memo(function Stage({
   whiteboard,
   hostId,
   bubbles,
+  topBubble,
   image,
   onMoveBubble,
 }: {
@@ -34,6 +35,7 @@ export const Stage = memo(function Stage({
   whiteboard: boolean
   hostId: number | null
   bubbles: Bubbles
+  topBubble: BubbleSlot
   image: string | null
   onMoveBubble: (slot: BubbleSlot, p: BubblePosition) => void
 }) {
@@ -47,7 +49,7 @@ export const Stage = memo(function Stage({
   if (boardOpen && board.element && board.element !== boardEl) setBoardEl(board.element)
 
   const sharer = useMemo(() => people.find((p) => p.presenter && p.screen) ?? null, [people])
-  const cameras = useMemo(() => stageCameras(people, hostId), [people, hostId])
+  const cameras = useStageCameras(people, hostId)
   const mode: StageMode = boardOpen
     ? 'board'
     : sharer
@@ -76,6 +78,7 @@ export const Stage = memo(function Stage({
           slot={slot}
           fill={fillOf(slot)}
           position={bubbles[slot]}
+          onTop={slot === topBubble}
           movable={presenter}
           onMove={onMoveBubble}
         />
