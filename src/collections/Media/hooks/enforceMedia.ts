@@ -32,8 +32,9 @@ export const enforceMedia: CollectionBeforeChangeHook = async ({
       data.webinar = relId(originalDoc.webinar)
       data.isPublic = Boolean(originalDoc.isPublic)
     }
-    // Once a file was a class recording, only an admin can make it public
-    if (relId(originalDoc.webinar)) data.isPublic = false
+    // Public is chosen at upload. Later only an admin can turn it on: a private file may be a
+    // class recording, also one that was unlinked from its class before.
+    if (!originalDoc.isPublic || relId(originalDoc.webinar)) data.isPublic = false
   }
 
   const webinar = relId(data.webinar !== undefined ? data.webinar : originalDoc?.webinar)

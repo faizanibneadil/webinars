@@ -237,12 +237,10 @@ describe('access rules', () => {
       ...as(s1),
     })
 
-    await expect(
-      trashAs(payload, teacher, 'courses', course.id),
-    ).rejects.toThrow(/still has 1 class/)
-    await expect(
-      trashAs(payload, admin, 'courses', course.id),
-    ).rejects.toThrow()
+    await expect(trashAs(payload, teacher, 'courses', course.id)).rejects.toThrow(
+      /still has 1 class/,
+    )
+    await expect(trashAs(payload, admin, 'courses', course.id)).rejects.toThrow()
     const stillThere = await payload.findByID({
       collection: 'webinars',
       id: cls.id,
@@ -409,6 +407,24 @@ describe('access rules', () => {
     })
     expect(byOwner.webinar ?? null).toBeNull()
     expect(byOwner.isPublic).toBe(false)
+
+    // ...also when they ask again after unlinking it, or through a copy
+    const again = await payload.update({
+      collection: 'media',
+      id: rec.id,
+      data: { isPublic: true },
+      depth: 0,
+      ...as(teacher),
+    })
+    expect(again.isPublic).toBe(false)
+    await expect(
+      payload.duplicate({
+        collection: 'media',
+        id: rec.id,
+        data: { isPublic: true },
+        ...as(teacher),
+      }),
+    ).rejects.toThrow(/cannot be duplicated/)
 
     // Admin can still decide to publish it on purpose
     const byAdmin = await payload.update({

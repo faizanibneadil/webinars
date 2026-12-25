@@ -5,7 +5,6 @@ import type { User, Webinar } from '@/payload-types'
 import { withRealtimeErrors } from './realtimeErrors'
 import { requireStaff } from './requireStaff'
 import { canManageWebinar } from '@/utilities/canManageWebinar'
-import { SKIP_MEETING_HOOK } from '@/lib/realtimekit/ensureMeeting'
 import { isRealtimeConfigured } from '@/lib/realtimekit/api/rtk'
 import { removeParticipant } from '@/lib/realtimekit/api/participants'
 import { forgetParticipant } from '@/lib/realtimekit/participantTokens'
@@ -39,17 +38,12 @@ export const setStudentRemoved = (
         return fail(409, 'Teachers of this class cannot be removed.', { code: 'staff' })
       }
     }
-    const current = (webinar.removedStudents ?? []).map((s) =>
-      typeof s === 'object' && s !== null ? s.id : s,
-    ) as number[]
-    const next = allow ? current.filter((v) => v !== userId) : [...new Set([...current, userId])]
-    const updated = await req.payload.update({
+    // Adds or takes out this one student in the database. Saving the whole list would drop a
+    // student whom another teacher removes at the same moment.
+    const updated: Pick<Webinar, 'removedStudents'> = await req.payload.db.updateOne({
       collection: 'webinars',
       id: webinar.id,
-      data: { removedStudents: next },
-      overrideAccess: true,
-      depth: 0,
-      context: { [SKIP_MEETING_HOOK]: true },
+      data: { removedStudents: allow ? { $remove: [userId] } : { $push: [userId] } },
       req,
     })
     const warnings: string[] = []
@@ -70,7 +64,7 @@ export const setStudentRemoved = (
     for (const w of warnings) req.payload.logger.warn(w)
     return ok({
       ok: true as const,
-      removedStudents: (updated as Webinar).removedStudents ?? [],
+      removedStudents: updated.removedStudents ?? [],
       warnings,
     })
   })

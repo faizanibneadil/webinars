@@ -7,7 +7,8 @@ export const NOT_SET_UP =
 export const liveErrorText = (err: unknown): string => {
   if (err instanceof ApiError) {
     if (err.code === 'realtime_not_configured') return NOT_SET_UP
-    return err.message
+    // A refused field says what is wrong; the message itself only names the field
+    return Object.values(err.fields)[0] ?? err.message
   }
   return 'Something went wrong. Please try again.'
 }

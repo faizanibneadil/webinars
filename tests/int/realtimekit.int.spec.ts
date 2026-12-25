@@ -1197,6 +1197,29 @@ describe('RealtimeKit integration', () => {
     expect(back.status).toBe(200)
     expect(back.body.removedStudents).toEqual([])
     expect((await join()).status).toBe(200)
+
+    // Two teachers at the same moment: neither change is lost
+    const removedNow = async () =>
+      (await payload.findByID({ collection: 'webinars', id: w.id, depth: 0, overrideAccess: true }))
+        .removedStudents
+    await Promise.all([
+      remove(teacher, { userId: student.id }),
+      remove(coHost, { userId: outsider.id }),
+    ])
+    expect([...(await removedNow())!].sort()).toEqual([student.id, outsider.id].sort())
+    await remove(teacher, { userId: outsider.id, allow: true })
+    expect(await removedNow()).toEqual([student.id])
+    // Pressing Remove again does not list the student twice
+    expect((await remove(coHost, { userId: student.id })).body.removedStudents).toEqual([
+      student.id,
+    ])
+    const kept = await payload.findByID({
+      collection: 'webinars',
+      id: w.id,
+      depth: 0,
+      overrideAccess: true,
+    })
+    expect(kept.coHosts).toEqual([coHost.id])
   })
 
   it('meetingId stays hidden from students; setup/status are admin only', async () => {

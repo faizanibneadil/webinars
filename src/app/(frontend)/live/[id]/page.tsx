@@ -4,7 +4,7 @@ import React from 'react'
 
 import { checkIsAdmin } from '@/access/utilities'
 import { getAccessScope } from '@/utilities/getAccessScope'
-import { webinarRights } from '@/utilities/webinarRights'
+import { webinarRole } from '@/utilities/webinarRole'
 import { LiveRoom } from '@/components/LiveRoom'
 import { RoomNotice } from '@/components/LiveRoom/RoomNotice'
 import type { RoomClass } from '@/components/LiveRoom/types'
@@ -48,14 +48,12 @@ export default async function LiveClassPage({
   const loadWebinar: Promise<Webinar | null> = req.payload
     .findByID({ collection: 'webinars', id: num, depth: 0, overrideAccess: true, req })
     .catch((): null => null)
-  // Admins need no scope; for everyone else it is cached on req for webinarRights below
+  // Admins need no scope; for everyone else it is cached on req for webinarRole below
   const loadScope = checkIsAdmin(user) ? null : getAccessScope(req, user).catch((): null => null)
   const [webinar] = await Promise.all([loadWebinar, loadScope])
   if (!webinar) notFound()
 
-  const rights = await webinarRights(req, webinar, user)
-  const presenter = rights.manage
-  const allowed = rights.access
+  const { presenter, allowed } = await webinarRole(req, webinar, user)
   // Users who cannot see the class (no access, or a draft for a student) get the same answer
   // as a missing class, so the page does not reveal that it exists.
   if (!allowed) notFound()

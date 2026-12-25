@@ -1,5 +1,9 @@
-import { getPayload, handleEndpoints, Payload } from 'payload'
+import { getPayload, handleEndpoints, Payload, type Where } from 'payload'
 import config from '@/payload.config'
+import { recordingLabel } from '@/collections/Webinars/components/ClassControls/recordingLabel'
+import { isUpcoming } from '@/utilities/isUpcoming'
+import { pastWhere } from '@/utilities/pastWhere'
+import { upcomingWhere } from '@/utilities/upcomingWhere'
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
@@ -177,6 +181,69 @@ describe('teacher class and course rules', () => {
       ...as(teacher),
     })
     expect(renamed.title).toBe('Still editable')
+  })
+
+  it('a draft or cancelled class whose time went by needs a new time before it is scheduled', async () => {
+    const past = '2020-01-01T09:00:00.000Z'
+    for (const status of ['draft', 'cancelled'] as const) {
+      const w = track(
+        'webinars',
+        await payload.create({
+          collection: 'webinars',
+          data: { title: 'Old draft', startTime: past, status, host: teacher.id } as any,
+          overrideAccess: true,
+        }),
+      )
+      const save = (data: object) =>
+        payload.update({ collection: 'webinars', id: w.id, data: data as any, ...as(teacher) })
+      expect(await fieldErrors(() => save({ status: 'scheduled' }))).toEqual(['startTime'])
+      expect(await fieldErrors(() => save({ status: 'scheduled', startTime: past }))).toEqual([
+        'startTime',
+      ])
+      expect((await save({ status: 'draft', title: 'Renamed' })).title).toBe('Renamed')
+      expect((await save({ status: 'scheduled', startTime: soon() })).status).toBe('scheduled')
+    }
+  })
+
+  it('a class nobody started moves from Upcoming to Past', async () => {
+    const hoursAgo = (h: number) => new Date(Date.now() - h * 3600_000).toISOString()
+    const make = async (status: string, startTime: string, duration = 60) =>
+      track(
+        'webinars',
+        await payload.create({
+          collection: 'webinars',
+          data: { title: `${prefix}tab`, startTime, duration, status, host: other.id } as any,
+          overrideAccess: true,
+        }),
+      ).id
+    const coming = [
+      await make('scheduled', hoursAgo(-1)),
+      await make('scheduled', hoursAgo(2)),
+      // Long class: past the 6 hours since its start, but not since its end
+      await make('scheduled', hoursAgo(10), 600),
+      await make('live', hoursAgo(48)),
+    ]
+    const past = [await make('scheduled', hoursAgo(8)), await make('ended', hoursAgo(1))]
+    const find = async (where: Where) =>
+      (
+        await payload.find({
+          collection: 'webinars',
+          where: { and: [{ title: { equals: `${prefix}tab` } }, where] },
+          sort: 'id',
+          overrideAccess: true,
+        })
+      ).docs
+    const ids = (docs: { id: number }[]) => docs.map((w) => w.id)
+    expect(ids((await find(upcomingWhere())).filter(isUpcoming))).toEqual(coming)
+    expect(ids((await find(pastWhere())).filter((w) => !isUpcoming(w)))).toEqual(past)
+  })
+
+  it('the class page can stop a recording that is still starting', () => {
+    const label = (status: string) => recordingLabel({ id: 'r', status })
+    expect(label('INVOKED')).toMatchObject({ running: true, title: 'Recording is starting' })
+    expect(label('RECORDING')).toMatchObject({ running: true, title: 'Recording is on' })
+    expect(label('UPLOADING')).toMatchObject({ running: false, title: 'Recording is off' })
+    expect(recordingLabel(null).running).toBe(false)
   })
 
   it('waiting-request count leaves out the teacher’s own student requests', async () => {

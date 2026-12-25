@@ -12,6 +12,8 @@ import { ApiError, unwrap } from '@/utilities/unwrap'
 
 import { NOT_SET_UP, liveErrorText } from '@/collections/Webinars/utilities/liveErrorText'
 
+import { RecordingToggle } from './RecordingToggle'
+
 type Status = 'draft' | 'scheduled' | 'live' | 'ended' | 'cancelled'
 
 type Confirm = { question: string; label: string; run: () => Promise<void> | void }
@@ -313,60 +315,5 @@ export function ClassControls({
         </div>
       ) : null}
     </>
-  )
-}
-
-type RecState = { recording: { id: string; status: string } | null }
-
-function RecordingToggle({ id }: { id: number }) {
-  const { live } = useServerActions()
-  const [state, setState] = useState<RecState | null>(null)
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState<string | null>(null)
-
-  useEffect(() => {
-    let stop = false
-    unwrap(live.getRecording(id))
-      .then((res) => !stop && setState(res))
-      .catch((err) => !stop && setError(liveErrorText(err)))
-    return () => {
-      stop = true
-    }
-  }, [id, live])
-
-  const recording = state?.recording && state.recording.status === 'RECORDING'
-
-  async function toggle() {
-    setBusy(true)
-    setError(null)
-    try {
-      setState(await unwrap(live.setRecording(id, recording ? 'stop' : 'start')))
-    } catch (err) {
-      setError(liveErrorText(err))
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  return (
-    <div className="switch-row recording-toggle">
-      <span className="text">
-        <strong>{recording ? 'Recording is on' : 'Recording is off'}</strong>
-        <span>
-          {error ??
-            (state?.recording && !recording
-              ? `Last recording: ${state.recording.status.toLowerCase()}`
-              : 'Saved to your recordings after the class.')}
-        </span>
-      </span>
-      <button
-        type="button"
-        className="btn btn-secondary btn-sm"
-        disabled={busy || state === null}
-        onClick={toggle}
-      >
-        {busy ? 'Please wait…' : recording ? 'Stop recording' : 'Start recording'}
-      </button>
-    </div>
   )
 }

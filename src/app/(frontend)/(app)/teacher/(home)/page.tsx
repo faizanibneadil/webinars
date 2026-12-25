@@ -11,7 +11,8 @@ import { IconChevronRight, IconCourse, IconInbox, IconLive } from '@/components/
 import { PageHeader } from '@/components/ui/PageHeader'
 import { Section } from '@/components/ui/Section'
 import { StatGrid, StatTile } from '@/components/ui/StatTile'
-import { isLongPast } from '@/utilities/isLongPast'
+import { isUpcoming } from '@/utilities/isUpcoming'
+import { upcomingWhere } from '@/utilities/upcomingWhere'
 import { requireTeacher } from '@/utilities/requireTeacher'
 import { parseRelId } from '@/utilities/parseRelId'
 import { getMyCourses } from '@/utilities/getMyCourses'
@@ -34,9 +35,9 @@ export default async function TeacherHome() {
 
   // Independent loads run together; course ids for the class queries come from the cached
   // access scope
-  const [courses, active, drafts, pending] = await Promise.all([
+  const [courses, found, drafts, pending] = await Promise.all([
     getMyCourses(user),
-    getMyWebinars(user, { extra: { status: { in: ['scheduled', 'live'] } } }),
+    getMyWebinars(user, { extra: upcomingWhere() }),
     getMyWebinars(user, {
       extra: { status: { equals: 'draft' } },
       sort: '-updatedAt',
@@ -45,13 +46,12 @@ export default async function TeacherHome() {
     countWaitingRequests(user),
   ])
 
+  // Scheduled classes not long past their end still count (teacher may start late)
+  const active = found.filter(isUpcoming)
   const live = active.find((w) => w.status === 'live')
-  // Scheduled classes not long past their end are still "upcoming" (teacher may start late)
-  const upcoming = active.filter((w) => w.status === 'scheduled' && !isLongPast(w))
+  const upcoming = active.filter((w) => w.status === 'scheduled')
   const next = live ?? upcoming[0]
-  const later = active
-    .filter((w) => w !== next && (w.status === 'live' || !isLongPast(w)))
-    .slice(0, 5)
+  const later = active.filter((w) => w !== next).slice(0, 5)
   const thisWeek = upcoming.filter((w) => withinWeek(w.startTime)).length
   // Upcoming classes per course, for the course list
   const perCourse = new Map<number, number>()

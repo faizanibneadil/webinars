@@ -14,6 +14,9 @@ import { parseRelId } from '@/utilities/parseRelId'
 import { getMyWebinars } from '@/utilities/getMyWebinars'
 import { getPeople } from '@/utilities/getPeople'
 import { personLabel } from '@/utilities/personLabel'
+import { isUpcoming } from '@/utilities/isUpcoming'
+import { pastWhere } from '@/utilities/pastWhere'
+import { upcomingWhere } from '@/utilities/upcomingWhere'
 
 export const metadata: Metadata = { title: 'Classes' }
 export const dynamic = 'force-dynamic'
@@ -26,24 +29,24 @@ const TABS = [
 ] as const
 type Tab = (typeof TABS)[number]['key']
 
-const filters: Record<Tab, { where: Where; sort: string; empty: string }> = {
+const filters: Record<Tab, { where: () => Where; sort: string; empty: string }> = {
   upcoming: {
-    where: { status: { in: ['scheduled', 'live'] } },
+    where: upcomingWhere,
     sort: 'startTime',
     empty: 'No upcoming classes. Plan one and schedule it.',
   },
   drafts: {
-    where: { status: { equals: 'draft' } },
+    where: () => ({ status: { equals: 'draft' } }),
     sort: '-updatedAt',
     empty: 'No drafts. Drafts are classes students cannot see yet.',
   },
   past: {
-    where: { status: { equals: 'ended' } },
+    where: pastWhere,
     sort: '-startTime',
-    empty: 'No finished classes yet.',
+    empty: 'No finished or missed classes yet.',
   },
   cancelled: {
-    where: { status: { equals: 'cancelled' } },
+    where: () => ({ status: { equals: 'cancelled' } }),
     sort: '-startTime',
     empty: 'No cancelled classes.',
   },
@@ -60,10 +63,17 @@ export default async function ClassesPage({
   const tab: Tab = TABS.some((t) => t.key === show) ? (show as Tab) : 'upcoming'
   const f = filters[tab]
   const q = (rawQ ?? '').trim().slice(0, 100)
-  const classes = await getMyWebinars(gate.user, {
-    extra: q ? { and: [f.where, { title: { like: q } }] } : f.where,
+  const found = await getMyWebinars(gate.user, {
+    extra: q ? { and: [f.where(), { title: { like: q } }] } : f.where(),
     sort: f.sort,
   })
+  // A class nobody started moves from Upcoming to Past once its time is long over
+  const classes =
+    tab === 'upcoming'
+      ? found.filter(isUpcoming)
+      : tab === 'past'
+        ? found.filter((w) => !isUpcoming(w))
+        : found
   // Admins see every teacher's classes, so each row names its host
   const isAdmin = checkIsAdmin(gate.user)
   const hosts = isAdmin ? await getPeople(classes.map((w) => parseRelId(w.host))) : null
