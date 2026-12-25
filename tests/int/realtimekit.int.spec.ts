@@ -1197,6 +1197,49 @@ describe('RealtimeKit integration', () => {
     expect(back.status).toBe(200)
     expect(back.body.removedStudents).toEqual([])
     expect((await join()).status).toBe(200)
+
+    // Two teachers at the same moment: neither change is lost
+    const removedNow = async () =>
+      (await payload.findByID({ collection: 'webinars', id: w.id, depth: 0, overrideAccess: true }))
+        .removedStudents
+    await Promise.all([
+      remove(teacher, { userId: student.id }),
+      remove(coHost, { userId: outsider.id }),
+    ])
+    expect([...(await removedNow())!].sort()).toEqual([student.id, outsider.id].sort())
+    await remove(teacher, { userId: outsider.id, allow: true })
+    expect(await removedNow()).toEqual([student.id])
+    // Pressing Remove again does not list the student twice
+    expect((await remove(coHost, { userId: student.id })).body.removedStudents).toEqual([
+      student.id,
+    ])
+    const kept = await payload.findByID({
+      collection: 'webinars',
+      id: w.id,
+      depth: 0,
+      overrideAccess: true,
+    })
+    expect(kept.coHosts).toEqual([coHost.id])
+
+    // A removal while the class is being saved: the save read the class first, writes it last
+    const write = payload.db.updateOne
+    payload.db.updateOne = async (args) => {
+      payload.db.updateOne = write
+      await remove(coHost, { userId: outsider.id })
+      return write.call(payload.db, args)
+    }
+    try {
+      await payload.update({
+        collection: 'webinars',
+        id: w.id,
+        data: { title: 'Saved meanwhile' },
+        user: teacher,
+        overrideAccess: false,
+      })
+    } finally {
+      payload.db.updateOne = write
+    }
+    expect([...(await removedNow())!].sort()).toEqual([student.id, outsider.id].sort())
   })
 
   it('meetingId stays hidden from students; setup/status are admin only', async () => {

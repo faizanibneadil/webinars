@@ -6,7 +6,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { canAccessWebinar } from '@/utilities/canAccessWebinar'
 import { canManageWebinar } from '@/utilities/canManageWebinar'
 import { getAccessScope, scopeStats } from '@/utilities/getAccessScope'
-import { webinarRights } from '@/utilities/webinarRights'
+import { webinarRole } from '@/utilities/webinarRole'
 import { startRequest } from '@/lib/request'
 import type { User } from '@/payload-types'
 
@@ -243,8 +243,8 @@ describe('D1 query budgets per page view', () => {
           }),
           getAccessScope(req, user),
         ])
-        const rights = await webinarRights(req, webinar, user)
-        expect(rights).toEqual({ manage: who === 'teacher', access: true })
+        const rights = await webinarRole(req, webinar, user)
+        expect(rights).toEqual({ presenter: who === 'teacher', allowed: true })
       })
       expect(count).toBeLessThanOrEqual(BUDGET.live)
     }
@@ -339,7 +339,7 @@ describe('D1 query budgets per page view', () => {
     expect(scopeStats.builds - before).toBe(2)
   })
 
-  it('webinarRights agrees with canManageWebinar / canAccessWebinar', async () => {
+  it('webinarRole agrees with canManageWebinar / canAccessWebinar', async () => {
     const { docs } = await payload.find({
       collection: 'webinars',
       where: { title: { like: prefix } },
@@ -350,11 +350,11 @@ describe('D1 query budgets per page view', () => {
     for (const who of ['student', 'teacher', 'other'] as const) {
       const { user, req } = await openPage(who)
       for (const w of docs) {
-        const rights = await webinarRights(req, w, user)
-        expect(rights.manage, `${who} manage ${w.title}`).toBe(
+        const rights = await webinarRole(req, w, user)
+        expect(rights.presenter, `${who} manage ${w.title}`).toBe(
           await canManageWebinar(req, w.id, user),
         )
-        expect(rights.access, `${who} access ${w.title}`).toBe(
+        expect(rights.allowed, `${who} access ${w.title}`).toBe(
           await canAccessWebinar(req, w.id, user),
         )
       }

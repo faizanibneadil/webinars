@@ -14,6 +14,8 @@ import { mediaCacheHeaders } from './utilities/mediaCacheHeaders'
 export const Media: CollectionConfig = {
   slug: 'media',
   trash: true,
+  // A copy is a new upload, so it could turn a private class recording into a public file
+  disableDuplicate: true,
   access: {
     read: canReadMedia,
     create: isAdminOrApprovedTeacher,

@@ -47,15 +47,18 @@ export const enforceWebinar: CollectionBeforeChangeHook = async ({
     fail(req, 'webinars', 'duration', 'Use whole minutes (for example 45).')
   }
 
-  // A new or moved start time can't be in the past (5 minutes of slack for slow forms).
+  // A new or moved start time can't be in the past (5 minutes of slack for slow forms), and
+  // neither can the old one of a draft that is scheduled now.
   // Ended/cancelled classes, admins and server code (no user) are not checked.
   const status = data.status ?? originalDoc?.status
   const startChanged =
     data.startTime !== undefined &&
     (operation === 'create' ||
       new Date(data.startTime).getTime() !== new Date(originalDoc?.startTime).getTime())
-  if (startChanged && req.user && !isAdmin && status !== 'ended' && status !== 'cancelled') {
-    const start = new Date(data.startTime).getTime()
+  const scheduledNow = data.status === 'scheduled' && originalDoc?.status !== 'scheduled'
+  const checkStart = startChanged || scheduledNow
+  if (checkStart && req.user && !isAdmin && status !== 'ended' && status !== 'cancelled') {
+    const start = new Date(data.startTime ?? originalDoc?.startTime).getTime()
     if (Number.isFinite(start) && start < Date.now() - 5 * 60_000) {
       fail(req, 'webinars', 'startTime', 'Pick a start time in the future.')
     }
