@@ -171,7 +171,7 @@ app verifies it with RealtimeKit's public key.
 | --- | --- | --- |
 | `POST /api/webinars/:id/join` | staff, or students with access | Adds the user to the meeting, returns `{ authToken, role, preset, webinar }`. Staff get `webinar_presenter` (`webinar_presenter_noboard` when the class has *Whiteboard* off), students `webinar_viewer` (`webinar_viewer_nochat` when *Chat* is off), so RealtimeKit enforces the toggles. Students can only join while the class is `live` (409 `not_started` / `ended` otherwise). |
 | `POST /api/webinars/:id/start` | host, co-hosts, course staff, admin | Opens the meeting, status `scheduled`/`live` → `live`. 409 `draft` (schedule it first), 409 `ended` (send `{ "restart": true }` to open it again), 409 `cancelled`. |
-| `POST /api/webinars/:id/end` | staff | Stops recording, closes the meeting (everyone leaves), status → `ended`. Only for live (or already ended) classes: 409 for draft, scheduled and cancelled. |
+| `POST /api/webinars/:id/end` | staff | Stops recording, closes the meeting (everyone leaves), status → `ended`. Only for live (or already ended) classes: 409 for draft, scheduled and cancelled. If the meeting cannot be closed: 502/503 and the class stays `live`. |
 | `POST /api/webinars/:id/remove-student` | staff | Body `{ userId }`: removes a student from the live room (their RealtimeKit participant is deleted, so old tokens stop working) and join answers 403 `removed`. `{ userId, allow: true }` lets them back in. Teachers of the class cannot be removed. |
 | `GET /api/webinars/:id/recording` | staff | `{ recording: { id, status } \| null, imports: [{ recordingId, status, progress, ... }] }` |
 | `POST /api/webinars/:id/recording` | staff | Body `{ "action": "start" \| "stop" }` (only while live). |

@@ -1,8 +1,10 @@
 import type { PayloadRequest } from 'payload'
 
 import type { Webinar } from '@/payload-types'
+import { LIVE_STATUS_STEP } from '@/collections/Webinars/hooks/protectLiveStatus'
 import { SKIP_MEETING_HOOK } from '@/lib/realtimekit/ensureMeeting'
 import { isRealtimeConfigured } from '@/lib/realtimekit/api/rtk'
+import { RealtimeError } from '@/lib/realtimekit/api/errors'
 import { getActiveRecording, stopRecording } from '@/lib/realtimekit/api/recordings'
 import { setMeetingStatus } from '@/lib/realtimekit/api/meetings'
 import { clearClassTokens } from '@/lib/realtimekit/clearClassTokens'
@@ -14,12 +16,13 @@ export const setStatus = (req: PayloadRequest, id: number, status: Webinar['stat
     data: { status },
     overrideAccess: true,
     depth: 0,
-    context: { [SKIP_MEETING_HOOK]: true },
+    context: { [SKIP_MEETING_HOOK]: true, [LIVE_STATUS_STEP]: true },
     req,
   })
 
 /**
  * Stops the recording, closes the meeting (removes everyone) and marks the class ended.
+ * Throws when the meeting cannot be closed: the class stays live, so it can be ended again.
  * Server step (no access check): also used when an admin removes a teacher.
  */
 export const endWebinar = async (req: PayloadRequest, webinar: Webinar) => {
@@ -35,7 +38,8 @@ export const endWebinar = async (req: PayloadRequest, webinar: Webinar) => {
       // Removes everyone and blocks new joins; start() opens it again
       await setMeetingStatus(webinar.meetingId, 'INACTIVE')
     } catch (err) {
-      warnings.push(`Could not close meeting: ${String(err)}`)
+      // A meeting RealtimeKit no longer has is already closed
+      if (!(err instanceof RealtimeError && err.status === 404)) throw err
     }
   }
   // Stored participant tokens are not reused after the class ends

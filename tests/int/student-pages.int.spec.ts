@@ -12,6 +12,9 @@ import { findCourses } from '@/utilities/findCourses'
 import { findMyUpcoming } from '@/utilities/findMyUpcoming'
 import { coursePreview } from '@/utilities/coursePreview'
 import { findRecordings } from '@/utilities/findRecordings'
+import { findClassAttendance } from '@/utilities/findClassAttendance'
+import { d1Of } from '@/db/d1Of'
+import { getRequest } from '@/lib/request'
 import { findMyAttendance } from '@/utilities/findMyAttendance'
 import { trashAs } from '../helpers/trash'
 
@@ -283,5 +286,64 @@ describe('student pages data', () => {
     const lines = await findMyAttendance(payload, s1)
     const line = lines.find((l) => l.webinar.id === endedClass.id)
     expect(line).toMatchObject({ minutes: 35, joins: 2, inClass: false })
+  })
+
+  it('attendance: overlapping joins count once, for the student and the teacher', async () => {
+    const klass = track(
+      'webinars',
+      await payload.create({
+        collection: 'webinars',
+        data: {
+          title: `${prefix}reconnects`,
+          startTime: inHours(-3),
+          duration: 60,
+          status: 'ended',
+          accessMode: 'all',
+          host: teacher.id,
+          features: { attendance: true },
+        } as any,
+        overrideAccess: true,
+      }),
+    )
+    // 1200 connections, one starting every 3 seconds and each lasting a minute: 61 minutes,
+    // like a phone that kept reconnecting. Written in one statement to keep the test fast.
+    const start = Date.now() - 3 * 3600_000
+    const d1 = d1Of({ payload } as never)!
+    await d1
+      .prepare(
+        `WITH RECURSIVE n(i) AS (SELECT 0 UNION ALL SELECT i + 1 FROM n WHERE i < 1199)
+         INSERT INTO attendance (student_id, webinar_id, joined_at, left_at, updated_at, created_at)
+         SELECT ?1, ?2,
+           strftime('%Y-%m-%dT%H:%M:%fZ', ?3 + i * 3, 'unixepoch'),
+           strftime('%Y-%m-%dT%H:%M:%fZ', ?3 + i * 3 + 60, 'unixepoch'),
+           ?4, ?4 FROM n`,
+      )
+      .bind(s1.id, klass.id, Math.floor(start / 1000), new Date().toISOString())
+      .run()
+    // A second student who joined last, and is still there on one of two devices
+    for (const [from, to] of [
+      [150, 170],
+      [160, null],
+    ] as const)
+      await payload.create({
+        collection: 'attendance',
+        data: {
+          student: s2.id,
+          webinar: klass.id,
+          joinedAt: new Date(start + from * 60_000).toISOString(),
+          leftAt: to ? new Date(start + to * 60_000).toISOString() : null,
+        },
+        overrideAccess: true,
+      })
+
+    const mine = (await findMyAttendance(payload, s1)).find((l) => l.webinar.id === klass.id)
+    expect(mine).toMatchObject({ minutes: 61, joins: 1200, inClass: false })
+
+    const lines = await findClassAttendance(await getRequest(teacher), klass.id)
+    expect(lines).toMatchObject([
+      { studentId: s1.id, minutes: 61, joins: 1200, inClass: false },
+      { studentId: s2.id, minutes: 30, joins: 2, inClass: true },
+    ])
+    await d1.prepare('DELETE FROM attendance WHERE webinar_id = ?1').bind(klass.id).run()
   })
 })

@@ -6,6 +6,7 @@ import { activeHostedWhere } from '@/utilities/activeHostedWhere'
 import type { User, Webinar } from '../payload-types'
 import { SKIP_MEETING_HOOK } from '@/lib/realtimekit/ensureMeeting'
 import { endWebinar } from './liveClass/endWebinar'
+import { realtimeErrorResult } from './liveClass/realtimeErrors'
 
 // Admin: take teacher access away from someone. Used by
 // POST /api/users/:id/remove-teacher (src/endpoints/removeTeacher.ts) and the
@@ -53,7 +54,14 @@ export const removeTeacherAccess = async (
     })
     for (const w of docs as Webinar[]) {
       if (w.status === 'live') {
-        await endWebinar(req, w)
+        try {
+          await endWebinar(req, w)
+        } catch (err) {
+          // The room is still open: the teacher keeps their access until it can be closed
+          const failure = realtimeErrorResult(req, err)
+          if (failure) return failure
+          throw err
+        }
         ended++
       } else {
         await req.payload.update({

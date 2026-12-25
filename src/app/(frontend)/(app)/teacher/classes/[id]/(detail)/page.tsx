@@ -18,6 +18,7 @@ import { requireTeacher } from '@/utilities/requireTeacher'
 import { getPayloadClient } from '@/utilities/getPayloadClient'
 import { activeEnrollmentWhere } from '@/utilities/activeEnrollmentWhere'
 import { parseRelId } from '@/utilities/parseRelId'
+import { findClassAttendance } from '@/utilities/findClassAttendance'
 import { getMyWebinars } from '@/utilities/getMyWebinars'
 import { getPeople } from '@/utilities/getPeople'
 import { personLabel } from '@/utilities/personLabel'
@@ -33,11 +34,6 @@ const accessText: Record<string, string> = {
   selected: 'Only students you picked',
   enrollment: 'Students you approve',
   course: 'Same as the course',
-}
-
-const minutesBetween = (a: string, b?: string | null) => {
-  const end = b ? new Date(b).getTime() : Date.now()
-  return Math.max(0, Math.round((end - new Date(a).getTime()) / 60_000))
 }
 
 export default async function ClassPage({ params }: { params: Promise<{ id: string }> }) {
@@ -81,18 +77,7 @@ export default async function ClassPage({ params }: { params: Promise<{ id: stri
           overrideAccess: false,
         })
       : null,
-    attendanceOn
-      ? payload.find({
-          collection: 'attendance',
-          where: { webinar: { equals: w.id } },
-          sort: 'joinedAt',
-          limit: 1000,
-          depth: 0,
-          pagination: false,
-          req,
-          overrideAccess: false,
-        })
-      : null,
+    attendanceOn ? findClassAttendance(req, w.id) : [],
   ])
 
   const hostId = parseRelId(w.host)
@@ -107,36 +92,8 @@ export default async function ClassPage({ params }: { params: Promise<{ id: stri
     ...coHostIds,
     ...selectedIds,
     ...(enrollments?.docs ?? []).map((e) => parseRelId(e.student)),
-    ...(attendance?.docs ?? []).map((a) => parseRelId(a.student)),
+    ...attendance.map((a) => a.studentId),
   ])
-
-  // Attendance: one line per student, all their joins added up
-  type Line = {
-    id: number
-    first: string
-    last: string | null
-    minutes: number
-    joins: number
-    inClass: boolean
-  }
-  const lines = new Map<number, Line>()
-  for (const a of attendance?.docs ?? []) {
-    const sid = parseRelId(a.student)
-    if (sid === null) continue
-    const line = lines.get(sid) ?? {
-      id: sid,
-      first: a.joinedAt,
-      last: null,
-      minutes: 0,
-      joins: 0,
-      inClass: false,
-    }
-    line.minutes += minutesBetween(a.joinedAt, a.leftAt)
-    line.joins += 1
-    if (!a.leftAt) line.inClass = true
-    else if (!line.last || a.leftAt > line.last) line.last = a.leftAt
-    lines.set(sid, line)
-  }
 
   const thumb = mediaUrl(w.thumbnail)
   const course = w.course && typeof w.course === 'object' ? w.course : null
@@ -239,11 +196,11 @@ export default async function ClassPage({ params }: { params: Promise<{ id: stri
               flush
               actions={
                 <span className="panel-count">
-                  {lines.size} {lines.size === 1 ? 'student' : 'students'}
+                  {attendance.length} {attendance.length === 1 ? 'student' : 'students'}
                 </span>
               }
             >
-              {lines.size ? (
+              {attendance.length ? (
                 <div className="table-wrap">
                   <table className="table">
                     <thead>
@@ -257,14 +214,18 @@ export default async function ClassPage({ params }: { params: Promise<{ id: stri
                       </tr>
                     </thead>
                     <tbody>
-                      {[...lines.values()].map((l) => (
-                        <tr key={l.id}>
-                          <td>{personLabel(people.get(l.id))}</td>
+                      {attendance.map((l) => (
+                        <tr key={l.studentId}>
+                          <td>{personLabel(people.get(l.studentId))}</td>
                           <td>
-                            <LocalTime iso={l.first} mode="time" />
+                            <LocalTime iso={l.firstJoin} mode="time" />
                           </td>
                           <td>
-                            {l.inClass ? 'Still in class' : <LocalTime iso={l.last} mode="time" />}
+                            {l.inClass ? (
+                              'Still in class'
+                            ) : (
+                              <LocalTime iso={l.lastSeen} mode="time" />
+                            )}
                           </td>
                           <td className="num">
                             {l.minutes} min{l.joins > 1 ? ` (${l.joins} joins)` : ''}
