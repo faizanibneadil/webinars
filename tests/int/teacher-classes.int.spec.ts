@@ -1,6 +1,7 @@
 import { getPayload, handleEndpoints, Payload, type Where } from 'payload'
 import config from '@/payload.config'
 import { recordingLabel } from '@/collections/Webinars/components/ClassControls/recordingLabel'
+import { recordingStartError } from '@/collections/Webinars/components/ClassControls/recordingStartError'
 import { isUpcoming } from '@/utilities/isUpcoming'
 import { pastWhere } from '@/utilities/pastWhere'
 import { upcomingWhere } from '@/utilities/upcomingWhere'
@@ -244,6 +245,15 @@ describe('teacher class and course rules', () => {
     expect(label('RECORDING')).toMatchObject({ running: true, title: 'Recording is on' })
     expect(label('UPLOADING')).toMatchObject({ running: false, title: 'Recording is off' })
     expect(recordingLabel(null).running).toBe(false)
+  })
+
+  it('the class page warns when a starting recording never began', () => {
+    const warning = (status: string) => recordingStartError({ id: 'r', status })
+    expect(recordingStartError(null)).toMatch(/did not start/)
+    expect(warning('ERRORED')).toMatch(/did not start/)
+    expect(warning('RECORDING')).toBeNull()
+    // Began and was stopped by someone else before the next check
+    expect(warning('UPLOADING')).toBeNull()
   })
 
   it('waiting-request count leaves out the teacher’s own student requests', async () => {

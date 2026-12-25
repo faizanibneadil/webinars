@@ -1220,6 +1220,26 @@ describe('RealtimeKit integration', () => {
       overrideAccess: true,
     })
     expect(kept.coHosts).toEqual([coHost.id])
+
+    // A removal while the class is being saved: the save read the class first, writes it last
+    const write = payload.db.updateOne
+    payload.db.updateOne = async (args) => {
+      payload.db.updateOne = write
+      await remove(coHost, { userId: outsider.id })
+      return write.call(payload.db, args)
+    }
+    try {
+      await payload.update({
+        collection: 'webinars',
+        id: w.id,
+        data: { title: 'Saved meanwhile' },
+        user: teacher,
+        overrideAccess: false,
+      })
+    } finally {
+      payload.db.updateOne = write
+    }
+    expect([...(await removedNow())!].sort()).toEqual([student.id, outsider.id].sort())
   })
 
   it('meetingId stays hidden from students; setup/status are admin only', async () => {

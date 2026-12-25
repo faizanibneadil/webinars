@@ -8,6 +8,7 @@ import type { RecordingState } from '@/services/liveClass/types'
 import { unwrap } from '@/utilities/unwrap'
 
 import { recordingLabel } from './recordingLabel'
+import { recordingStartError } from './recordingStartError'
 
 /** The cloud recorder needs some seconds to begin, so its state is read again until it has. */
 const RECHECK_MS = 5000
@@ -35,7 +36,12 @@ export function RecordingToggle({ id }: { id: number }) {
     let stop = false
     const timer = setTimeout(() => {
       unwrap(live.getRecording(id))
-        .then((res) => !stop && setState(res))
+        .then((res) => {
+          if (stop) return
+          setState(res)
+          // Still starting: an error from a refused Stop stays readable
+          if (res.recording?.status !== 'INVOKED') setError(recordingStartError(res.recording))
+        })
         // A failed check is not the teacher's problem: keep the last state and try again
         .catch(() => !stop && setState({ ...state }))
     }, RECHECK_MS)
