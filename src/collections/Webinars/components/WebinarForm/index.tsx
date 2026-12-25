@@ -10,6 +10,7 @@ import { ApiError, unwrap } from '@/utilities/unwrap'
 import { AccessChoices, type AccessMode } from '@/components/AccessChoices'
 import { PeoplePicker, type PickedPerson } from '@/components/PeoplePicker'
 import { ThumbnailField, type Thumb } from '@/components/ThumbnailField'
+import { scrollIntoView } from '@/utilities/scrollIntoView'
 import { useFocusFirstError } from '@/utilities/useFocusFirstError'
 
 export type WebinarFormValues = {
@@ -330,7 +331,7 @@ export function WebinarForm({
       </div>
 
       {formError ? (
-        <div className="alert alert-error form-error" role="alert">
+        <div ref={scrollIntoView} className="alert alert-error form-error" role="alert">
           {formError}
         </div>
       ) : null}

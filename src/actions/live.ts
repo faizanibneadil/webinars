@@ -35,9 +35,9 @@ export async function startClass(id: number, opts: { restart?: boolean } = {}) {
   return runAction((req) => startWebinar(req, id, { restart: opts?.restart === true }))
 }
 
-/** Staff: end the class for everyone. */
-export async function endClass(id: number) {
-  return runAction((req) => endWebinarAsStaff(req, id))
+/** Staff: end the class for everyone (`force`: admins, when its room cannot be closed). */
+export async function endClass(id: number, opts: { force?: boolean } = {}) {
+  return runAction((req) => endWebinarAsStaff(req, id, { force: opts?.force === true }))
 }
 
 /** Staff: remove a student from the live room, or (`allow`) let them back in. */
