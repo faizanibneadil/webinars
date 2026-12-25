@@ -8,7 +8,7 @@ import { DateBlock } from '@/components/ui/DateBlock'
 import { IconArrowLeft, IconX } from '@/components/ui/icons'
 import { Menu, MenuItem } from '@/components/ui/Menu'
 import { useServerActions } from '@/providers/ServerActions'
-import { unwrap } from '@/utilities/unwrap'
+import { ApiError, unwrap } from '@/utilities/unwrap'
 
 import { NOT_SET_UP, liveErrorText } from '@/collections/Webinars/utilities/liveErrorText'
 
@@ -26,6 +26,7 @@ export function ClassControls({
   status,
   realtimeReady,
   canDelete,
+  isAdmin,
   title,
   startTime,
   live,
@@ -36,6 +37,8 @@ export function ClassControls({
   status: Status
   realtimeReady: boolean
   canDelete: boolean
+  /** Admins may end a class whose room cannot be closed */
+  isAdmin: boolean
   title: string
   startTime: string
   /** Shown as live in the date block */
@@ -47,6 +50,7 @@ export function ClassControls({
   const { live: liveActions, webinars } = useServerActions()
   const [busy, setBusy] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [roomNotClosed, setRoomNotClosed] = useState(false)
   const [notice, setNotice] = useState<string | null>(null)
   const [confirm, setConfirm] = useState<Confirm | null>(null)
   const [confirming, setConfirming] = useState(false)
@@ -62,12 +66,14 @@ export function ClassControls({
     setBusy(key)
     setError(null)
     setNotice(null)
+    setRoomNotClosed(false)
     try {
       await fn()
       if (done) setNotice(done)
       startRefresh(() => router.refresh())
     } catch (err) {
       setError(liveErrorText(err))
+      setRoomNotClosed(err instanceof ApiError && err.code === 'room_not_closed')
     } finally {
       setBusy(null)
     }
@@ -85,6 +91,8 @@ export function ClassControls({
       () => unwrap(liveActions.end(id)),
       'The class has ended. Recordings appear below once they are ready.',
     )
+  const endAnyway = () =>
+    run('end', () => unwrap(liveActions.end(id, { force: true })), 'The class is marked as ended.')
   const setStatus = (next: Status, done: string) =>
     run(next, () => unwrap(webinars.setStatus(id, next)), done)
   const remove = async () => {
@@ -271,8 +279,25 @@ export function ClassControls({
       ) : null}
       {/* The yellow box above already says this */}
       {error && !(error === NOT_SET_UP && !realtimeReady) ? (
-        <div className="alert alert-error detail-callout" role="alert">
-          {error}
+        <div className="alert alert-error confirm-bar" role="alert">
+          <span>{error}</span>
+          {isAdmin && roomNotClosed ? (
+            <button
+              type="button"
+              className="btn btn-sm btn-danger"
+              disabled={b}
+              onClick={() =>
+                ask({
+                  question:
+                    'Mark this class as ended? Its room may still be open: people inside can stay until they leave, and a recording may go on.',
+                  label: 'End anyway',
+                  run: endAnyway,
+                })
+              }
+            >
+              End anyway
+            </button>
+          ) : null}
         </div>
       ) : null}
       {notice ? (
@@ -283,7 +308,8 @@ export function ClassControls({
 
       {status === 'live' && realtimeReady ? (
         <div className="panel detail-callout">
-          <RecordingToggle id={id} />
+          {/* A failed End may have stopped the recording: read its state again */}
+          <RecordingToggle key={String(roomNotClosed)} id={id} />
         </div>
       ) : null}
     </>

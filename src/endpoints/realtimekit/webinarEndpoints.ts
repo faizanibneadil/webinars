@@ -38,7 +38,10 @@ const start: Endpoint = {
 const end: Endpoint = {
   path: '/:id/end',
   method: 'post',
-  handler: async (req) => toResponse(await endWebinarAsStaff(req, routeId(req))),
+  handler: async (req) => {
+    const body = await readBody<{ force: boolean }>(req)
+    return toResponse(await endWebinarAsStaff(req, routeId(req), { force: body.force === true }))
+  },
 }
 
 const removeStudent: Endpoint = {

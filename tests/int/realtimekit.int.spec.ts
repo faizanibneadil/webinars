@@ -987,6 +987,13 @@ describe('RealtimeKit integration', () => {
       expect((await end()).status).toBe(502)
       expect(await status()).toBe('live')
 
+      // The recording was stopped before the room failed to close: the teacher is told
+      activeRecording = { id: 'rec-live', status: 'RECORDING' }
+      const failed = await end()
+      expect(failed.body.code).toBe('room_not_closed')
+      expect(failed.body.error).toMatch(/still live, but its recording has stopped/)
+      expect((await end()).body.error).not.toMatch(/recording/)
+
       closeFails = 429
       const busy = await end()
       expect(busy.status).toBe(503)
@@ -1001,6 +1008,19 @@ describe('RealtimeKit integration', () => {
     it('ends when RealtimeKit no longer has the room', async () => {
       closeFails = 404
       expect((await end()).status).toBe(200)
+      expect(await status()).toBe('ended')
+    })
+
+    it('an admin can end it when its room keeps refusing to close', async () => {
+      const force = (user: any) =>
+        call(webinarEndpoints, '/:id/end', 'post', { user, id, body: { force: true } })
+      closeFails = 403
+      expect((await force(teacher)).status).toBe(403)
+      expect(await status()).toBe('live')
+
+      const forced = await force(admin)
+      expect(forced.status).toBe(200)
+      expect(forced.body.warnings).toHaveLength(1)
       expect(await status()).toBe('ended')
     })
 
@@ -1021,9 +1041,34 @@ describe('RealtimeKit integration', () => {
             classes: 'cancel',
           },
         )
+      const planned = await payload.create({
+        collection: 'webinars',
+        data: {
+          title: 'Planned',
+          startTime: new Date(Date.now() + 3600_000).toISOString(),
+          duration: 30,
+          status: 'scheduled',
+          accessMode: 'all',
+          host: leaving.id,
+        } as any,
+        user: admin,
+        overrideAccess: false,
+      })
+      webinars.push(planned.id)
       closeFails = 500
-      expect(await remove()).toMatchObject({ ok: false, status: 502 })
+      // The other classes are still handled, and the admin is told which one is left
+      const refused = await remove()
+      expect(refused).toMatchObject({ ok: false, status: 502 })
+      expect(refused).toHaveProperty('error', expect.stringMatching(/“Running”.*other classes/))
       expect(await status()).toBe('live')
+      expect(
+        (await payload.findByID({ collection: 'webinars', id: planned.id, overrideAccess: true }))
+          .status,
+      ).toBe('cancelled')
+      expect(
+        (await payload.findByID({ collection: 'users', id: leaving.id, overrideAccess: true }))
+          .teacherStatus,
+      ).toBe('approved')
       closeFails = 0
       expect(await remove()).toMatchObject({ ok: true, data: { ended: 1 } })
       expect(await status()).toBe('ended')

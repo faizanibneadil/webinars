@@ -110,6 +110,7 @@ export default async function ClassPage({ params }: { params: Promise<{ id: stri
         status={w.status}
         realtimeReady={realtimeReady}
         canDelete={canDelete}
+        isAdmin={checkIsAdmin(user)}
         title={w.title}
         startTime={w.startTime}
         live={status === 'live'}
