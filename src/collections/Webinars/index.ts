@@ -18,6 +18,7 @@ import { closeMeetingAfterDelete } from './hooks/closeMeetingAfterDelete'
 import { closeMeetingAfterTrash } from './hooks/closeMeetingAfterTrash'
 import { createMeetingWhenScheduled } from './hooks/createMeetingWhenScheduled'
 import { enforceWebinar } from './hooks/enforceWebinar'
+import { leaveRemovedStudents } from './hooks/leaveRemovedStudents'
 import { protectLiveStatus } from './hooks/protectLiveStatus'
 import { setDefaultAccessMode } from './hooks/setDefaultAccessMode'
 import { webinarEndpoints } from '@/endpoints/realtimekit/webinarEndpoints'
@@ -154,7 +155,7 @@ export const Webinars: CollectionConfig = {
   hooks: {
     beforeOperation: [trashForAdminsOnly],
     beforeValidate: [setDefaultAccessMode],
-    beforeChange: [blockTrashWhileLive, protectLiveStatus, enforceWebinar],
+    beforeChange: [blockTrashWhileLive, protectLiveStatus, enforceWebinar, leaveRemovedStudents],
     beforeDelete: [cleanUpBeforeDelete],
     afterChange: [
       createMeetingWhenScheduled,

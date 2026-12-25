@@ -11,9 +11,9 @@ import { LetBackIn } from '@/collections/Webinars/components/LetBackIn'
 import { LocalTime } from '@/components/LocalTime'
 import { RecordingsPanel } from '@/collections/Webinars/components/RecordingsPanel'
 import { StatusPill } from '@/components/StatusPill'
+import { ClassStatus } from '@/collections/Webinars/components/ClassStatus'
 import { Panel } from '@/components/ui/Panel'
 import { getRequest } from '@/lib/request'
-import { displayStatus } from '@/utilities/displayStatus'
 import { requireTeacher } from '@/utilities/requireTeacher'
 import { getPayloadClient } from '@/utilities/getPayloadClient'
 import { activeEnrollmentWhere } from '@/utilities/activeEnrollmentWhere'
@@ -83,9 +83,10 @@ export default async function ClassPage({ params }: { params: Promise<{ id: stri
   const hostId = parseRelId(w.host)
   const coHostIds = (w.coHosts ?? []).map(parseRelId)
   const selectedIds = (w.selectedStudents ?? []).map(parseRelId)
-  const removedIds = (w.removedStudents ?? [])
-    .map(parseRelId)
-    .filter((v): v is number => v !== null)
+  // Two teachers removing the same student at once can store them twice
+  const removedIds = [...new Set((w.removedStudents ?? []).map(parseRelId))].filter(
+    (v): v is number => v !== null,
+  )
   const people = await getPeople([
     ...removedIds,
     hostId,
@@ -100,7 +101,6 @@ export default async function ClassPage({ params }: { params: Promise<{ id: stri
   const canDelete = checkIsAdmin(user) || hostId === user.id
   const pendingRequests = (enrollments?.docs ?? []).filter((e) => e.status === 'pending')
 
-  const status = displayStatus(w)
   const realtimeReady = isRealtimeConfigured()
 
   return (
@@ -113,8 +113,8 @@ export default async function ClassPage({ params }: { params: Promise<{ id: stri
         isAdmin={checkIsAdmin(user)}
         title={w.title}
         startTime={w.startTime}
-        live={status === 'live'}
-        badge={<StatusPill status={status} />}
+        live={w.status === 'live'}
+        badge={<ClassStatus webinar={w} />}
         meta={
           <>
             <LocalTime iso={w.startTime} /> · {w.duration} min
