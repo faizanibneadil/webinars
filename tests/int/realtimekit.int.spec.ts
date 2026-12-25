@@ -2,7 +2,7 @@ import { getPayload, Payload, type PayloadRequest } from 'payload'
 import config from '@/payload.config'
 import { generateKeyPairSync, createSign } from 'node:crypto'
 
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { presetDefinitions } from '@/lib/realtimekit/presets'
 import { enforceD1Limits } from '../helpers/d1Limits'
 import { listMeetingRecordings } from '@/lib/realtimekit/api/recordings'
@@ -13,6 +13,9 @@ import { loadRecorderClass } from '@/services/liveClass/loadRecorderClass'
 import { queueRecordingImport } from '@/lib/realtimekit/recordings/queueRecordingImport'
 import { runImportJob } from '@/lib/realtimekit/recordings/runImportJob'
 import { webinarEndpoints } from '@/endpoints/realtimekit/webinarEndpoints'
+import { removeTeacherAccess } from '@/services/teachers'
+import { liveErrorText } from '@/collections/Webinars/utilities/liveErrorText'
+import { ApiError } from '@/lib/actionResult'
 import { cronKey } from '@/endpoints/realtimekit/cronEndpoint'
 import { realtimeRootEndpoints } from '@/endpoints/realtimekit'
 
@@ -41,6 +44,8 @@ const MiB = 1024 * 1024
 const BIG = new Uint8Array(11 * MiB + 123).map((_, i) => (i * 31 + 7) % 251)
 let fileRequests: { url: string; range: string | null }[] = []
 let failNext = 0
+/** HTTP status RealtimeKit answers when a meeting is closed (0: it works) */
+let closeFails = 0
 let keyUrlCalls = 0
 let manyRecordings = false
 const KEY_URL = 'https://api.realtime.cloudflare.com/.well-known/webhooks.json'
@@ -93,6 +98,12 @@ const mockFetch = async (input: any, init: any = {}) => {
   calls.push({ method, path, body })
   const ok = (data: any) => Response.json({ success: true, data })
   if (method === 'POST' && path === '/meetings') return ok({ id: `meeting-${++meetingCounter}` })
+  if (closeFails && method === 'PATCH' && body.status === 'INACTIVE')
+    return Response.json(
+      { success: false, error: { message: 'no' } },
+      // A long wait makes the client give up on a 429 at once
+      { status: closeFails, headers: { 'retry-after': '30' } },
+    )
   if (method === 'PATCH' && path.startsWith('/meetings/'))
     return ok({ id: path.split('/')[2], status: body.status })
   if (method === 'GET' && path.endsWith('/participants')) {
@@ -914,6 +925,182 @@ describe('RealtimeKit integration', () => {
     })
     expect(late.status).toBe(409)
     expect(late.body.code).toBe('ended')
+  })
+
+  describe('a class that is live', () => {
+    let id: number
+    const status = async () =>
+      (await payload.findByID({ collection: 'webinars', id, overrideAccess: true })).status
+    const save = (next: string, user: any = teacher) =>
+      payload.update({
+        collection: 'webinars',
+        id,
+        data: { status: next } as any,
+        user,
+        overrideAccess: false,
+      })
+    const end = () => call(webinarEndpoints, '/:id/end', 'post', { user: teacher, id })
+
+    beforeEach(async () => {
+      const w = await payload.create({
+        collection: 'webinars',
+        data: {
+          title: 'Running',
+          startTime: new Date().toISOString(),
+          duration: 30,
+          status: 'scheduled',
+          accessMode: 'all',
+        } as any,
+        user: teacher,
+        overrideAccess: false,
+      })
+      id = w.id
+      webinars.push(id)
+      await call(webinarEndpoints, '/:id/start', 'post', { user: teacher, id })
+      expect(await status()).toBe('live')
+    })
+    afterEach(() => {
+      closeFails = 0
+    })
+
+    it('keeps its status when a page opened earlier saves another one', async () => {
+      for (const user of [teacher, admin])
+        for (const next of ['draft', 'scheduled', 'cancelled', 'ended'])
+          await expect(save(next, user)).rejects.toThrow('This class is live now')
+      expect(await status()).toBe('live')
+      // Other changes still save, also with the status it already has
+      await payload.update({
+        collection: 'webinars',
+        id,
+        data: { title: 'Renamed', status: 'live' },
+        user: teacher,
+        overrideAccess: false,
+      })
+
+      expect((await end()).status).toBe(200)
+      await expect(save('cancelled')).rejects.toThrow('already ended')
+      expect(await status()).toBe('ended')
+    })
+
+    it('stays live when the room cannot be closed, and can be ended again', async () => {
+      closeFails = 500
+      expect((await end()).status).toBe(502)
+      expect(await status()).toBe('live')
+
+      // The recording was stopped before the room failed to close: the teacher is told
+      activeRecording = { id: 'rec-live', status: 'RECORDING' }
+      const failed = await end()
+      expect(failed.body.code).toBe('room_not_closed')
+      expect(failed.body.error).toMatch(/still live, but its recording has stopped/)
+      expect((await end()).body.error).not.toMatch(/recording/)
+
+      closeFails = 429
+      const busy = await end()
+      expect(busy.status).toBe(503)
+      expect(liveErrorText(new ApiError(busy.body.error, 503, {}, busy.body.code))).toMatch(/busy/)
+      expect(await status()).toBe('live')
+
+      closeFails = 0
+      expect((await end()).status).toBe(200)
+      expect(await status()).toBe('ended')
+    })
+
+    it('ends when RealtimeKit no longer has the room', async () => {
+      closeFails = 404
+      expect((await end()).status).toBe(200)
+      expect(await status()).toBe('ended')
+    })
+
+    it('an admin can end it when its room keeps refusing to close', async () => {
+      const force = (user: any) =>
+        call(webinarEndpoints, '/:id/end', 'post', { user, id, body: { force: true } })
+      closeFails = 403
+      expect((await force(teacher)).status).toBe(403)
+      expect(await status()).toBe('live')
+
+      const forced = await force(admin)
+      expect(forced.status).toBe(200)
+      expect(forced.body.warnings).toHaveLength(1)
+      expect(await status()).toBe('ended')
+    })
+
+    it('its teacher keeps access while the room cannot be closed', async () => {
+      const leaving = await makeUser('leaving', 'teacher')
+      await payload.update({
+        collection: 'webinars',
+        id,
+        data: { host: leaving.id },
+        user: admin,
+        overrideAccess: true,
+      })
+      const remove = () =>
+        removeTeacherAccess(
+          { payload, user: admin, context: {} } as unknown as PayloadRequest,
+          leaving.id,
+          {
+            classes: 'cancel',
+          },
+        )
+      const planned = await payload.create({
+        collection: 'webinars',
+        data: {
+          title: 'Planned',
+          startTime: new Date(Date.now() + 3600_000).toISOString(),
+          duration: 30,
+          status: 'scheduled',
+          accessMode: 'all',
+          host: leaving.id,
+        } as any,
+        user: admin,
+        overrideAccess: false,
+      })
+      webinars.push(planned.id)
+      closeFails = 500
+      // The other classes are still handled, and the admin is told which one is left
+      const refused = await remove()
+      expect(refused).toMatchObject({ ok: false, status: 502 })
+      expect(refused).toHaveProperty('error', expect.stringMatching(/“Running”.*other classes/))
+      expect(await status()).toBe('live')
+      expect(
+        (await payload.findByID({ collection: 'webinars', id: planned.id, overrideAccess: true }))
+          .status,
+      ).toBe('cancelled')
+      expect(
+        (await payload.findByID({ collection: 'users', id: leaving.id, overrideAccess: true }))
+          .teacherStatus,
+      ).toBe('approved')
+      closeFails = 0
+      expect(await remove()).toMatchObject({ ok: true, data: { ended: 1 } })
+      expect(await status()).toBe('ended')
+    })
+  })
+
+  it('live and ended are only set by starting and ending a class', async () => {
+    const w = await payload.create({
+      collection: 'webinars',
+      data: {
+        title: 'Not started',
+        startTime: new Date().toISOString(),
+        duration: 30,
+        status: 'scheduled',
+        accessMode: 'all',
+      } as any,
+      user: teacher,
+      overrideAccess: false,
+    })
+    webinars.push(w.id)
+    const save = (status: 'draft' | 'scheduled' | 'live' | 'ended' | 'cancelled') =>
+      payload.update({
+        collection: 'webinars',
+        id: w.id,
+        data: { status },
+        user: teacher,
+        overrideAccess: false,
+      })
+    await expect(save('live')).rejects.toThrow('Start class')
+    await expect(save('ended')).rejects.toThrow('End class')
+    for (const next of ['draft', 'scheduled', 'cancelled', 'draft'] as const)
+      expect((await save(next)).status).toBe(next)
   })
 
   it('a scheduled class cannot be ended', async () => {

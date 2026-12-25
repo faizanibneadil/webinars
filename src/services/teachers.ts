@@ -42,6 +42,7 @@ export const removeTeacherAccess = async (
 
   let ended = 0
   let cancelled = 0
+  const stillLive: string[] = []
   if (cancelClasses) {
     const { docs } = await req.payload.find({
       collection: 'webinars',
@@ -53,8 +54,8 @@ export const removeTeacherAccess = async (
     })
     for (const w of docs as Webinar[]) {
       if (w.status === 'live') {
-        await endWebinar(req, w)
-        ended++
+        if ((await endWebinar(req, w)).ok) ended++
+        else stillLive.push(`“${w.title}”`)
       } else {
         await req.payload.update({
           collection: 'webinars',
@@ -68,6 +69,15 @@ export const removeTeacherAccess = async (
         cancelled++
       }
     }
+  }
+  // A room is still open: the teacher keeps their access until its class is ended
+  if (stillLive.length) {
+    const others = ended + cancelled ? ' Their other classes were ended or cancelled.' : ''
+    return fail(
+      502,
+      `Could not end ${stillLive.join(', ')}, so this teacher keeps their access.${others} Try again, or end it from its class page first.`,
+      { code: 'room_not_closed' },
+    )
   }
   // Then the access. (Classes first: a class can only be saved while its host is a teacher.)
   const user = await req.payload.update({
